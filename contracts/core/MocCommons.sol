@@ -257,44 +257,18 @@ abstract contract MocCommons is MocEma {
 
     /**
      * @notice evaluates if there are enough Pegged Token available to mint, reverts if it`s not
-     * @param i_ Pegged Token index
-     * @param qTP_ amount of Pegged Token to mint [N]
-     * @param pACtp_ Pegged Token price [PREC]
-     * @param ctargemaCA_ target coverage adjusted by the moving average of the value of the Collateral Asset [PREC]
-     * @param lckAC_ amount of Collateral Asset locked by Pegged Token [PREC]
-     * @param nACgain_ amount of collateral asset to be distributed during settlement [N]
      */
-    function _evalTPavailableToMint(
-        uint256 i_,
-        uint256 qTP_,
-        uint256 pACtp_,
-        uint256 ctargemaCA_,
-        uint256 lckAC_,
-        uint256 nACgain_
-    ) internal view {
-        uint256 ctargemaTP = _getCtargemaTP(i_, pACtp_);
-        uint256 tpAvailableToMint = _getTPAvailableToMint(ctargemaCA_, ctargemaTP, pACtp_, lckAC_, nACgain_);
+    function _evalTPavailableToMint(uint256 qTP_, uint256 tpAvailableToMint_) internal pure {
         // check if there are enough TP available to mint
-        if (tpAvailableToMint < qTP_) revert InsufficientTPtoMint(qTP_, tpAvailableToMint);
+        if (tpAvailableToMint_ < qTP_) revert InsufficientTPtoMint(qTP_, tpAvailableToMint_);
     }
 
     /**
      * @notice evaluates if there is enough Collateral Token available to redeem, reverts if there's not
-     * @param qTC_ amount of Collateral Token to redeem [N]
-     * @param ctargemaCA_ target coverage adjusted by the moving average of the value of the Collateral Asset [PREC]
-     * @param lckAC_ amount of Collateral Asset locked by Pegged Token [PREC]
-     * @param nACgain_ amount of Collateral Asset that will be distributed at
-     *         settlement because Pegged Token devaluation [N]
      */
-    function _evalTCAvailableToRedeem(
-        uint256 qTC_,
-        uint256 ctargemaCA_,
-        uint256 lckAC_,
-        uint256 nACgain_
-    ) internal view {
-        uint256 tcAvailableToRedeem = _getTCAvailableToRedeem(ctargemaCA_, lckAC_, nACgain_);
+    function _evalTCAvailableToRedeem(uint256 qTC_, uint256 tcAvailableToRedeem_) internal pure {
         // check if there are enough TC available to redeem
-        if (tcAvailableToRedeem < qTC_) revert InsufficientTCtoRedeem(qTC_, tcAvailableToRedeem);
+        if (tcAvailableToRedeem_ < qTC_) revert InsufficientTCtoRedeem(qTC_, tcAvailableToRedeem_);
     }
 
     /**

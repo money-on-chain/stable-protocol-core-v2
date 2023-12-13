@@ -131,7 +131,8 @@ abstract contract MocCore is MocCommons {
      * @return feeCalcs platform fee detail breakdown
      */
     function _mintTCto(
-        MintTCParams memory params_
+        MintTCParams memory params_,
+        uint256 cglb_
     )
         internal
         notLiquidated
@@ -140,7 +141,8 @@ abstract contract MocCore is MocCommons {
     {
         uint256[] memory pACtps = _getPACtps();
         // evaluates whether or not the system coverage is healthy enough to mint TC, reverts if it's not
-        (uint256 lckAC, uint256 nACgain) = _evalCoverage(protThrld, pACtps);
+        _evalCoverage(cglb_, protThrld);
+        (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
         // calculates how many qAC are needed to mint TC
         // [N] = [N] * [PREC] / [PREC]
         uint256 qACNeededToMint = _mulPrec(params_.qTC, _getPTCac(lckAC, nACgain));
@@ -186,7 +188,9 @@ abstract contract MocCore is MocCommons {
      */
 
     function _redeemTCto(
-        RedeemTCParams memory params_
+        RedeemTCParams memory params_,
+        uint256 cglb_,
+        uint256 tcAvailableToRedeem_
     )
         internal
         notLiquidated
@@ -196,9 +200,10 @@ abstract contract MocCore is MocCommons {
         (uint256 ctargemaCA, uint256[] memory pACtps) = _updateEmasAndCalcCtargemaCA();
         // evaluates whether or not the system coverage is healthy enough to redeem TC
         // given the target coverage adjusted by the moving average, reverts if it's not
-        (uint256 lckAC, uint256 nACgain) = _evalCoverage(ctargemaCA, pACtps);
+        (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
+        _evalCoverage(cglb_, ctargemaCA);
         // evaluates if there are enough Collateral Tokens available to redeem, reverts if there are not
-        _evalTCAvailableToRedeem(params_.qTC, ctargemaCA, lckAC, nACgain);
+        _evalTCAvailableToRedeem(params_.qTC, tcAvailableToRedeem_);
         // calculate how many total qAC are redeemed
         // [N] = [N] * [PREC] / [PREC]
         uint256 qACtotalToRedeem = _mulPrec(params_.qTC, _getPTCac(lckAC, nACgain));
@@ -243,7 +248,9 @@ abstract contract MocCore is MocCommons {
      * @return feeCalcs platform fee detail breakdown
      */
     function _mintTPto(
-        MintTPParams memory params_
+        MintTPParams memory params_,
+        uint256 cglb_,
+        uint256 tpAvailableToMint_
     )
         internal
         notLiquidated
@@ -256,9 +263,9 @@ abstract contract MocCore is MocCommons {
         _updateTPtracking(i, pACtp);
         // evaluates whether or not the system coverage is healthy enough to mint TP
         // given the target coverage adjusted by the moving average, reverts if it's not
-        (uint256 lckAC, uint256 nACgain) = _evalCoverage(ctargemaCA, pACtps);
+        _evalCoverage(cglb_, ctargemaCA);
         // evaluates if there are enough TP available to mint, reverts if it's not
-        _evalTPavailableToMint(i, params_.qTP, pACtp, ctargemaCA, lckAC, nACgain);
+        _evalTPavailableToMint(params_.qTP, tpAvailableToMint_);
         // calculate how many qAC are needed to mint TP
         // [N] = [N] * [PREC] / [PREC]
         uint256 qACNeededtoMint = _divPrec(params_.qTP, pACtp);
@@ -299,7 +306,8 @@ abstract contract MocCore is MocCommons {
      * @return feeCalcs platform fee detail breakdown
      */
     function _redeemTPto(
-        RedeemTPParams memory params_
+        RedeemTPParams memory params_,
+        uint256 cglb_
     )
         internal
         notLiquidated
@@ -311,7 +319,7 @@ abstract contract MocCore is MocCommons {
         uint256 pACtp = pACtps[i];
         _updateTPtracking(i, pACtp);
         // evaluates whether or not the system coverage is healthy enough to redeem TP, reverts if it's not
-        _evalCoverage(protThrld, pACtps);
+        _evalCoverage(cglb_, protThrld);
         // calculate how many total qAC are redeemed
         // [N] = [N] * [PREC] / [PREC]
         uint256 qACtotalToRedeem = _divPrec(params_.qTP, pACtp);
@@ -354,14 +362,15 @@ abstract contract MocCore is MocCommons {
      * @return feeCalcs platform fee detail breakdown
      */
     function _mintTCandTPto(
-        MintTCandTPParams memory params_
+        MintTCandTPParams memory params_,
+        uint256 cglb_
     )
         internal
         notLiquidated
         notPaused
         returns (uint256 qACtotalNeeded, uint256 qTCtoMint, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        bytes memory payload = abi.encodeCall(MocCoreExpansion(mocCoreExpansion).mintTCandTPto, (params_));
+        bytes memory payload = abi.encodeCall(MocCoreExpansion(mocCoreExpansion).mintTCandTPto, (params_, cglb_));
         (qACtotalNeeded, qTCtoMint, qFeeTokenTotalNeeded, feeCalcs) = abi.decode(
             Address.functionDelegateCall(mocCoreExpansion, payload),
             (uint256, uint256, uint256, FeeCalcs)
@@ -393,14 +402,15 @@ abstract contract MocCore is MocCommons {
      * @return feeCalcs platform fee detail breakdown
      */
     function _redeemTCandTPto(
-        RedeemTCandTPParams memory params_
+        RedeemTCandTPParams memory params_,
+        uint256 cglb_
     )
         internal
         notLiquidated
         notPaused
         returns (uint256 qACtoRedeem, uint256 qTPtoRedeem, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        bytes memory payload = abi.encodeCall(MocCoreExpansion(mocCoreExpansion).redeemTCandTPto, (params_));
+        bytes memory payload = abi.encodeCall(MocCoreExpansion(mocCoreExpansion).redeemTCandTPto, (params_, cglb_));
         (qACtoRedeem, qTPtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = abi.decode(
             Address.functionDelegateCall(mocCoreExpansion, payload),
             (uint256, uint256, uint256, FeeCalcs)
@@ -429,14 +439,19 @@ abstract contract MocCore is MocCommons {
      * @return feeCalcs platform fee detail breakdown
      */
     function _swapTPforTPto(
-        SwapTPforTPParams memory params_
+        SwapTPforTPParams memory params_,
+        uint256 cglb_,
+        uint256 tpAvailableToMint_
     )
         internal
         notLiquidated
         notPaused
         returns (uint256 qACSurcharges, uint256 qTPMinted, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        bytes memory payload = abi.encodeCall(MocCoreExpansion(mocCoreExpansion).swapTPforTPto, (params_));
+        bytes memory payload = abi.encodeCall(
+            MocCoreExpansion(mocCoreExpansion).swapTPforTPto,
+            (params_, cglb_, tpAvailableToMint_)
+        );
         (qACSurcharges, qTPMinted, qFeeTokenTotalNeeded, feeCalcs) = abi.decode(
             Address.functionDelegateCall(mocCoreExpansion, payload),
             (uint256, uint256, uint256, FeeCalcs)
@@ -464,14 +479,15 @@ abstract contract MocCore is MocCommons {
      * @return feeCalcs platform fee detail breakdown
      */
     function _swapTPforTCto(
-        SwapTPforTCParams memory params_
+        SwapTPforTCParams memory params_,
+        uint256 cglb_
     )
         internal
         notLiquidated
         notPaused
         returns (uint256 qACSurcharges, uint256 qTCMinted, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        bytes memory payload = abi.encodeCall(MocCoreExpansion(mocCoreExpansion).swapTPforTCto, (params_));
+        bytes memory payload = abi.encodeCall(MocCoreExpansion(mocCoreExpansion).swapTPforTCto, (params_, cglb_));
         (qACSurcharges, qTCMinted, qFeeTokenTotalNeeded, feeCalcs) = abi.decode(
             Address.functionDelegateCall(mocCoreExpansion, payload),
             (uint256, uint256, uint256, FeeCalcs)
@@ -499,14 +515,20 @@ abstract contract MocCore is MocCommons {
      * @return feeCalcs platform fee detail breakdown
      */
     function _swapTCforTPto(
-        SwapTCforTPParams memory params_
+        SwapTCforTPParams memory params_,
+        uint256 cglb_,
+        uint256 tcAvailableToRedeem_,
+        uint256 tpAvailableToMint_
     )
         internal
         notLiquidated
         notPaused
         returns (uint256 qACSurcharges, uint256 qTPtoMint, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        bytes memory payload = abi.encodeCall(MocCoreExpansion(mocCoreExpansion).swapTCforTPto, (params_));
+        bytes memory payload = abi.encodeCall(
+            MocCoreExpansion(mocCoreExpansion).swapTCforTPto,
+            (params_, cglb_, tcAvailableToRedeem_, tpAvailableToMint_)
+        );
         (qACSurcharges, qTPtoMint, qFeeTokenTotalNeeded, feeCalcs) = abi.decode(
             Address.functionDelegateCall(mocCoreExpansion, payload),
             (uint256, uint256, uint256, FeeCalcs)
@@ -792,7 +814,20 @@ abstract contract MocCore is MocCommons {
      *  of TC available to redeem. Consider it an approximation.
      * @return tcAvailableToRedeem [N]
      */
-    function getTCAvailableToRedeem() external view returns (int256 tcAvailableToRedeem) {
+    function getTCAvailableToRedeem() external view returns (uint256 tcAvailableToRedeem) {
+        (uint256 ctargemaCA, uint256[] memory pACtps) = _calcCtargemaCA();
+        (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
+        return _getTCAvailableToRedeem(ctargemaCA, lckAC, nACgain);
+    }
+
+    /**
+     * @notice get amount of Collateral Token available to redeem signed
+     * @dev because it is a view function we are not calculating the new ema,
+     *  since we are using the last ema calculation, this may differ a little from the real amount
+     *  of TC available to redeem. Consider it an approximation.
+     * @return tcAvailableToRedeemSigned [N]
+     */
+    function getTCAvailableToRedeemSigned() external view returns (int256 tcAvailableToRedeemSigned) {
         (uint256 ctargemaCA, uint256[] memory pACtps) = _calcCtargemaCA();
         (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
         return _getTCAvailableToRedeemSigned(ctargemaCA, lckAC, nACgain);
@@ -806,11 +841,27 @@ abstract contract MocCore is MocCommons {
      * @param tp_ Pegged Token address
      * @return tpAvailableToMint [N]
      */
-    function getTPAvailableToMint(address tp_) external view returns (int256 tpAvailableToMint) {
+    function getTPAvailableToMint(address tp_) external view returns (uint256 tpAvailableToMint) {
         (uint256 ctargemaCA, uint256[] memory pACtps) = _calcCtargemaCA();
+        (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
         uint256 i = _tpi(tp_);
         uint256 pACtp = pACtps[i];
+        return _getTPAvailableToMint(ctargemaCA, _getCtargemaTP(i, pACtp), pACtp, lckAC, nACgain);
+    }
+
+    /**
+     * @notice get amount of Pegged Token available to mint signed
+     * @dev because it is a view function we are not calculating the new ema,
+     *  since we are using the last ema calculation, this may differ a little from the real amount
+     *  of TP available to mint. Consider it an approximation.
+     * @param tp_ Pegged Token address
+     * @return tpAvailableToMintSigned [N]
+     */
+    function getTPAvailableToMintSigned(address tp_) external view returns (int256 tpAvailableToMintSigned) {
+        (uint256 ctargemaCA, uint256[] memory pACtps) = _calcCtargemaCA();
         (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
+        uint256 i = _tpi(tp_);
+        uint256 pACtp = pACtps[i];
         return _getTPAvailableToMintSigned(ctargemaCA, _getCtargemaTP(i, pACtp), pACtp, lckAC, nACgain);
     }
 

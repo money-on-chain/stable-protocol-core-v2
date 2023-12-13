@@ -539,19 +539,10 @@ abstract contract MocBaseBucket is MocUpgradable {
 
     /**
      * @notice evaluates whether or not the coverage is over the cThrld_, reverts if below
-     * @param cThrld_ coverage threshold to check for [PREC]
-     * @param pACtps_ array of all AC prices for each TP, with [PREC]
-     * @return lckAC amount of Collateral Asset locked by Pegged Tokens [PREC]
-     * @return nACgain amount of collateral asset to be distributed during settlement [N]
      */
-    function _evalCoverage(
-        uint256 cThrld_,
-        uint256[] memory pACtps_
-    ) internal view returns (uint256 lckAC, uint256 nACgain) {
-        (lckAC, nACgain) = _calcLckACandACgain(pACtps_);
-        uint256 cglb = _getCglb(lckAC, nACgain);
+    function _evalCoverage(uint256 cglb_, uint256 cThrld_) internal pure {
         // check if coverage is above the given threshold
-        if (cglb <= cThrld_) revert LowCoverage(cglb, cThrld_);
+        if (cglb_ <= cThrld_) revert LowCoverage(cglb_, cThrld_);
     }
 
     /**
@@ -757,7 +748,7 @@ abstract contract MocBaseBucket is MocUpgradable {
      * @param i_ Pegged Token index
      * @return price [PREC]
      */
-    function _getPACtp(uint256 i_) internal view virtual returns (uint256) {
+    function _getPACtp(uint256 i_) internal view returns (uint256) {
         IPriceProvider priceProvider = pegContainer[i_].priceProvider;
         (uint256 price, bool has) = _peekPrice(priceProvider);
         if (!has) revert MissingProviderPrice(address(priceProvider));

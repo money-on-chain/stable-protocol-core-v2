@@ -105,7 +105,7 @@ contract MocCoreMock is MocCore {
             recipient: recipient_,
             vendor: vendor_
         });
-        return _mintTCto(params);
+        return _mintTCto(params, this.getCglb());
     }
 
     /**
@@ -132,7 +132,11 @@ contract MocCoreMock is MocCore {
         // because operation is used with the queue, funds are locked and burned from this address
         // we need to mint the same amount before
         tcToken.mint(address(this), qTC_);
-        (qACtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCto(params);
+        (qACtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCto(
+            params,
+            this.getCglb(),
+            this.getTCAvailableToRedeem()
+        );
         tcToken.burn(msg.sender, qTC_);
         return (qACtoRedeem, qFeeTokenTotalNeeded, feeCalcs);
     }
@@ -164,7 +168,7 @@ contract MocCoreMock is MocCore {
             recipient: recipient_,
             vendor: vendor_
         });
-        return _mintTPto(params);
+        return _mintTPto(params, this.getCglb(), this.getTPAvailableToMint(params.tp));
     }
 
     /**
@@ -194,7 +198,7 @@ contract MocCoreMock is MocCore {
         // because operation is used with the queue, funds are locked and burned from this address
         // we need to mint the same amount before
         IMocRC20(tp_).mint(address(this), qTP_);
-        (qACtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = _redeemTPto(params);
+        (qACtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = _redeemTPto(params, this.getCglb());
         IMocRC20(tp_).burn(msg.sender, qTP_);
         return (qACtoRedeem, qFeeTokenTotalNeeded, feeCalcs);
     }
@@ -233,7 +237,7 @@ contract MocCoreMock is MocCore {
             recipient: recipient_,
             vendor: vendor_
         });
-        return _mintTCandTPto(params);
+        return _mintTCandTPto(params, this.getCglb());
     }
 
     /**
@@ -274,7 +278,7 @@ contract MocCoreMock is MocCore {
         // we need to mint the same amount before
         IMocRC20(tp_).mint(address(this), qTP_);
         tcToken.mint(address(this), qTC_);
-        (qACtoRedeem, qTPtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCandTPto(params);
+        (qACtoRedeem, qTPtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCandTPto(params, this.getCglb());
         IMocRC20(tp_).burn(address(this), qTP_ - qTPtoRedeem);
         IMocRC20(tp_).burn(msg.sender, qTPtoRedeem);
         tcToken.burn(msg.sender, qTC_);
@@ -319,7 +323,11 @@ contract MocCoreMock is MocCore {
         // because operation is used with the queue, funds are locked and burned from this address
         // we need to mint the same amount before
         IMocRC20(tpFrom_).mint(address(this), qTP_);
-        (qACSurcharges, qTPMinted, qFeeTokenTotalNeeded, feeCalcs) = _swapTPforTPto(params);
+        (qACSurcharges, qTPMinted, qFeeTokenTotalNeeded, feeCalcs) = _swapTPforTPto(
+            params,
+            this.getCglb(),
+            this.getTPAvailableToMint(params.tpTo)
+        );
         IMocRC20(tpFrom_).burn(msg.sender, qTP_);
         return (qACSurcharges, qTPMinted, qFeeTokenTotalNeeded, feeCalcs);
     }
@@ -359,7 +367,7 @@ contract MocCoreMock is MocCore {
         // because operation is used with the queue, funds are locked and burned from this address
         // we need to mint the same amount before
         IMocRC20(tp_).mint(address(this), qTP_);
-        (qACSurcharges, qTCMinted, qFeeTokenTotalNeeded, feeCalcs) = _swapTPforTCto(params);
+        (qACSurcharges, qTCMinted, qFeeTokenTotalNeeded, feeCalcs) = _swapTPforTCto(params, this.getCglb());
         IMocRC20(tp_).burn(msg.sender, qTP_);
         return (qACSurcharges, qTCMinted, qFeeTokenTotalNeeded, feeCalcs);
     }
@@ -399,7 +407,12 @@ contract MocCoreMock is MocCore {
         // because operation is used with the queue, funds are locked and burned from this address
         // we need to mint the same amount before
         tcToken.mint(address(this), qTC_);
-        (qACSurcharges, qTPtoMint, qFeeTokenTotalNeeded, feeCalcs) = _swapTCforTPto(params);
+        (qACSurcharges, qTPtoMint, qFeeTokenTotalNeeded, feeCalcs) = _swapTCforTPto(
+            params,
+            this.getCglb(),
+            this.getTCAvailableToRedeem(),
+            this.getTPAvailableToMint(params.tp)
+        );
         tcToken.burn(msg.sender, qTC_);
         return (qACSurcharges, qTPtoMint, qFeeTokenTotalNeeded, feeCalcs);
     }

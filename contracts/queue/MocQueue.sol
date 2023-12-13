@@ -476,7 +476,7 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
      */
     function _executeMintTC(uint256 operId_) internal virtual returns (bool executed) {
         MocCore.MintTCParams memory params = operationsMintTC[operId_];
-        try mocOperations.execMintTC(params) returns (
+        try mocOperations.execMintTC(params, mocOperations.getCglb()) returns (
             uint256 _qACtotalNeeded,
             uint256,
             MocCore.FeeCalcs memory _feeCalcs
@@ -509,11 +509,9 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
      */
     function _executeRedeemTC(uint256 operId_) internal virtual returns (bool executed) {
         MocCore.RedeemTCParams memory params = operationsRedeemTC[operId_];
-        try mocOperations.execRedeemTC(params) returns (
-            uint256 _qACRedeemed,
-            uint256,
-            MocCore.FeeCalcs memory _feeCalcs
-        ) {
+        try
+            mocOperations.execRedeemTC(params, mocOperations.getCglb(), mocOperations.getTCAvailableToRedeem())
+        returns (uint256 _qACRedeemed, uint256, MocCore.FeeCalcs memory _feeCalcs) {
             _onDeferredTCRedeemed(operId_, params, _qACRedeemed, _feeCalcs);
         } catch (bytes memory returnData) {
             // TODO: analyze if it's necessary to decode error params, returnData needs to be
@@ -544,11 +542,9 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
      */
     function _executeMintTP(uint256 operId_) internal virtual returns (bool executed) {
         MocCore.MintTPParams memory params = operationsMintTP[operId_];
-        try mocOperations.execMintTP(params) returns (
-            uint256 _qACtotalNeeded,
-            uint256,
-            MocCore.FeeCalcs memory _feeCalcs
-        ) {
+        try
+            mocOperations.execMintTP(params, mocOperations.getCglb(), mocOperations.getTPAvailableToMint(params.tp))
+        returns (uint256 _qACtotalNeeded, uint256, MocCore.FeeCalcs memory _feeCalcs) {
             _onDeferredTPMinted(operId_, params, _qACtotalNeeded, _feeCalcs);
         } catch (bytes memory returnData) {
             // TODO: analyze if it's necessary to decode error params, returnData needs to be
@@ -584,7 +580,7 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
      */
     function _executeRedeemTP(uint256 operId_) internal virtual returns (bool executed) {
         MocCore.RedeemTPParams memory params = operationsRedeemTP[operId_];
-        try mocOperations.execRedeemTP(params) returns (
+        try mocOperations.execRedeemTP(params, mocOperations.getCglb()) returns (
             uint256 _qACRedeemed,
             uint256,
             MocCore.FeeCalcs memory _feeCalcs
@@ -622,7 +618,7 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
      */
     function _executeMintTCandTP(uint256 operId_) internal virtual returns (bool executed) {
         MocCore.MintTCandTPParams memory params = operationsMintTCandTP[operId_];
-        try mocOperations.execMintTCandTP(params) returns (
+        try mocOperations.execMintTCandTP(params, mocOperations.getCglb()) returns (
             uint256 _qACtotalNeeded,
             uint256 _qTcMinted,
             uint256,
@@ -661,7 +657,7 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
      */
     function _executeRedeemTCandTP(uint256 operId_) internal virtual returns (bool executed) {
         MocCore.RedeemTCandTPParams memory params = operationsRedeemTCandTP[operId_];
-        try mocOperations.execRedeemTCandTP(params) returns (
+        try mocOperations.execRedeemTCandTP(params, mocOperations.getCglb()) returns (
             uint256 _qACRedeemed,
             uint256 _qTPRedeemed,
             uint256,
@@ -703,12 +699,14 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
      */
     function _executeSwapTCforTP(uint256 operId_) internal virtual returns (bool executed) {
         MocCore.SwapTCforTPParams memory params = operationsSwapTCforTP[operId_];
-        try mocOperations.execSwapTCforTP(params) returns (
-            uint256,
-            uint256 qTPMinted,
-            uint256,
-            MocCore.FeeCalcs memory feeCalcs
-        ) {
+        try
+            mocOperations.execSwapTCforTP(
+                params,
+                mocOperations.getCglb(),
+                mocOperations.getTCAvailableToRedeem(),
+                mocOperations.getTPAvailableToMint(params.tp)
+            )
+        returns (uint256, uint256 qTPMinted, uint256, MocCore.FeeCalcs memory feeCalcs) {
             _onDeferredTCforTPSwapped(operId_, params, qTPMinted, feeCalcs);
         } catch (bytes memory returnData) {
             // TODO: analyze if it's necessary to decode error params, returnData needs to be
@@ -745,7 +743,7 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
      */
     function _executeSwapTPforTC(uint256 operId_) internal virtual returns (bool executed) {
         MocCore.SwapTPforTCParams memory params = operationsSwapTPforTC[operId_];
-        try mocOperations.execSwapTPforTC(params) returns (
+        try mocOperations.execSwapTPforTC(params, mocOperations.getCglb()) returns (
             uint256,
             uint256 qTCMinted,
             uint256,
@@ -787,12 +785,13 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
      */
     function _executeSwapTPforTP(uint256 operId_) internal virtual returns (bool executed) {
         MocCore.SwapTPforTPParams memory params = operationsSwapTPforTP[operId_];
-        try mocOperations.execSwapTPforTP(params) returns (
-            uint256,
-            uint256 qTPMinted,
-            uint256,
-            MocCore.FeeCalcs memory feeCalcs
-        ) {
+        try
+            mocOperations.execSwapTPforTP(
+                params,
+                mocOperations.getCglb(),
+                mocOperations.getTPAvailableToMint(params.tpTo)
+            )
+        returns (uint256, uint256 qTPMinted, uint256, MocCore.FeeCalcs memory feeCalcs) {
             _onDeferredTPforTPSwapped(operId_, params, qTPMinted, feeCalcs);
         } catch (bytes memory returnData) {
             // TODO: analyze if it's necessary to decode error params, returnData needs to be

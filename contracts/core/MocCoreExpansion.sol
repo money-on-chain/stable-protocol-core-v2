@@ -167,7 +167,8 @@ contract MocCoreExpansion is MocCommons {
      * @return feeCalcs platform fee detail breakdown
      */
     function mintTCandTPto(
-        MintTCandTPParams memory params_
+        MintTCandTPParams memory params_,
+        uint256 cglb_
     )
         external
         payable
@@ -181,7 +182,8 @@ contract MocCoreExpansion is MocCommons {
         _updateTPtracking(i, pACtp);
         // evaluates that the system is not below the liquidation threshold
         // one of the reasons is to prevent it from failing due to underflow because the lckAC > totalACavailable
-        (uint256 lckAC, uint256 nACgain) = _evalCoverage(liqThrld, pACtps);
+        (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
+        _evalCoverage(cglb_, liqThrld);
         (qTCtoMint, qACNeededtoMint, qACtoMintTP) = _calcQACforMintTCandTP(
             params_.qTP,
             pACtp,
@@ -227,19 +229,21 @@ contract MocCoreExpansion is MocCommons {
      * @return feeCalcs platform fee detail breakdown
      */
     function redeemTCandTPto(
-        RedeemTCandTPParams memory params_
+        RedeemTCandTPParams memory params_,
+        uint256 cglb_
     )
         external
         payable
         returns (uint256 qACtoRedeem, uint256 qTPtoRedeem, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        (uint256 ctargemaCA, uint256[] memory pACtps) = _updateEmasAndCalcCtargemaCA();
+        (uint256 ctargemaCA, uint256[] memory pACtps) = _calcCtargemaCA();
         uint256 i = _tpi(params_.tp);
         uint256 pACtp = pACtps[i];
         _updateTPtracking(i, pACtp);
         // evaluates that the system is not below the liquidation threshold
         // one of the reasons is to prevent it from failing due to underflow because the lckAC > totalACavailable
-        (uint256 lckAC, uint256 nACgain) = _evalCoverage(liqThrld, pACtps);
+        (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
+        _evalCoverage(cglb_, liqThrld);
         // calculate how many TP are needed to redeem TC and not change coverage
         // qTPtoRedeem = (qTC * pACtp * pTCac)(ctargemaCA - 1) / (cglb - 1)(ctargemaTP - 1)
         // pTCac = (totalACavailable - lckAC) / nTCcb
@@ -300,7 +304,9 @@ contract MocCoreExpansion is MocCommons {
      *      qFeeTokenVendorMarkup amount of Fee Token needed to pay vendor markup
      */
     function swapTPforTPto(
-        SwapTPforTPParams memory params_
+        SwapTPforTPParams memory params_,
+        uint256 cglb_,
+        uint256 tpAvailableToMint_
     )
         external
         payable
@@ -323,12 +329,12 @@ contract MocCoreExpansion is MocCommons {
 
         // if ctargemaTPto > ctargemaTPfrom we need to check coverage
         if (_getCtargemaTP(iTo, pACtpTo) > _getCtargemaTP(iFrom, pACtpFrom)) {
-            (uint256 ctargemaCA, uint256[] memory pACtps) = _updateEmasAndCalcCtargemaCA();
+            (uint256 ctargemaCA, ) = _calcCtargemaCA();
             // evaluates whether or not the system coverage is healthy enough to mint TP
             // given the target coverage adjusted by the moving average, reverts if it's not
-            (uint256 lckAC, uint256 nACgain) = _evalCoverage(ctargemaCA, pACtps);
+            _evalCoverage(cglb_, ctargemaCA);
             // evaluates if there are enough TP available to mint, reverts if it's not
-            _evalTPavailableToMint(iTo, qTPtoMint, pACtpTo, ctargemaCA, lckAC, nACgain);
+            _evalTPavailableToMint(qTPtoMint, tpAvailableToMint_);
         }
         (qACSurcharges, qFeeTokenTotalNeeded, feeCalcs) = _calcFees(
             params_.sender,
@@ -364,7 +370,8 @@ contract MocCoreExpansion is MocCommons {
      *      qFeeTokenVendorMarkup amount of Fee Token needed to pay vendor markup
      */
     function swapTPforTCto(
-        SwapTPforTCParams memory params_
+        SwapTPforTCParams memory params_,
+        uint256 cglb_
     )
         external
         payable
@@ -375,7 +382,8 @@ contract MocCoreExpansion is MocCommons {
         uint256 pACtp = pACtps[i];
         _updateTPtracking(i, pACtp);
         // evaluates whether or not the system coverage is healthy enough to mint TC, reverts if it's not
-        (uint256 lckAC, uint256 nACgain) = _evalCoverage(protThrld, pACtps);
+        (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
+        _evalCoverage(cglb_, protThrld);
         // calculate how many total qAC are redeemed TP
         // [N] = [N] * [PREC] / [PREC]
         uint256 qACtotalToRedeem = _divPrec(params_.qTP, pACtp);
@@ -421,21 +429,25 @@ contract MocCoreExpansion is MocCommons {
      *      qFeeTokenVendorMarkup amount of Fee Token needed to pay vendor markup
      */
     function swapTCforTPto(
-        SwapTCforTPParams memory params_
+        SwapTCforTPParams memory params_,
+        uint256 cglb_,
+        uint256 tcAvailableToRedeem_,
+        uint256 tpAvailableToMint_
     )
         external
         payable
         returns (uint256 qACSurcharges, uint256 qTPtoMint, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        (uint256 ctargemaCA, uint256[] memory pACtps) = _updateEmasAndCalcCtargemaCA();
+        (uint256 ctargemaCA, uint256[] memory pACtps) = _calcCtargemaCA();
         uint256 i = _tpi(params_.tp);
         uint256 pACtp = pACtps[i];
         _updateTPtracking(i, pACtp);
         // evaluates whether or not the system coverage is healthy enough to redeem TC
         // given the target coverage adjusted by the moving average, reverts if it's not
-        (uint256 lckAC, uint256 nACgain) = _evalCoverage(ctargemaCA, pACtps);
+        (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
+        _evalCoverage(cglb_, ctargemaCA);
         // evaluates if there are enough Collateral Tokens available to redeem, reverts if there are not
-        _evalTCAvailableToRedeem(params_.qTC, ctargemaCA, lckAC, nACgain);
+        _evalTCAvailableToRedeem(params_.qTC, tcAvailableToRedeem_);
         // calculate how many total qAC are redeemed
         // [N] = [N] * [PREC] / [PREC]
         uint256 qACtotalToRedeem = _mulPrec(params_.qTC, _getPTCac(lckAC, nACgain));
@@ -447,7 +459,7 @@ contract MocCoreExpansion is MocCommons {
         // [N] = ([N] * ([N] - [N]) * [PREC] / [N]) / [PREC]
         qTPtoMint = ((params_.qTC * (_getTotalACavailable(nACgain) - lckAC) * pACtp) / nTCcb) / PRECISION;
         // evaluates if there are enough TP available to mint, reverts if it's not
-        _evalTPavailableToMint(i, qTPtoMint, pACtp, ctargemaCA, lckAC, nACgain);
+        _evalTPavailableToMint(qTPtoMint, tpAvailableToMint_);
         if (qTPtoMint < params_.qTPmin) revert QtpBelowMinimumRequired(params_.qTPmin, qTPtoMint);
 
         (qACSurcharges, qFeeTokenTotalNeeded, feeCalcs) = _calcFees(
