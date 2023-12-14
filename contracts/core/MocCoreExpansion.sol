@@ -112,6 +112,34 @@ contract MocCoreExpansion is MocCommons {
     }
 
     /**
+     * @dev Calculates price at liquidation event as a relation between Pegs total supply
+     * and the amount of Asset Collateral available to distribute
+     */
+    function settleLiquidationPrices() external {
+        // Total amount of AC available to be redeemed
+        uint256 totalACAvailable = nACcb;
+        // slither-disable-next-line incorrect-equality
+        if (totalACAvailable == 0) return;
+        uint256 pegAmount = pegContainer.length;
+        // this could be get by getLckAC(), but given the prices are needed after,
+        // it's better to cache them here.
+        uint256 lckAC;
+        // Auxiliary cache of pegs pACtp
+        uint256[] memory pACtps = new uint256[](pegAmount);
+        // for each peg, calculates the proportion of AC reserves it's locked
+
+        for (uint256 i = 0; i < pegAmount; i = unchecked_inc(i)) {
+            pACtps[i] = _getPACtp(i);
+            // [N] = [N] * [PREC] / [PREC]
+            lckAC += _divPrec(pegContainer[i].nTP, pACtps[i]);
+        }
+        for (uint256 i = 0; i < pegAmount; i = unchecked_inc(i)) {
+            // [PREC] = [PREC] * [N] / [N];
+            tpLiqPrices.push((pACtps[i] * lckAC) / totalACAvailable);
+        }
+    }
+
+    /**
      * @notice Allow redeem on liquidation state, user Peg balance gets burned
      * @dev This function is called by MocCore contract using it's context with delegate call
      *  The equivalent AC given the liquidation frozen price(qACRedeemed) is transferred

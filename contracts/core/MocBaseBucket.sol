@@ -546,34 +546,6 @@ abstract contract MocBaseBucket is MocUpgradable {
     }
 
     /**
-     * @dev Calculates price at liquidation event as a relation between Pegs total supply
-     * and the amount of Asset Collateral available to distribute
-     */
-    function settleLiquidationPrices() internal {
-        // Total amount of AC available to be redeemed
-        uint256 totalACAvailable = nACcb;
-        // slither-disable-next-line incorrect-equality
-        if (totalACAvailable == 0) return;
-        uint256 pegAmount = pegContainer.length;
-        // this could be get by getLckAC(), but given the prices are needed after,
-        // it's better to cache them here.
-        uint256 lckAC;
-        // Auxiliary cache of pegs pACtp
-        uint256[] memory pACtps = new uint256[](pegAmount);
-        // for each peg, calculates the proportion of AC reserves it's locked
-
-        for (uint256 i = 0; i < pegAmount; i = unchecked_inc(i)) {
-            pACtps[i] = _getPACtp(i);
-            // [N] = [N] * [PREC] / [PREC]
-            lckAC += _divPrec(pegContainer[i].nTP, pACtps[i]);
-        }
-        for (uint256 i = 0; i < pegAmount; i = unchecked_inc(i)) {
-            // [PREC] = [PREC] * [N] / [N];
-            tpLiqPrices.push((pACtps[i] * lckAC) / totalACAvailable);
-        }
-    }
-
-    /**
      * @notice updates Pegged Token P&L and last operation price
      * @param i_ Pegged Token index
      * @param pACtp_ Pegged Token price [PREC]
@@ -687,7 +659,7 @@ abstract contract MocBaseBucket is MocUpgradable {
      * @param nACgain_ amount of collateral asset to be distributed during settlement [N]
      * @return cglob [PREC]
      */
-    function _getCglb(uint256 lckAC_, uint256 nACgain_) internal view virtual returns (uint256 cglob) {
+    function _getCglb(uint256 lckAC_, uint256 nACgain_) internal view returns (uint256 cglob) {
         // slither-disable-next-line incorrect-equality
         if (lckAC_ == 0) return UINT256_MAX;
         // [PREC] = [N] * [PREC] / [N]
@@ -711,22 +683,6 @@ abstract contract MocBaseBucket is MocUpgradable {
         (uint256 lckAC, uint256 nACgain) = _getLckACandACgain();
         uint256 cglb = _getCglb(lckAC, nACgain);
         return cglb <= liqThrld;
-    }
-
-    /**
-     * @notice evaluates if liquidation threshold has been reached and liq is Enabled.
-     * If so forces contracts liquidation, blocking all mint & redeem operations.
-     *
-     * May emit a {ContractLiquidated} event.
-     */
-    function evalLiquidation() public virtual notPaused {
-        if (liqEnabled && !liquidated && isLiquidationReached()) {
-            liquidated = true;
-            emit ContractLiquidated();
-            tcToken.pause();
-            // Freeze current Peg Price given the AC available
-            settleLiquidationPrices();
-        }
     }
 
     /**

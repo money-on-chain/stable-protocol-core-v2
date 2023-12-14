@@ -360,7 +360,8 @@ const mintTPBehavior = function () {
             assertPrec("4.999574468085106382", await mocImpl.getCglb());
           });
           it("THEN the are -2.5 TP 0 available to mint", async function () {
-            assertPrec("-2.5", await mocImpl.getTPAvailableToMint(tp0), undefined, availableToMintTolerance);
+            assertPrec("-2.5", await mocImpl.getTPAvailableToMintSigned(tp0), undefined, availableToMintTolerance);
+            assertPrec(0, await mocImpl.getTPAvailableToMint(tp0), undefined, availableToMintTolerance);
           });
           describe("WHEN Alice tries to mint 1 TP", function () {
             it("THEN tx reverts because coverage is below the target coverage adjusted by the moving average", async function () {

@@ -770,6 +770,23 @@ abstract contract MocCore is MocCommons {
     }
 
     /**
+     * @notice evaluates if liquidation threshold has been reached and liq is Enabled.
+     * If so forces contracts liquidation, blocking all mint & redeem operations.
+     *
+     * May emit a {ContractLiquidated} event.
+     */
+    function evalLiquidation() external virtual notPaused {
+        if (liqEnabled && !liquidated && isLiquidationReached()) {
+            liquidated = true;
+            emit ContractLiquidated();
+            tcToken.pause();
+            // Freeze current Peg Price given the AC available
+            bytes memory payload = abi.encodeCall(MocCoreExpansion(mocCoreExpansion).settleLiquidationPrices, ());
+            Address.functionDelegateCall(mocCoreExpansion, payload);
+        }
+    }
+
+    /**
      * @dev sets Moc Vendors contract address
      * @param mocVendors_ moc Vendors new contract address
      */
