@@ -135,7 +135,7 @@ contract MocCoreMock is MocCore {
         (qACtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCto(
             params,
             this.getCglb(),
-            this.getTCAvailableToRedeem()
+            uint256(this.getTCAvailableToRedeem())
         );
         tcToken.burn(msg.sender, qTC_);
         return (qACtoRedeem, qFeeTokenTotalNeeded, feeCalcs);
@@ -168,7 +168,7 @@ contract MocCoreMock is MocCore {
             recipient: recipient_,
             vendor: vendor_
         });
-        return _mintTPto(params, this.getCglb(), this.getTPAvailableToMint(params.tp));
+        return _mintTPto(params, this.getCglb(), uint256(this.getTPAvailableToMint(params.tp)));
     }
 
     /**
@@ -326,7 +326,7 @@ contract MocCoreMock is MocCore {
         (qACSurcharges, qTPMinted, qFeeTokenTotalNeeded, feeCalcs) = _swapTPforTPto(
             params,
             this.getCglb(),
-            this.getTPAvailableToMint(params.tpTo)
+            uint256(this.getTPAvailableToMint(params.tpTo))
         );
         IMocRC20(tpFrom_).burn(msg.sender, qTP_);
         return (qACSurcharges, qTPMinted, qFeeTokenTotalNeeded, feeCalcs);
@@ -410,8 +410,8 @@ contract MocCoreMock is MocCore {
         (qACSurcharges, qTPtoMint, qFeeTokenTotalNeeded, feeCalcs) = _swapTCforTPto(
             params,
             this.getCglb(),
-            this.getTCAvailableToRedeem(),
-            this.getTPAvailableToMint(params.tp)
+            uint256(this.getTCAvailableToRedeem()),
+            uint256(this.getTPAvailableToMint(params.tp))
         );
         tcToken.burn(msg.sender, qTC_);
         return (qACSurcharges, qTPtoMint, qFeeTokenTotalNeeded, feeCalcs);

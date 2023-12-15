@@ -807,6 +807,14 @@ abstract contract MocCore is MocCommons {
     }
 
     /**
+     * @notice gets all TP prices
+     * @return pACtps All tps prices [PREC]
+     */
+    function getPACtps() external view returns (uint256[] memory pACtps) {
+        return _getPACtps();
+    }
+
+    /**
      * @notice get bucket global coverage
      * @return cglob [PREC]
      */
@@ -824,17 +832,20 @@ abstract contract MocCore is MocCommons {
         return lckAC;
     }
 
+    function getCglbAndLckAC() external view returns (uint256 cglob, uint256 lckAC) {
+        uint256 nACgain;
+        (lckAC, nACgain) = _getLckACandACgain();
+        return (_getCglb(lckAC, nACgain), lckAC);
+    }
+
     /**
-     * @notice get amount of Collateral Token available to redeem
-     * @dev because it is a view function we are not calculating the new ema,
-     *  since we are using the last ema calculation, this may differ a little from the real amount
-     *  of TC available to redeem. Consider it an approximation.
-     * @return tcAvailableToRedeem [N]
+     * @notice get amount of Collateral Asset available considering how many are locked by Pegged Token adjusted by EMA
+     * @return lckACemaAdjusted [PREC]
      */
-    function getTCAvailableToRedeem() external view returns (uint256 tcAvailableToRedeem) {
+    function getLckACemaAdjusted() external view returns (int256 lckACemaAdjusted) {
         (uint256 ctargemaCA, uint256[] memory pACtps) = _calcCtargemaCA();
         (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
-        return _getTCAvailableToRedeem(ctargemaCA, lckAC, nACgain);
+        return _getLckACemaAdjusted(ctargemaCA, lckAC, nACgain);
     }
 
     /**
@@ -844,26 +855,10 @@ abstract contract MocCore is MocCommons {
      *  of TC available to redeem. Consider it an approximation.
      * @return tcAvailableToRedeemSigned [N]
      */
-    function getTCAvailableToRedeemSigned() external view returns (int256 tcAvailableToRedeemSigned) {
+    function getTCAvailableToRedeem() external view returns (int256 tcAvailableToRedeemSigned) {
         (uint256 ctargemaCA, uint256[] memory pACtps) = _calcCtargemaCA();
         (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
         return _getTCAvailableToRedeemSigned(ctargemaCA, lckAC, nACgain);
-    }
-
-    /**
-     * @notice get amount of Pegged Token available to mint
-     * @dev because it is a view function we are not calculating the new ema,
-     *  since we are using the last ema calculation, this may differ a little from the real amount
-     *  of TP available to mint. Consider it an approximation.
-     * @param tp_ Pegged Token address
-     * @return tpAvailableToMint [N]
-     */
-    function getTPAvailableToMint(address tp_) external view returns (uint256 tpAvailableToMint) {
-        (uint256 ctargemaCA, uint256[] memory pACtps) = _calcCtargemaCA();
-        (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
-        uint256 i = _tpi(tp_);
-        uint256 pACtp = pACtps[i];
-        return _getTPAvailableToMint(ctargemaCA, _getCtargemaTP(i, pACtp), pACtp, lckAC, nACgain);
     }
 
     /**
@@ -874,7 +869,7 @@ abstract contract MocCore is MocCommons {
      * @param tp_ Pegged Token address
      * @return tpAvailableToMintSigned [N]
      */
-    function getTPAvailableToMintSigned(address tp_) external view returns (int256 tpAvailableToMintSigned) {
+    function getTPAvailableToMint(address tp_) external view returns (int256 tpAvailableToMintSigned) {
         (uint256 ctargemaCA, uint256[] memory pACtps) = _calcCtargemaCA();
         (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
         uint256 i = _tpi(tp_);

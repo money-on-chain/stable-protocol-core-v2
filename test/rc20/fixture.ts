@@ -54,6 +54,9 @@ export const fixtureDeployedMocRC20 = memoizee(
         signer,
       );
 
+      const deployedMocMultiCollateralGuard = await deployments.getOrNull("MocMultiCollateralGuardCARC20Proxy");
+      if (!deployedMocMultiCollateralGuard) throw new Error("No MocMultiCollateralGuard deployed.");
+
       const mocVendors: MocVendors = MocVendors__factory.connect(await mocImpl.mocVendors(), signer);
       const mocCollateralToken: MocRC20 = MocRC20__factory.connect(await mocImpl.tcToken(), signer);
       const collateralAsset: ERC20Mock = ERC20Mock__factory.connect(await mocImpl.acToken(), signer);
@@ -67,6 +70,7 @@ export const fixtureDeployedMocRC20 = memoizee(
           mocImpl.setMocQueue(mocQueue.address),
           mocQueue.registerBucket(mocImpl.address),
           mocQueue.grantRole(EXECUTOR_ROLE, deployer),
+          mocQueue.setMocMultiCollateralGuard(deployedMocMultiCollateralGuard.address),
         ]);
       } else {
         mocQueue = MocQueue__factory.connect(await mocImpl.mocQueue(), signer);

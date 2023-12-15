@@ -28,6 +28,9 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
   const deployedMocQueue = await deployments.getOrNull("MocQueueCoinbaseProxy");
   if (!deployedMocQueue) throw new Error("No MocQueue deployed.");
 
+  const deployedMocMultiCollateralGuard = await deployments.getOrNull("MocMultiCollateralGuardCoinbaseProxy");
+  if (!deployedMocMultiCollateralGuard) throw new Error("No MocMultiCollateralGuard deployed.");
+
   let {
     pauserAddress,
     feeTokenAddress,
@@ -115,6 +118,15 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
     const mocQueue = await ethers.getContractAt("MocQueue", deployedMocQueue.address, signer);
     console.log(`Registering mocCoinbase bucket as enqueuer: ${mocCACoinbase.address}`);
     await mocQueue.registerBucket(mocCACoinbase.address);
+    await mocQueue.setMocMultiCollateralGuard(deployedMocMultiCollateralGuard.address);
+
+    const mocMultiCollateralGuard = await ethers.getContractAt(
+      "MocMultiCollateralGuard",
+      deployedMocMultiCollateralGuard.address,
+      signer,
+    );
+
+    await mocMultiCollateralGuard.addBucket(mocCACoinbase.address);
   }
 
   return hre.network.live; // prevents re execution on live networks
@@ -128,4 +140,5 @@ deployFunc.dependencies = [
   "MocVendorsCACoinbase",
   "MocCACoinbaseExpansion",
   "MocQueueCoinbase",
+  "MocMultiCollateralGuardCoinbase",
 ];

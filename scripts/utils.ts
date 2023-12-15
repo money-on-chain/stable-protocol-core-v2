@@ -115,6 +115,20 @@ export const deployQueue = (artifactBaseName: string) => async (hre: HardhatRunt
   return hre.network.live; // prevents re execution on live networks
 };
 
+export const deployMultiCollateralGuard = (artifactBaseName: string) => async (hre: HardhatRuntimeEnvironment) => {
+  const { mocAddresses } = getNetworkDeployParams(hre);
+  const governorAddress = await getGovernorAddresses(hre);
+
+  await deployUUPSArtifact({
+    hre,
+    artifactBaseName,
+    contract: "MocMultiCollateralGuard",
+    initializeArgs: [governorAddress, mocAddresses.pauserAddress],
+  });
+
+  return hre.network.live; // prevents re execution on live networks
+};
+
 export const getGovernorAddresses = async (hre: HardhatRuntimeEnvironment) => {
   let {
     mocAddresses: { governorAddress },
@@ -240,6 +254,9 @@ export const deployCARC20 = async (
   const deployedMocQueue = await deployments.getOrNull("MocQueueCARC20Proxy");
   if (!deployedMocQueue) throw new Error("No MocQueue deployed.");
 
+  const deployedMocMultiCollateralGuard = await deployments.getOrNull("MocMultiCollateralGuardCARC20Proxy");
+  if (!deployedMocMultiCollateralGuard) throw new Error("No MocMultiCollateralGuard deployed.");
+
   let {
     collateralAssetAddress,
     pauserAddress,
@@ -337,6 +354,15 @@ export const deployCARC20 = async (
     const mocQueue = await ethers.getContractAt("MocQueue", deployedMocQueue.address, signer);
     console.log(`Registering MocRC20 bucket as enqueuer: ${mocCARC20.address}`);
     await mocQueue.registerBucket(mocCARC20.address);
+    await mocQueue.setMocMultiCollateralGuard(deployedMocMultiCollateralGuard.address);
+
+    const mocMultiCollateralGuard = await ethers.getContractAt(
+      "MocMultiCollateralGuard",
+      deployedMocMultiCollateralGuard.address,
+      signer,
+    );
+
+    await mocMultiCollateralGuard.addBucket(mocCARC20.address);
   }
 
   return mocCARC20;

@@ -58,6 +58,9 @@ export const fixtureDeployedMocCoinbase = memoizee(
       if (!deployedMocVendors) throw new Error("No MocVendors deployed.");
       const mocVendors: MocVendors = MocVendors__factory.connect(deployedMocVendors.address, signer);
 
+      const deployedMocMultiCollateralGuard = await deployments.getOrNull("MocMultiCollateralGuardCoinbaseProxy");
+      if (!deployedMocMultiCollateralGuard) throw new Error("No MocMultiCollateralGuard deployed.");
+
       // initialize vendor with 10% markup
       const { deployer, vendor } = await getNamedAccounts();
 
@@ -68,6 +71,7 @@ export const fixtureDeployedMocCoinbase = memoizee(
           mocImpl.setMocQueue(mocQueue.address),
           mocQueue.registerBucket(mocImpl.address),
           mocQueue.grantRole(EXECUTOR_ROLE, deployer),
+          mocQueue.setMocMultiCollateralGuard(deployedMocMultiCollateralGuard.address),
         ]);
       } else {
         mocQueue = MocQueue__factory.connect(await mocImpl.mocQueue(), signer);

@@ -264,7 +264,7 @@ contract MocCoreExpansion is MocCommons {
         payable
         returns (uint256 qACtoRedeem, uint256 qTPtoRedeem, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        (uint256 ctargemaCA, uint256[] memory pACtps) = _calcCtargemaCA();
+        (uint256 ctargemaCA, uint256[] memory pACtps) = _updateEmasAndCalcCtargemaCA();
         uint256 i = _tpi(params_.tp);
         uint256 pACtp = pACtps[i];
         _updateTPtracking(i, pACtp);
@@ -357,7 +357,7 @@ contract MocCoreExpansion is MocCommons {
 
         // if ctargemaTPto > ctargemaTPfrom we need to check coverage
         if (_getCtargemaTP(iTo, pACtpTo) > _getCtargemaTP(iFrom, pACtpFrom)) {
-            (uint256 ctargemaCA, ) = _calcCtargemaCA();
+            (uint256 ctargemaCA, ) = _updateEmasAndCalcCtargemaCA();
             // evaluates whether or not the system coverage is healthy enough to mint TP
             // given the target coverage adjusted by the moving average, reverts if it's not
             _evalCoverage(cglb_, ctargemaCA);
@@ -466,7 +466,7 @@ contract MocCoreExpansion is MocCommons {
         payable
         returns (uint256 qACSurcharges, uint256 qTPtoMint, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        (uint256 ctargemaCA, uint256[] memory pACtps) = _calcCtargemaCA();
+        (uint256 ctargemaCA, uint256[] memory pACtps) = _updateEmasAndCalcCtargemaCA();
         uint256 i = _tpi(params_.tp);
         uint256 pACtp = pACtps[i];
         _updateTPtracking(i, pACtp);

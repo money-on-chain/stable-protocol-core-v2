@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: UNLICENSED
+pragma solidity 0.8.20;
+
+import { MocUpgradable } from "../governance/MocUpgradable.sol";
+import { MocOperations } from "../core/MocOperations.sol";
+import { MocQueue } from "../queue/MocQueue.sol";
+import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
+
+/**
+ * @title MocMultiCollateralGuard
+ * @notice this contract serves as a reference source for all buckets to determine the overall state
+ * of the multi-collateral system, allowing only operations that maintain it in a healthy state
+ */
+// TODO: add initialize or disable it if not necessary
+contract MocMultiCollateralGuard is MocUpgradable {
+    // ------- Custom Errors -------
+
+    error NoTPOnBaseBuckets();
+
+    // ------- Storage -------
+
+    // bucket index 0 is considered the base bucket and used to calculate the normalization factor
+    MocOperations[] public buckets;
+
+    // ------- Initializer -------
+
+    function initialize(address governor_, address pauser_) external initializer {
+        __MocUpgradable_init(governor_, pauser_);
+    }
+
+    // ------- Internal Functions -------
+
+    /**
+     * @notice calculates the AC price ratio between `baseBucket_ and `bucketTo_`
+     * @dev nf = pACtpBase / pACtpTo
+     *  we use the median of all the TP prices in order to discard outliers
+     * @param pACtpsTo_ array of all AC prices for each TP for target bucket [PREC]
+     * @param baseBucket_ base bucket
+     * @param bucketTo_ target bucket to calculate the price ratio of, in relation to the base bucket
+     * @return nf normalization factor
+     */
+    function _calcNormalizationFactor(
+        uint256[] memory pACtpsBaseBucket_,
+        uint256[] memory pACtpsTo_,
+        MocOperations baseBucket_,
+        MocOperations bucketTo_
+    ) internal view returns (uint256 nf) {
+        for (uint256 i = 0; i < pACtpsTo_.length; i = unchecked_inc(i)) {
+            address tpAddress = address(bucketTo_.tpTokens(i));
+            (uint256 index, ) = baseBucket_.peggedTokenIndex(tpAddress);
+            // TODO: review if it is enough with AVG or we need the median
+            // [PREC] = [PREC] * [PREC] / [PREC]
+            nf += _divPrec(pACtpsBaseBucket_[index], pACtpsTo_[i]);
+        }
+        // TODO: review, if bucket doesn't have any TP this will revert because division by zero
+        // [PREC] = [PREC] / [N]
+        nf /= pACtpsTo_.length;
+        return nf;
+    }
+
+    // ------- External Functions -------
+
+    function getNormalizationFactors() external view returns (uint256[] memory normalizationFactors) {
+        MocOperations[] memory bucketsArray = buckets;
+        normalizationFactors = new uint256[](bucketsArray.length);
+        normalizationFactors[0] = PRECISION;
+        uint256[] memory pACtpsBaseBucket = bucketsArray[0].getPACtps();
+        for (uint256 j = 1; j < bucketsArray.length; j = unchecked_inc(j)) {
+            MocOperations bucket = bucketsArray[j];
+            uint256[] memory pACtps = bucket.getPACtps();
+            normalizationFactors[j] = _calcNormalizationFactor(pACtpsBaseBucket, pACtps, bucketsArray[0], bucket);
+        }
+    }
+
+    /**
+     * @notice gets all buckets combined coverage
+     *  combinedCglb = (Σ cglb(i) * lckACNormalized(i)) / Σ lckACNormalized(i)
+     * @return combinedCglb combined coverage [PREC]
+     */
+    function getCombinedCglb(uint256[] calldata normalizationFactors_) external view returns (uint256 combinedCglb) {
+        MocOperations[] memory bucketsArray = buckets;
+        uint256 num;
+        uint256 den;
+        // TODO: in an bulk execution scenario, only one bucket at a time would change. Optimize caching values
+        for (uint256 j = 0; j < bucketsArray.length; j = unchecked_inc(j)) {
+            MocOperations bucket = bucketsArray[j];
+            (uint256 bucketCglb, uint256 bucketLckAC) = bucket.getCglbAndLckAC();
+            // empty buckets are not considered to calculate combined coverage
+            if (bucketCglb != UINT256_MAX) {
+                // [PREC] = [N] * [PREC]
+                uint256 lckACNormalized = bucketLckAC * normalizationFactors_[j];
+                // [PREC]² = [PREC] + [PREC] * [PREC]
+                num += bucketCglb * lckACNormalized;
+                // [PREC] = [PREC] + [PREC]
+                den += lckACNormalized;
+            }
+        }
+        // if all the buckets are empty
+        if (den == 0) return UINT256_MAX;
+        // [PREC] = [PREC]² / [PREC]
+        combinedCglb = num / den;
+        return combinedCglb;
+    }
+
+    /**
+     * @notice gets all buckets target coverage adjusted by Ema
+     *  combinedCtargemaCA = (Σ ctargemaCA(i) * lckACNormalized(i)) / Σ lckACNormalized(i)
+     * @return combinedCtargemaCA combined ctargemaCA [PREC]
+     */
+    function getCombinedCtargemaCA(
+        uint256[] calldata normalizationFactors_
+    ) external view returns (uint256 combinedCtargemaCA) {
+        MocOperations[] memory bucketsArray = buckets;
+        uint256 num;
+        uint256 den;
+        for (uint256 j = 0; j < bucketsArray.length; j = unchecked_inc(j)) {
+            MocOperations bucket = bucketsArray[j];
+            uint256 bucketLckAC = bucket.getLckAC();
+            uint256 ctargemaCA = bucket.calcCtargemaCA();
+            // [PREC] = [N] * [PREC]
+            uint256 lckACNormalized = bucketLckAC * normalizationFactors_[j];
+            // [PREC]² = [PREC] + [PREC] * [PREC]
+            num += ctargemaCA * lckACNormalized;
+            // [PREC] = [PREC] + [PREC]
+            den += lckACNormalized;
+        }
+        // [PREC] = [PREC]² / [PREC]
+        combinedCtargemaCA = num / den;
+        return combinedCtargemaCA;
+    }
+
+    /**
+     * @notice gets the real TC available to redeem considering all buckets status
+     * @dev this function only is valid when it is called by a bucket
+     * @return realTCAvailableToRedeem real TC available to redeem [N]
+     */
+    function getRealTCAvailableToRedeem(
+        uint256[] calldata normalizationFactors_
+    ) external view returns (uint256 realTCAvailableToRedeem) {
+        MocOperations[] memory bucketsArray = buckets;
+        int256 localTCAvailableToRedeemSigned;
+        int256 lckACemaAdjustedSigned;
+        uint256 pTCacNormalized;
+        // TODO: in an bulk execution scenario, only one bucket at a time would change. Optimize caching values
+        for (uint256 j = 0; j < bucketsArray.length; j = unchecked_inc(j)) {
+            MocOperations bucket = bucketsArray[j];
+            // [PREC]² = [PREC] * [PREC]
+            lckACemaAdjustedSigned += bucket.getLckACemaAdjusted() * int256(normalizationFactors_[j]);
+            // [PREC]² = [PREC] * [PREC]
+            if (bucket == MocQueue(msg.sender).mocOperations()) {
+                localTCAvailableToRedeemSigned = bucket.getTCAvailableToRedeem();
+                pTCacNormalized = bucket.getPTCac() * normalizationFactors_[j];
+            }
+        }
+        if (lckACemaAdjustedSigned <= 0 || localTCAvailableToRedeemSigned <= 0) return 0;
+        // [N] = [PREC]² / [PREC]²
+        realTCAvailableToRedeem = uint256(lckACemaAdjustedSigned) / pTCacNormalized;
+        // [N]
+        return Math.min(realTCAvailableToRedeem, uint256(localTCAvailableToRedeemSigned));
+    }
+
+    /**
+     * @notice gets the real TP available to mint considering all buckets status
+     * @dev this function only is valid when it is called by a bucket
+     * @param tp_ Pegged Token address
+     * @return realTPAvailableToMint real TP available to mint
+     */
+    function getRealTPAvailableToMint(address tp_) external view returns (uint256 realTPAvailableToMint) {
+        int256 localTPAvailableToMintSigned;
+        int256 realTPAvailableToMintSigned;
+        MocOperations[] memory bucketsArray = buckets;
+        // TODO: in an bulk execution scenario, only one bucket at a time would change. Optimize caching values
+        for (uint256 j = 0; j < bucketsArray.length; j = unchecked_inc(j)) {
+            if (bucketsArray[j] != MocQueue(msg.sender).mocOperations()) {
+                // if TP doesn't exist in the others bucket is not taking on account
+                (, bool exists) = bucketsArray[j].peggedTokenIndex(tp_);
+                if (exists) realTPAvailableToMintSigned += bucketsArray[j].getTPAvailableToMint(tp_);
+            } else {
+                localTPAvailableToMintSigned = bucketsArray[j].getTPAvailableToMint(tp_);
+                realTPAvailableToMintSigned += localTPAvailableToMintSigned;
+            }
+        }
+        if (realTPAvailableToMintSigned <= 0 || localTPAvailableToMintSigned <= 0) return 0;
+        return Math.min(uint256(realTPAvailableToMintSigned), uint256(localTPAvailableToMintSigned));
+    }
+
+    /**
+     * @notice validate if TP is already added to the base bucket, reverts if not
+     * @param tp_ Pegged Token address to add
+     */
+    function validatePeggedTokenToAdd(address tp_) external view {
+        MocOperations baseBucket = buckets[0];
+        if (address(baseBucket) != msg.sender) {
+            (, bool exists) = baseBucket.peggedTokenIndex(tp_);
+            if (!exists) revert NoTPOnBaseBuckets();
+        }
+    }
+
+    // ------- Only Authorized Functions -------
+
+    /**
+     * @notice adds a new bucket
+     * @param bucket_ address of the mocOperations implementation to interact with
+     */
+    function addBucket(MocOperations bucket_) external onlyAuthorizedChanger {
+        // TODO: don't allow add same bucket twice
+        // TODO: buckets added must have all its TPs on base bucket too
+        buckets.push(bucket_);
+    }
+
+    /**
+     * @dev This empty reserved space is put in place to allow future versions to add new
+     * variables without shifting down storage in the inheritance chain.
+     * See https://docs.openzeppelin.com/contracts/4.x/upgradeable#storage_gaps
+     */
+
+    // Purposely left unused to save some state space to allow for future upgrades
+    // slither-disable-next-line unused-state
+    uint256[50] private __gap;
+}
