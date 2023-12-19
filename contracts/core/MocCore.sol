@@ -789,7 +789,7 @@ abstract contract MocCore is MocCommons {
      *
      * May emit a {ContractLiquidated} event.
      */
-    function evalLiquidation() external virtual notPaused {
+    function evalLiquidation() public virtual notPaused {
         if (liqEnabled && !liquidated && isLiquidationReached()) {
             liquidated = true;
             emit ContractLiquidated();

@@ -579,7 +579,7 @@ contract MocCARC20 is MocOperations {
     }
 
     /**
-     * @inheritdoc MocBaseBucket
+     * @inheritdoc MocCore
      */
     function evalLiquidation() public virtual override {
         // Before evaluating Liquidation, we need to make sure injected collateral is accounted

@@ -57,10 +57,6 @@ contract MocCARC20WithExpansionMock is UpgradableMock, MocCARC20 {
         uint256 newVariable_ = abi.decode(Address.functionDelegateCall(mocCoreExpansion, payload), (uint256));
         return newVariable_ + (protThrld / PRECISION);
     }
-
-    function evalLiquidation() public override(MocBaseBucket, MocCARC20) {
-        MocCARC20.evalLiquidation();
-    }
 }
 
 /**
