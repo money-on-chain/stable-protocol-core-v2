@@ -539,6 +539,8 @@ abstract contract MocBaseBucket is MocUpgradable {
 
     /**
      * @notice evaluates whether or not the coverage is over the cThrld_, reverts if below
+     * @param cglb_ current global coverage [PREC]
+     * @param cThrld_ coverage threshold to check for [PREC]
      */
     function _evalCoverage(uint256 cglb_, uint256 cThrld_) internal pure {
         // check if coverage is above the given threshold

@@ -257,6 +257,8 @@ abstract contract MocCommons is MocEma {
 
     /**
      * @notice evaluates if there are enough Pegged Token available to mint, reverts if it`s not
+     * @param qTP_ amount of Pegged Token to mint [N]
+     * @param tpAvailableToMint_ amount of Pegged Token available to mint [N]
      */
     function _evalTPavailableToMint(uint256 qTP_, uint256 tpAvailableToMint_) internal pure {
         // check if there are enough TP available to mint
@@ -265,6 +267,8 @@ abstract contract MocCommons is MocEma {
 
     /**
      * @notice evaluates if there is enough Collateral Token available to redeem, reverts if there's not
+     * @param qTC_ amount of Collateral Token to redeem [N]
+     * @param tcAvailableToRedeem_ amount of Collateral Token available to redeem [N]
      */
     function _evalTCAvailableToRedeem(uint256 qTC_, uint256 tcAvailableToRedeem_) internal pure {
         // check if there are enough TC available to redeem

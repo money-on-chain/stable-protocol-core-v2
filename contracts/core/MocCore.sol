@@ -120,6 +120,7 @@ abstract contract MocCore is MocCommons {
     /**
      * @notice mint Collateral Token in exchange for Collateral Asset
      * @param params_ mintTCto function params
+     * @param cglb_ current global coverage [PREC]
      * @dev
      *      qTC_ amount of Collateral Token to mint
      *      qACmax_ maximum amount of Collateral Asset that can be spent
@@ -176,6 +177,8 @@ abstract contract MocCore is MocCommons {
     /**
      * @notice redeem Collateral Asset in exchange for Collateral Token
      * @param params_ redeemTCto function params
+     * @param cglb_ current global coverage [PREC]
+     * @param tcAvailableToRedeem_ amount of Collateral Token available to redeem [N]
      * @dev
      *      qTC_ amount of Collateral Token to redeem
      *      qACmin_ minimum amount of Collateral Asset that `recipient_` expects to receive
@@ -236,6 +239,7 @@ abstract contract MocCore is MocCommons {
     /**
      * @notice mint Pegged Token in exchange for Collateral Asset
      * @param params_ mint TP function params
+     * @param cglb_ current global coverage [PREC]
      * @dev
      *      i_ Pegged Token index
      *      qTP_ amount of Pegged Token to mint
@@ -246,6 +250,7 @@ abstract contract MocCore is MocCommons {
      * @return qACtotalNeeded amount of AC used to mint qTP
      * @return qFeeTokenTotalNeeded amount of Fee Token used by `sender_` to pay fees. 0 if qAC is used instead
      * @return feeCalcs platform fee detail breakdown
+     * @param tpAvailableToMint_ amount of Pegged Token available to mint [N]
      */
     function _mintTPto(
         MintTPParams memory params_,
@@ -294,6 +299,7 @@ abstract contract MocCore is MocCommons {
     /**
      * @notice redeem Collateral Asset in exchange for Pegged Token
      * @param params_ redeem CA function parameters
+     * @param cglb_ current global coverage [PREC]
      * @dev
      *      i_ Pegged Token index
      *      qTP_ amount of Pegged Token to redeem
@@ -349,6 +355,7 @@ abstract contract MocCore is MocCommons {
      *  and global coverage are not modified.
      *  Reverts if qAC sent are insufficient.
      * @param params_ mint TC and TP function parameters
+     * @param cglb_ current global coverage [PREC]
      * @dev
      *      i_ Pegged Token index
      *      qTP_ amount of Pegged Token to mint
@@ -388,6 +395,7 @@ abstract contract MocCore is MocCommons {
      *  and global coverage are not modified.
      *  Reverts if qTP sent are insufficient.
      * @param params_ redeem TC and TP function parameters
+     * @param cglb_ current global coverage [PREC]
      * @dev
      *      i_ Pegged Token index
      *      qTC_ amount of Collateral Token to redeem
@@ -424,6 +432,8 @@ abstract contract MocCore is MocCommons {
      *  This operation is done without checking coverage unless the target coverage for
      *  received Pegged Token is greater than the Pegged Token sent
      * @param params_ swap TP for TP function parameters
+     * @param cglb_ current global coverage [PREC]
+     * @param tpAvailableToMint_ amount of Pegged Token available to mint [N]
      * @dev
      *      iFrom_ owned Pegged Token index
      *      iTo_ target Pegged Token index
@@ -465,6 +475,7 @@ abstract contract MocCore is MocCommons {
     /**
      * @notice swap Pegged Token to Collateral Token
      * @param params_ swap TP for TC function parameters
+     * @param cglb_ current global coverage [PREC]
      * @dev
      *      i_ Pegged Token index
      *      qTP_ amount Pegged Token to swap
@@ -501,6 +512,9 @@ abstract contract MocCore is MocCommons {
     /**
      * @notice swap Collateral Token to Pegged Token
      * @param params_ swap TC for TP function parameters
+     * @param cglb_ current global coverage [PREC]
+     * @param tcAvailableToRedeem_ amount of Collateral Token available to redeem [N]
+     * @param tpAvailableToMint_ amount of Pegged Token available to mint [N]
      * @dev
      *      i_ Pegged Token index
      *      qTC_ amount of Collateral Token to swap
@@ -798,7 +812,7 @@ abstract contract MocCore is MocCommons {
     // ------- Getters Functions -------
 
     /**
-     * @notice get Collateral Token price
+     * @notice gets Collateral Token price
      * @return pTCac [PREC]
      */
     function getPTCac() external view returns (uint256 pTCac) {
@@ -815,7 +829,7 @@ abstract contract MocCore is MocCommons {
     }
 
     /**
-     * @notice get bucket global coverage
+     * @notice gets bucket global coverage
      * @return cglob [PREC]
      */
     function getCglb() external view returns (uint256 cglob) {
@@ -824,7 +838,7 @@ abstract contract MocCore is MocCommons {
     }
 
     /**
-     * @notice get amount of Collateral Asset locked by Pegged Token
+     * @notice gets amount of Collateral Asset locked by Pegged Token
      * @return lckAC [PREC]
      */
     function getLckAC() external view returns (uint256 lckAC) {
@@ -832,6 +846,11 @@ abstract contract MocCore is MocCommons {
         return lckAC;
     }
 
+    /**
+     * @notice gets global coverage and amount of Collateral Asset locked by Pegged Token
+     * @return cglob [PREC]
+     * @return lckAC [PREC]
+     */
     function getCglbAndLckAC() external view returns (uint256 cglob, uint256 lckAC) {
         uint256 nACgain;
         (lckAC, nACgain) = _getLckACandACgain();
@@ -839,7 +858,7 @@ abstract contract MocCore is MocCommons {
     }
 
     /**
-     * @notice get amount of Collateral Asset available considering how many are locked by Pegged Token adjusted by EMA
+     * @notice gets amount of Collateral Asset available considering how many are locked by Pegged Token adjusted by EMA
      * @return lckACemaAdjusted [PREC]
      */
     function getLckACemaAdjusted() external view returns (int256 lckACemaAdjusted) {
@@ -849,7 +868,7 @@ abstract contract MocCore is MocCommons {
     }
 
     /**
-     * @notice get amount of Collateral Token available to redeem signed
+     * @notice gets amount of Collateral Token available to redeem signed
      * @dev because it is a view function we are not calculating the new ema,
      *  since we are using the last ema calculation, this may differ a little from the real amount
      *  of TC available to redeem. Consider it an approximation.
@@ -862,7 +881,7 @@ abstract contract MocCore is MocCommons {
     }
 
     /**
-     * @notice get amount of Pegged Token available to mint signed
+     * @notice gets amount of Pegged Token available to mint signed
      * @dev because it is a view function we are not calculating the new ema,
      *  since we are using the last ema calculation, this may differ a little from the real amount
      *  of TP available to mint. Consider it an approximation.
@@ -878,7 +897,7 @@ abstract contract MocCore is MocCommons {
     }
 
     /**
-     * @notice get total Collateral Asset available
+     * @notice gets total Collateral Asset available
      * @return totalACavailable [N]
      */
     function getTotalACavailable() external view returns (uint256 totalACavailable) {
@@ -887,7 +906,7 @@ abstract contract MocCore is MocCommons {
     }
 
     /**
-     * @notice get Collateral Token leverage
+     * @notice gets Collateral Token leverage
      * @return leverageTC [PREC]
      */
     function getLeverageTC() external view returns (uint256 leverageTC) {
@@ -896,7 +915,7 @@ abstract contract MocCore is MocCommons {
     }
 
     /**
-     * @notice get the number of blocks remaining for settlement
+     * @notice gets the number of blocks remaining for settlement
      */
     function getBts() external view returns (uint256) {
         if (block.number >= bns) return 0;

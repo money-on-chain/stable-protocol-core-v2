@@ -182,6 +182,7 @@ contract MocCoreExpansion is MocCommons {
      *  and global coverage are not modified.
      *  Reverts if qAC sent are insufficient.
      * @param params_ mint TC and TP function parameters
+     * @param cglb_ current global coverage [PREC]
      * @dev
      *      i_ Pegged Token index
      *      qTP_ amount of Pegged Token to mint
@@ -243,6 +244,7 @@ contract MocCoreExpansion is MocCommons {
      *  and global coverage are not modified.
      *  Reverts if qTP sent are insufficient.
      * @param params_ redeem TC and TP function parameters
+     * @param cglb_ current global coverage [PREC]
      * @dev
      *      i_ Pegged Token index
      *      qTC_ amount of Collateral Token to redeem
@@ -312,6 +314,8 @@ contract MocCoreExpansion is MocCommons {
      *  received Pegged Token is greater than the Pegged Token sent
      * @dev This function is called by MocCore contract using it's context with delegate call
      * @param params_ swap TP for TP function parameters
+     * @param cglb_ current global coverage [PREC]
+     * @param tpAvailableToMint_ amount of Pegged Token available to mint [N]
      * @dev
      *      iFrom_ owned Pegged Token index
      *      iTo_ target Pegged Token index
@@ -379,6 +383,7 @@ contract MocCoreExpansion is MocCommons {
      * @notice swap Pegged Token to Collateral Token
      * @dev This function is called by MocCore contract using it's context with delegate call
      * @param params_ swap TP for TC function parameters
+     * @param cglb_ current global coverage [PREC]
      * @dev
      *      i_ Pegged Token index
      *      qTP_ amount Pegged Token to swap
@@ -439,6 +444,9 @@ contract MocCoreExpansion is MocCommons {
      * @notice swap Collateral Token to Pegged Token
      * @dev This function is called by MocCore contract using it's context with delegate call
      * @param params_ swap TC for TP function parameters
+     * @param cglb_ current global coverage [PREC]
+     * @param tcAvailableToRedeem_ amount of Collateral Token available to redeem [N]
+     * @param tpAvailableToMint_ amount of Pegged Token available to mint [N]
      * @dev
      *      i_ Pegged Token index
      *      qTC_ amount of Collateral Token to swap

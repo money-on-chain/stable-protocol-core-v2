@@ -60,6 +60,10 @@ contract MocMultiCollateralGuard is MocUpgradable {
 
     // ------- External Functions -------
 
+    /**
+     * @notice gets all bucket normalization factors
+     * @return normalizationFactors array of normalization factors [PREC]
+     */
     function getNormalizationFactors() external view returns (uint256[] memory normalizationFactors) {
         MocOperations[] memory bucketsArray = buckets;
         normalizationFactors = new uint256[](bucketsArray.length);

@@ -474,6 +474,7 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
     /**
      * @notice Executes mint TC handling any error
      * @param operId_ operation id
+     * @param combinedCglb_ combined coverage of all the buckets
      * @return executed true if the Operations was executed
      *
      * May emit {TCMinted, OperationError, UnhandledError} events
@@ -507,6 +508,8 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
     /**
      * @notice Executes redeem TC handling any error
      * @param operId_ operation id
+     * @param combinedCglb_ combined coverage of all the buckets
+     * @param realTCAvailableToRedeem_ real Collateral Token available to redeem considering all the buckets
      * @return executed true if the Operations was executed
      *
      * May emit {TCRedeemed, OperationError, UnhandledError} events
@@ -546,6 +549,7 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
     /**
      * @notice Executes mint TP handling any error
      * @param operId_ operation id
+     * @param combinedCglb_ combined coverage of all the buckets
      * @return executed true if the Operations was executed
      *
      * May emit {TPMinted, OperationError, UnhandledError} events
@@ -587,6 +591,7 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
     /**
      * @notice Executes redeem TP handling any error
      * @param operId_ operation id
+     * @param combinedCglb_ combined coverage of all the buckets
      * @return executed true if the Operations was executed
      *
      * May emit {TPRedeemed, OperationError, UnhandledError} events
@@ -625,6 +630,7 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
     /**
      * @notice Executes mint TC and TP handling any error
      * @param operId_ operation id
+     * @param combinedCglb_ combined coverage of all the buckets
      * @return executed true if the Operations was executed
      *
      * May emit {TCandTPMinted, OperationError, UnhandledError} events
@@ -664,6 +670,7 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
     /**
      * @notice Executes redeem TC and TP handling any error
      * @param operId_ operation id
+     * @param combinedCglb_ combined coverage of all the buckets
      * @return executed true if the Operations was executed
      *
      * May emit {TCandTPRedeemed, OperationError, UnhandledError} events
@@ -706,6 +713,8 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
     /**
      * @notice Executes swap TC for TP handling any error
      * @param operId_ operation id
+     * @param combinedCglb_ combined coverage of all the buckets
+     * @param realTCAvailableToRedeem_ real Collateral Token available to redeem considering all the buckets
      * @return executed true if the Operations was executed
      *
      * May emit {TCforTPSwapped, OperationError, UnhandledError} events
@@ -750,6 +759,7 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
     /**
      * @notice Executes swap TP for TC handling any error
      * @param operId_ operation id
+     * @param combinedCglb_ combined coverage of all the buckets
      * @return executed true if the Operations was executed
      *
      * May emit {TPforTCSwapped, OperationError, UnhandledError} events
@@ -792,6 +802,7 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
     /**
      * @notice Executes swap TP for TP handling any error
      * @param operId_ operation id
+     * @param combinedCglb_ combined coverage of all the buckets
      * @return executed true if the Operations was executed
      *
      * May emit {TPforTPSwapped, OperationError, UnhandledError} events
