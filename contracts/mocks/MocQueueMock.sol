@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.20;
 
-import { MocQueue, MocCore } from "../queue/MocQueue.sol";
+import { MocQueue, MocCore, MocOperations } from "../queue/MocQueue.sol";
 import { UpgradableMock } from "./upgradeability/MocUpgradeMocks.sol";
 
 /**
@@ -36,13 +36,17 @@ contract MocQueueMock is MocQueue, UpgradableMock {
         return true;
     }
 
-    function _executeMintTP(uint256 operId_, uint256 combinedCglb_) internal override returns (bool executed) {
+    function _executeMintTP(
+        uint256 operId_,
+        MocOperations bucket_,
+        uint256 combinedCglb_
+    ) internal override returns (bool executed) {
         MocCore.MintTPParams memory params = operationsMintTP[operId_];
         delete operationsMintTP[operId_];
         (uint256 _qACtotalNeeded, , MocCore.FeeCalcs memory _feeCalcs) = mocOperations.execMintTP(
             params,
             combinedCglb_,
-            mocMultiCollateralGuard.getRealTPAvailableToMint(params.tp)
+            mocMultiCollateralGuard.getRealTPAvailableToMint(bucket_, params.tp)
         );
         _onDeferredTPMinted(operId_, params, _qACtotalNeeded, _feeCalcs);
         return true;
@@ -76,6 +80,7 @@ contract MocQueueMock is MocQueue, UpgradableMock {
 
     function _executeSwapTCforTP(
         uint256 operId_,
+        MocOperations bucket_,
         uint256 combinedCglb_,
         uint256 realTCAvailableToRedeem_
     ) internal override returns (bool executed) {
@@ -85,7 +90,7 @@ contract MocQueueMock is MocQueue, UpgradableMock {
             params,
             combinedCglb_,
             realTCAvailableToRedeem_,
-            mocMultiCollateralGuard.getRealTPAvailableToMint(params.tp)
+            mocMultiCollateralGuard.getRealTPAvailableToMint(bucket_, params.tp)
         );
         _onDeferredTCforTPSwapped(operId_, params, qTPMinted, _feeCalcs);
         return true;
@@ -102,13 +107,17 @@ contract MocQueueMock is MocQueue, UpgradableMock {
         return true;
     }
 
-    function _executeSwapTPforTP(uint256 operId_, uint256 combinedCglb_) internal override returns (bool executed) {
+    function _executeSwapTPforTP(
+        uint256 operId_,
+        MocOperations bucket_,
+        uint256 combinedCglb_
+    ) internal override returns (bool executed) {
         MocCore.SwapTPforTPParams memory params = operationsSwapTPforTP[operId_];
         delete operationsSwapTPforTP[operId_];
         (, uint256 qTPMinted, , MocCore.FeeCalcs memory _feeCalcs) = mocOperations.execSwapTPforTP(
             params,
             combinedCglb_,
-            mocMultiCollateralGuard.getRealTPAvailableToMint(params.tpTo)
+            mocMultiCollateralGuard.getRealTPAvailableToMint(bucket_, params.tpTo)
         );
         _onDeferredTPforTPSwapped(operId_, params, qTPMinted, _feeCalcs);
         return true;

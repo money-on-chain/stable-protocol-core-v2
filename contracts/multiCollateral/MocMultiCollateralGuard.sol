@@ -79,6 +79,7 @@ contract MocMultiCollateralGuard is MocUpgradable {
     /**
      * @notice gets all buckets combined coverage
      *  combinedCglb = (Σ cglb(i) * lckACNormalized(i)) / Σ lckACNormalized(i)
+     * @param normalizationFactors_ array of normalization factors [PREC]
      * @return combinedCglb combined coverage [PREC]
      */
     function getCombinedCglb(uint256[] calldata normalizationFactors_) external view returns (uint256 combinedCglb) {
@@ -109,6 +110,7 @@ contract MocMultiCollateralGuard is MocUpgradable {
     /**
      * @notice gets all buckets target coverage adjusted by Ema
      *  combinedCtargemaCA = (Σ ctargemaCA(i) * lckACNormalized(i)) / Σ lckACNormalized(i)
+     * @param normalizationFactors_ array of normalization factors [PREC]
      * @return combinedCtargemaCA combined ctargemaCA [PREC]
      */
     function getCombinedCtargemaCA(
@@ -136,9 +138,12 @@ contract MocMultiCollateralGuard is MocUpgradable {
     /**
      * @notice gets the real TC available to redeem considering all buckets status
      * @dev this function only is valid when it is called by a bucket
+     * @param bucket_ bucket that is intended to operate
+     * @param normalizationFactors_ array of normalization factors [PREC]
      * @return realTCAvailableToRedeem real TC available to redeem [N]
      */
     function getRealTCAvailableToRedeem(
+        MocOperations bucket_,
         uint256[] calldata normalizationFactors_
     ) external view returns (uint256 realTCAvailableToRedeem) {
         MocOperations[] memory bucketsArray = buckets;
@@ -151,7 +156,7 @@ contract MocMultiCollateralGuard is MocUpgradable {
             // [PREC]² = [PREC] * [PREC]
             lckACemaAdjustedSigned += bucket.getLckACemaAdjusted() * int256(normalizationFactors_[j]);
             // [PREC]² = [PREC] * [PREC]
-            if (bucket == MocQueue(msg.sender).mocOperations()) {
+            if (bucket == bucket_) {
                 localTCAvailableToRedeemSigned = bucket.getTCAvailableToRedeem();
                 pTCacNormalized = bucket.getPTCac() * normalizationFactors_[j];
             }
@@ -166,16 +171,20 @@ contract MocMultiCollateralGuard is MocUpgradable {
     /**
      * @notice gets the real TP available to mint considering all buckets status
      * @dev this function only is valid when it is called by a bucket
+     * @param bucket_ bucket that is intended to operate
      * @param tp_ Pegged Token address
      * @return realTPAvailableToMint real TP available to mint
      */
-    function getRealTPAvailableToMint(address tp_) external view returns (uint256 realTPAvailableToMint) {
+    function getRealTPAvailableToMint(
+        MocOperations bucket_,
+        address tp_
+    ) external view returns (uint256 realTPAvailableToMint) {
         int256 localTPAvailableToMintSigned;
         int256 realTPAvailableToMintSigned;
         MocOperations[] memory bucketsArray = buckets;
         // TODO: in an bulk execution scenario, only one bucket at a time would change. Optimize caching values
         for (uint256 j = 0; j < bucketsArray.length; j = unchecked_inc(j)) {
-            if (bucketsArray[j] != MocQueue(msg.sender).mocOperations()) {
+            if (bucketsArray[j] != bucket_) {
                 // if TP doesn't exist in the others bucket is not taking on account
                 (, bool exists) = bucketsArray[j].peggedTokenIndex(tp_);
                 if (exists) realTPAvailableToMintSigned += bucketsArray[j].getTPAvailableToMint(tp_);
