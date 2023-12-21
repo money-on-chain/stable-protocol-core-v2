@@ -68,7 +68,7 @@ contract MocMultiCollateralGuard is MocUpgradable {
      * @notice gets all bucket normalization factors
      * @return normalizationFactors array of normalization factors [PREC]
      */
-    function getNormalizationFactors() external view returns (uint256[] memory normalizationFactors) {
+    function getNormalizationFactors() public view returns (uint256[] memory normalizationFactors) {
         MocOperations[] memory bucketsArray = buckets;
         normalizationFactors = new uint256[](bucketsArray.length);
         normalizationFactors[0] = PRECISION;
@@ -86,7 +86,7 @@ contract MocMultiCollateralGuard is MocUpgradable {
      * @param normalizationFactors_ array of normalization factors [PREC]
      * @return combinedCglb combined coverage [PREC]
      */
-    function getCombinedCglb(uint256[] calldata normalizationFactors_) external view returns (uint256 combinedCglb) {
+    function calcCombinedCglb(uint256[] memory normalizationFactors_) public view returns (uint256 combinedCglb) {
         MocOperations[] memory bucketsArray = buckets;
         uint256 num;
         uint256 den;
@@ -112,15 +112,22 @@ contract MocMultiCollateralGuard is MocUpgradable {
     }
 
     /**
+     * @notice gets all buckets combined coverage
+     *  combinedCglb = (Σ cglb(i) * lckACNormalized(i)) / Σ lckACNormalized(i)
+     * @return combinedCglb combined coverage [PREC]
+     */
+    function getCombinedCglb() public view returns (uint256 combinedCglb) {
+        return calcCombinedCglb(getNormalizationFactors());
+    }
+
+    /**
      * @notice gets all buckets target coverage adjusted by Ema
      *  combinedCtargemaCA = (Σ ctargemaCA(i) * lckACNormalized(i)) / Σ lckACNormalized(i)
-     * @param normalizationFactors_ array of normalization factors [PREC]
      * @return combinedCtargemaCA combined ctargemaCA [PREC]
      */
-    function getCombinedCtargemaCA(
-        uint256[] calldata normalizationFactors_
-    ) external view returns (uint256 combinedCtargemaCA) {
+    function getCombinedCtargemaCA() external view returns (uint256 combinedCtargemaCA) {
         MocOperations[] memory bucketsArray = buckets;
+        uint256[] memory normalizationFactors = getNormalizationFactors();
         uint256 num;
         uint256 den;
         for (uint256 j = 0; j < bucketsArray.length; j = unchecked_inc(j)) {
@@ -128,7 +135,7 @@ contract MocMultiCollateralGuard is MocUpgradable {
             uint256 bucketLckAC = bucket.getLckAC();
             uint256 ctargemaCA = bucket.calcCtargemaCA();
             // [PREC] = [N] * [PREC]
-            uint256 lckACNormalized = bucketLckAC * normalizationFactors_[j];
+            uint256 lckACNormalized = bucketLckAC * normalizationFactors[j];
             // [PREC]² = [PREC] + [PREC] * [PREC]
             num += ctargemaCA * lckACNormalized;
             // [PREC] = [PREC] + [PREC]
@@ -146,10 +153,10 @@ contract MocMultiCollateralGuard is MocUpgradable {
      * @param normalizationFactors_ array of normalization factors [PREC]
      * @return realTCAvailableToRedeem real TC available to redeem [N]
      */
-    function getRealTCAvailableToRedeem(
+    function calcRealTCAvailableToRedeem(
         MocOperations bucket_,
-        uint256[] calldata normalizationFactors_
-    ) external view returns (uint256 realTCAvailableToRedeem) {
+        uint256[] memory normalizationFactors_
+    ) public view returns (uint256 realTCAvailableToRedeem) {
         MocOperations[] memory bucketsArray = buckets;
         int256 localTCAvailableToRedeemSigned;
         int256 lckACemaAdjustedSigned;
@@ -170,6 +177,16 @@ contract MocMultiCollateralGuard is MocUpgradable {
         realTCAvailableToRedeem = uint256(lckACemaAdjustedSigned) / pTCacNormalized;
         // [N]
         return Math.min(realTCAvailableToRedeem, uint256(localTCAvailableToRedeemSigned));
+    }
+
+    /**
+     * @notice gets the real TC available to redeem considering all buckets status
+     * @dev this function only is valid when it is called by a bucket
+     * @param bucket_ bucket that is intended to operate
+     * @return realTCAvailableToRedeem real TC available to redeem [N]
+     */
+    function getRealTCAvailableToRedeem(MocOperations bucket_) public view returns (uint256 realTCAvailableToRedeem) {
+        return calcRealTCAvailableToRedeem(bucket_, getNormalizationFactors());
     }
 
     /**
@@ -209,6 +226,7 @@ contract MocMultiCollateralGuard is MocUpgradable {
      * @param tp_ Pegged Token address to add
      */
     function validatePeggedTokenToAdd(address tp_) external view {
+        // TODO: add this validation on the AddPeggedTokenChanger
         MocOperations baseBucket = buckets[0];
         if (address(baseBucket) != msg.sender) {
             (, bool exists) = baseBucket.peggedTokenIndex(tp_);

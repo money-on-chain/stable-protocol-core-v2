@@ -866,7 +866,7 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
         MocOperations bucket_,
         uint256[] memory normalizationFactors_
     ) internal returns (bool executed, uint256 executionFee) {
-        uint256 combinedCglb = mocMultiCollateralGuard.getCombinedCglb(normalizationFactors_);
+        uint256 combinedCglb = mocMultiCollateralGuard.calcCombinedCglb(normalizationFactors_);
         OperInfo memory operInfo = opersInfo[operId_];
         if (operInfo.queuedBlk > limitBlk) {
             executed = false;
@@ -875,7 +875,7 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
             executed = _executeMintTC(operId_, combinedCglb);
             executionFee = execFee[OperType.mintTC];
         } else if (operInfo.operType == OperType.redeemTC) {
-            uint256 realTCAvailableToRedeem = mocMultiCollateralGuard.getRealTCAvailableToRedeem(
+            uint256 realTCAvailableToRedeem = mocMultiCollateralGuard.calcRealTCAvailableToRedeem(
                 bucket_,
                 normalizationFactors_
             );
@@ -894,7 +894,7 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
             executed = _executeRedeemTCandTP(operId_, combinedCglb);
             executionFee = execFee[OperType.redeemTCandTP];
         } else if (operInfo.operType == OperType.swapTCforTP) {
-            uint256 realTCAvailableToRedeem = mocMultiCollateralGuard.getRealTCAvailableToRedeem(
+            uint256 realTCAvailableToRedeem = mocMultiCollateralGuard.calcRealTCAvailableToRedeem(
                 bucket_,
                 normalizationFactors_
             );

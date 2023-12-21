@@ -9,9 +9,8 @@ import {
   ERC20Mock,
   MocQueue,
 } from "../../typechain";
-import { CONSTANTS, ERRORS, deployAndInitTC } from "../helpers/utils";
+import { CONSTANTS, ERRORS, deployAndInitTC, mocInitialize } from "../helpers/utils";
 import { fixtureDeployedMocRC20 } from "../rc20/fixture";
-import { mocInitialize } from "./initializers";
 
 describe("Feature: MocCARC20 initialization", function () {
   let mocProxy: MocCARC20;
