@@ -389,11 +389,16 @@ export async function deployAndAddPeggedTokens(
   mocImpl: MocCore,
   amountPegTokens: number,
   tpParams?: any[],
+  mocPeggedTokenToAdd?: MocRC20[],
 ): Promise<{ mocPeggedTokens: MocRC20[]; priceProviders: PriceProviderMock[] }> {
   const mocPeggedTokens: Array<MocRC20> = [];
   const priceProviders: Array<PriceProviderMock> = [];
   for (let i = 0; i < amountPegTokens; i++) {
-    const { mocPeggedToken, priceProvider } = await deployAndAddPeggedToken(mocImpl, tpParams && tpParams[i]);
+    const { mocPeggedToken, priceProvider } = await deployAndAddPeggedToken(
+      mocImpl,
+      tpParams && tpParams[i],
+      mocPeggedTokenToAdd && mocPeggedTokenToAdd[i],
+    );
     mocPeggedTokens.push(mocPeggedToken);
     priceProviders.push(priceProvider);
   }

@@ -1,10 +1,10 @@
 import { getNamedAccounts } from "hardhat";
 import { Address } from "hardhat-deploy/types";
-import { MocMultiCollateralGuard, MocRC20, PriceProviderMock } from "../../typechain";
+import { MocMultiCollateralGuard, MocRC20 } from "../../typechain";
 import { assertPrec } from "../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
-import { deployAndAddPeggedToken, deployAndAddPeggedTokens, pEth, tpParams } from "../helpers/utils";
+import { pEth, tpParams } from "../helpers/utils";
 import { fixtureDeployedMulticollateral } from "./fixture";
 
 describe("Feature: multicollateral normalization factor", function () {
@@ -12,34 +12,29 @@ describe("Feature: multicollateral normalization factor", function () {
   let bucket0: any;
   let bucket1: any;
   let deployer: Address;
-  let mocPeggedTokens: MocRC20[];
-  let priceProviderForBucket1: PriceProviderMock[];
+  let tp0: MocRC20;
+  let tp1: MocRC20;
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
 
   describe("GIVEN 2 Moc implementations deployed with 5 TP added, AC0 price is 5 times AC1 price", function () {
     before(async function () {
       ({ deployer } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMulticollateral(2, 0);
+      // deploy priceProviders for bucket 1 with prices multiplied by 5
+      const bucket1TPsToAdd = tpParams.map((param, index) => ({
+        index,
+        params: { ...param, price: param.price.mul(5) },
+      }));
+
+      const fixtureDeploy = fixtureDeployedMulticollateral(5, tpParams, 0, [bucket1TPsToAdd]);
       const mocContracts = await fixtureDeploy();
       ({
         mocBucketContracts: [bucket0, bucket1],
         mocMultiCollateralGuard,
+        mocPeggedTokens: [tp0, tp1],
       } = mocContracts);
       mocFunctions[0] = await mocFunctionsRC20(bucket0);
       mocFunctions[1] = await mocFunctionsCoinbase(bucket1);
-      // add TPs to bucket 0
-      ({ mocPeggedTokens } = await deployAndAddPeggedTokens(bucket0.mocImpl, 5, tpParams));
-      // deploy priceProviders for bucket 1 with prices multiplied by 5
-      const bucket1Params = tpParams.map(param => ({ ...param, price: param.price.mul(5) }));
-      // add TPs to bucket 1
-      priceProviderForBucket1 = await Promise.all(
-        mocPeggedTokens.map(
-          async (peggedToken, i) =>
-            (
-              await deployAndAddPeggedToken(bucket1.mocImpl, bucket1Params[i], peggedToken)
-            ).priceProvider,
-        ),
-      );
+
       // add collateral to bucket 0
       await mocFunctions[0].mintTC({ from: deployer, qTC: 1000 });
       // add collateral to bucket 1
@@ -47,8 +42,8 @@ describe("Feature: multicollateral normalization factor", function () {
     });
     describe("AND mints 2350 TP 0 to bucket 0 and 11750 TP 0 to bucket 1", () => {
       before(async () => {
-        await mocFunctions[0].mintTP({ tp: mocPeggedTokens[0].address, from: deployer, qTP: 2350 });
-        await mocFunctions[1].mintTP({ tp: mocPeggedTokens[0].address, from: deployer, qTP: 11750 });
+        await mocFunctions[0].mintTP({ tp: tp0.address, from: deployer, qTP: 2350 });
+        await mocFunctions[1].mintTP({ tp: tp0.address, from: deployer, qTP: 11750 });
       });
       it("THEN combined coverage is 101 nf1 == 0.2", async () => {
         // AC bucket 0 = 1010
@@ -66,7 +61,7 @@ describe("Feature: multicollateral normalization factor", function () {
       });
       describe("AND mints 525 TP 1 to bucket 0", () => {
         before(async () => {
-          await mocFunctions[0].mintTP({ tp: mocPeggedTokens[1].address, from: deployer, qTP: 525 });
+          await mocFunctions[0].mintTP({ tp: tp1.address, from: deployer, qTP: 525 });
         });
         it("THEN normalization factor AC1 is 0.2", async () => {
           // AC bucket 0 = 1110
@@ -87,7 +82,7 @@ describe("Feature: multicollateral normalization factor", function () {
         });
         describe("AND TP 1 price goes to 105 for bucket 1, decreasing the nf1 to 0.17", () => {
           before(async () => {
-            await priceProviderForBucket1[1].poke(pEth(105));
+            await bucket1.priceProviders[tp1.address].poke(pEth(105));
           });
           it("THEN normalization factor AC1 is 0.17", async () => {
             // AC bucket 0 = 1110
@@ -110,7 +105,7 @@ describe("Feature: multicollateral normalization factor", function () {
         });
         describe("AND TP 1 price goes to 5.25 for bucket 1, incrementing the nf1 to 1.16", () => {
           before(async () => {
-            await priceProviderForBucket1[1].poke(pEth(1.05));
+            await bucket1.priceProviders[tp1.address].poke(pEth(1.05));
           });
           it("THEN normalization factor AC1 is 1.16", async () => {
             // AC bucket 0 = 1110

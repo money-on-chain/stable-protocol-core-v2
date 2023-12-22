@@ -1,4 +1,5 @@
 import { deployments, getNamedAccounts } from "hardhat";
+import { Address } from "hardhat-deploy/types";
 import memoizee from "memoizee";
 import {
   ERC20Mock,
@@ -18,23 +19,24 @@ import {
   MocCACoinbase__factory,
   MocTC__factory,
 } from "../../typechain";
-import { deployAndAddPeggedTokensToMultiBuckets, deployBucket, pEth } from "../helpers/utils";
+import { deployAndAddPeggedTokens, deployBucket, pEth } from "../helpers/utils";
 
 export const fixtureDeployedMulticollateral = memoizee(
   (
-    amountBuckets: number,
     amountPegTokens: number,
     tpParams?: any,
+    amountExtraRC20Buckets: number = 0,
+    tpsToAdd?: any,
   ): (() => Promise<{
     mocBucketContracts: {
       mocImpl: MocCARC20 | MocCACoinbase;
       mocQueue: MocQueue;
       mocCollateralToken: MocRC20;
+      priceProviders: { [key: Address]: PriceProviderMock };
       collateralAsset?: ERC20Mock;
     }[];
     mocMultiCollateralGuard: MocMultiCollateralGuard;
     mocPeggedTokens: MocRC20[];
-    priceProviders: PriceProviderMock[];
     feeToken: ERC20Mock;
     feeTokenPriceProvider: PriceProviderMock;
   }>) => {
@@ -46,8 +48,17 @@ export const fixtureDeployedMulticollateral = memoizee(
         mocImpl: MocCARC20 | MocCACoinbase;
         mocQueue: MocQueue;
         mocCollateralToken: MocRC20;
+        priceProviders: { [key: Address]: PriceProviderMock };
         collateralAsset?: ERC20Mock;
       }[] = [];
+
+      const fillPriceProviders = (tps: MocRC20[], values: any[]): { [key: Address]: any } => {
+        const keys = tps.map(tp => tp.address);
+        return keys.reduce((acc, key, index) => {
+          acc[key] = index < values.length ? values[index] : undefined;
+          return acc;
+        }, {} as { [key: Address]: any });
+      };
 
       const deployedMocCARCContract = await deployments.getOrNull("MocCARC20Proxy");
       if (!deployedMocCARCContract) throw new Error("No MocCARC20Proxy deployed.");
@@ -80,10 +91,28 @@ export const fixtureDeployedMulticollateral = memoizee(
       // Fill users accounts with balance so that they can operate
       await Promise.all([deployer, alice, bob, charlie].map(address => acToken.mint(address, pEth(1000000000000))));
 
+      // base bucket has all the TPs
+      const { mocPeggedTokens, priceProviders: mocCARC20PriceProviders } = await deployAndAddPeggedTokens(
+        mocCARC20,
+        amountPegTokens,
+        tpParams,
+      );
+
+      const peggedTokensToAdd =
+        (tpsToAdd && tpsToAdd[0].map((tp: any) => mocPeggedTokens[tp.index])) || mocPeggedTokens;
+
+      const { priceProviders: mocCACoinbasePriceProviders } = await deployAndAddPeggedTokens(
+        mocCACoinbase,
+        peggedTokensToAdd.length,
+        (tpsToAdd && tpsToAdd[0].map((tp: any) => tp.params)) || tpParams,
+        peggedTokensToAdd,
+      );
+
       mocBucketContracts.push({
         mocImpl: mocCARC20,
         mocQueue: MocQueue__factory.connect(await mocCARC20.mocQueue(), signer),
         mocCollateralToken: MocTC__factory.connect(await mocCARC20.tcToken(), signer),
+        priceProviders: fillPriceProviders(mocPeggedTokens, mocCARC20PriceProviders),
         collateralAsset: acToken,
       });
 
@@ -91,11 +120,12 @@ export const fixtureDeployedMulticollateral = memoizee(
         mocImpl: mocCACoinbase,
         mocQueue: MocQueue__factory.connect(await mocCACoinbase.mocQueue(), signer),
         mocCollateralToken: MocTC__factory.connect(await mocCACoinbase.tcToken(), signer),
+        priceProviders: fillPriceProviders(peggedTokensToAdd, mocCACoinbasePriceProviders),
       });
       // add MoC Coinbase bucket to the MultiCollateralGuard
       await mocMultiCollateralGuard.addBucket(mocCACoinbase.address);
 
-      for (let i = 2; i < amountBuckets; i++) {
+      for (let i = 0; i < amountExtraRC20Buckets; i++) {
         const { mocCARC20, acToken, tcToken, mocQueue } = await deployBucket({
           governorAddress,
           mocCoreExpansionAddress: deployedMocExpansionContract.address,
@@ -104,22 +134,27 @@ export const fixtureDeployedMulticollateral = memoizee(
           feeTokenPriceProviderAddress: feeTokenPriceProvider.address,
         });
 
+        const peggedTokensToAdd =
+          (tpsToAdd && tpsToAdd[i + 1].map((tp: any) => mocPeggedTokens[tp.index])) || mocPeggedTokens;
+
+        const { priceProviders } = await deployAndAddPeggedTokens(
+          mocCARC20,
+          peggedTokensToAdd.length,
+          (tpsToAdd && tpsToAdd[i + 1].map((tp: any) => tp.params)) || tpParams,
+          peggedTokensToAdd,
+        );
+
         mocBucketContracts.push({
           mocImpl: mocCARC20,
           mocQueue: MocQueue__factory.connect(mocQueue.address, signer),
           collateralAsset: acToken,
+          priceProviders: fillPriceProviders(peggedTokensToAdd, priceProviders),
           mocCollateralToken: tcToken,
         });
 
         // add new MoC bucket to the MultiCollateralGuard
         await mocMultiCollateralGuard.addBucket(mocCARC20.address);
       }
-
-      const { mocPeggedTokens, priceProviders } = await deployAndAddPeggedTokensToMultiBuckets(
-        mocBucketContracts.map(mocBucketContract => mocBucketContract.mocImpl),
-        amountPegTokens,
-        tpParams,
-      );
 
       // register MoC buckets on the MocQueue
       // TODO: if it is only one MocQueue
@@ -141,7 +176,6 @@ export const fixtureDeployedMulticollateral = memoizee(
         mocBucketContracts,
         mocMultiCollateralGuard,
         mocPeggedTokens,
-        priceProviders,
         mocVendors,
         feeToken,
         feeTokenPriceProvider,

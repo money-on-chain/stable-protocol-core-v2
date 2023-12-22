@@ -1,11 +1,11 @@
 import { expect } from "chai";
 import { getNamedAccounts } from "hardhat";
 import { Address } from "hardhat-deploy/types";
-import { MocMultiCollateralGuard, MocRC20, PriceProviderMock } from "../../typechain";
+import { MocMultiCollateralGuard, MocRC20 } from "../../typechain";
 import { assertPrec } from "../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
-import { deployAndAddPeggedToken, ERRORS, ERROR_SELECTOR, pEth, tpParams } from "../helpers/utils";
+import { ERRORS, ERROR_SELECTOR, pEth, tpParams } from "../helpers/utils";
 import { fixtureDeployedMulticollateral } from "./fixture";
 
 describe("Feature: multicollateral real TP available to mint", function () {
@@ -15,9 +15,6 @@ describe("Feature: multicollateral real TP available to mint", function () {
   let bucket2: any;
   let tp0: MocRC20;
   let tp1: MocRC20;
-  let bucket0PriceTP1: PriceProviderMock;
-  let bucket1PriceTP0: PriceProviderMock;
-  let bucket2PriceTP1: PriceProviderMock;
   let deployer: Address;
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let verifyCoverage: () => Promise<void>;
@@ -33,26 +30,31 @@ describe("Feature: multicollateral real TP available to mint", function () {
   describe("GIVEN 3 mocCore implementation deployed with TP0 added on buckets 0 and 1 and TP1 on bucket 0 and 2", function () {
     beforeEach(async function () {
       ({ deployer } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMulticollateral(3, 0);
+
+      const bucket1TPsToAdd = [
+        {
+          index: 0,
+          params: tpParams[0],
+        },
+      ];
+      const bucket2TPsToAdd = [
+        {
+          index: 1,
+          params: tpParams[1],
+        },
+      ];
+
+      const fixtureDeploy = fixtureDeployedMulticollateral(2, tpParams, 1, [bucket1TPsToAdd, bucket2TPsToAdd]);
+
       const mocContracts = await fixtureDeploy();
       ({
         mocBucketContracts: [bucket0, bucket1, bucket2],
         mocMultiCollateralGuard,
+        mocPeggedTokens: [tp0, tp1],
       } = mocContracts);
       mocFunctions[0] = await mocFunctionsRC20(bucket0);
       mocFunctions[1] = await mocFunctionsCoinbase(bucket1);
       mocFunctions[2] = await mocFunctionsRC20(bucket2);
-      // deploy and TP0 to bucket 0
-      ({ mocPeggedToken: tp0 } = await deployAndAddPeggedToken(bucket0.mocImpl, tpParams[0]));
-      // deploy and add TP1 to bucket 0
-      ({ mocPeggedToken: tp1, priceProvider: bucket0PriceTP1 } = await deployAndAddPeggedToken(
-        bucket0.mocImpl,
-        tpParams[1],
-      ));
-      // add TP0 to bucket 1
-      ({ priceProvider: bucket1PriceTP0 } = await deployAndAddPeggedToken(bucket1.mocImpl, tpParams[0], tp0));
-      // add TP1 to bucket 2
-      ({ priceProvider: bucket2PriceTP1 } = await deployAndAddPeggedToken(bucket2.mocImpl, tpParams[1], tp1));
 
       verifyCoverage = async () => {
         const [
@@ -255,7 +257,7 @@ describe("Feature: multicollateral real TP available to mint", function () {
         });
         describe("WHEN TP0 price goes to 150 on bucket 1", () => {
           beforeEach(async () => {
-            await bucket1PriceTP0.poke(pEth(150));
+            await bucket1.priceProviders[tp0.address].poke(pEth(150));
           });
           it("THEN there are TP 0 available to mint: 42521 on bucket 0 and 0 on bucket 1", async () => {
             // bucket 0:
@@ -279,7 +281,7 @@ describe("Feature: multicollateral real TP available to mint", function () {
         });
         describe("WHEN TP0 price goes to 300 on bucket 1", () => {
           beforeEach(async () => {
-            await bucket1PriceTP0.poke(pEth(300));
+            await bucket1.priceProviders[tp0.address].poke(pEth(300));
           });
           it("THEN there are TP 0 available to mint: 47768 on bucket 0 and 0 on bucket 1", async () => {
             // bucket 0:
@@ -353,7 +355,7 @@ describe("Feature: multicollateral real TP available to mint", function () {
           });
           describe("WHEN TP1 price goes to 1 on bucket 2", () => {
             beforeEach(async () => {
-              await bucket2PriceTP1.poke(pEth(1));
+              await bucket2.priceProviders[tp1.address].poke(pEth(1));
             });
             it("THEN TP 0 available to mint didn't change: 33009 on bucket 0 and 2373 on bucket 1", async () => {
               // bucket 0:
@@ -400,7 +402,7 @@ describe("Feature: multicollateral real TP available to mint", function () {
             });
             describe("WHEN TP1 is updated to 3, being 354 TP1 available on bucket 0 and -500 on bucket 2", () => {
               beforeEach(async () => {
-                await bucket0PriceTP1.poke(pEth(3));
+                await bucket0.priceProviders[tp1.address].poke(pEth(3));
               });
               it("THEN there are not TP1 available to mint on any bucket because bucket 2 limits bucket 0", async () => {
                 // bucket 0:
@@ -427,7 +429,7 @@ describe("Feature: multicollateral real TP available to mint", function () {
             });
             describe("WHEN TP1 is updated to 1, being -348 TP1 available on bucket 0 and -500 on bucket 2", () => {
               beforeEach(async () => {
-                await bucket0PriceTP1.poke(pEth(1));
+                await bucket0.priceProviders[tp1.address].poke(pEth(1));
               });
               it("THEN there are not TP1 available to mint on any bucket", async () => {
                 // bucket 0:

@@ -1,10 +1,10 @@
 import { getNamedAccounts } from "hardhat";
 import { Address } from "hardhat-deploy/types";
-import { MocMultiCollateralGuard, MocRC20, PriceProviderMock } from "../../typechain";
+import { MocMultiCollateralGuard, MocRC20 } from "../../typechain";
 import { assertPrec } from "../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
-import { CONSTANTS, deployAndAddPeggedToken, pEth, tpParams } from "../helpers/utils";
+import { CONSTANTS, pEth, tpParams } from "../helpers/utils";
 import { fixtureDeployedMulticollateral } from "./fixture";
 
 describe("Feature: multicollateral combined coverage", function () {
@@ -13,30 +13,22 @@ describe("Feature: multicollateral combined coverage", function () {
   let bucket1: any;
   let deployer: Address;
   let tp0: MocRC20;
-  let tp0PriceProviderForBucket1: PriceProviderMock;
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
 
   describe("GIVEN 2 Moc implementations deployed with TP0 added on both buckets", function () {
     before(async function () {
       ({ deployer } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMulticollateral(2, 0);
+      const fixtureDeploy = fixtureDeployedMulticollateral(1, tpParams);
       const mocContracts = await fixtureDeploy();
       ({
         mocBucketContracts: [bucket0, bucket1],
         mocMultiCollateralGuard,
+        mocPeggedTokens: [tp0],
       } = mocContracts);
       mocFunctions[0] = await mocFunctionsRC20(bucket0);
       mocFunctions[1] = await mocFunctionsCoinbase(bucket1);
-
-      // deploy and add TP0 to bucket 0
-      ({ mocPeggedToken: tp0 } = await deployAndAddPeggedToken(bucket0.mocImpl, tpParams[0]));
-      // add TP0 to bucket 1
-      ({ priceProvider: tp0PriceProviderForBucket1 } = await deployAndAddPeggedToken(
-        bucket1.mocImpl,
-        tpParams[0],
-        tp0,
-      ));
     });
+
     describe("WHEN mints 100 TC on bucket 0 being bucket 0 and bucket 1 empty", () => {
       before(async () => {
         await mocFunctions[0].mintTC({ from: deployer, qTC: 100 });
@@ -81,7 +73,7 @@ describe("Feature: multicollateral combined coverage", function () {
             });
             describe("AND TP 0 price for bucket 1 goes to 23.5", () => {
               before(async () => {
-                await tp0PriceProviderForBucket1.poke(pEth(23.5));
+                await bucket1.priceProviders[tp0.address].poke(pEth(23.5));
               });
               it("THEN combined coverage is 1.109", async () => {
                 // AC bucket 0 = 101
@@ -98,7 +90,7 @@ describe("Feature: multicollateral combined coverage", function () {
             });
             describe("AND TP 0 price for bucket 1 goes to 2350", () => {
               before(async () => {
-                await tp0PriceProviderForBucket1.poke(pEth(2350));
+                await bucket1.priceProviders[tp0.address].poke(pEth(2350));
               });
               it("THEN combined coverage is 32.32", async () => {
                 // AC bucket 0 = 101
