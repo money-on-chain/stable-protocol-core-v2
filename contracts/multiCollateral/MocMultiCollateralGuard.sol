@@ -11,7 +11,6 @@ import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
  * @notice this contract serves as a reference source for all buckets to determine the overall state
  * of the multi-collateral system, allowing only operations that maintain it in a healthy state
  */
-// TODO: add initialize or disable it if not necessary
 contract MocMultiCollateralGuard is MocUpgradable {
     // ------- Custom Errors -------
 
@@ -21,6 +20,11 @@ contract MocMultiCollateralGuard is MocUpgradable {
 
     // bucket index 0 is considered the base bucket and used to calculate the normalization factor
     MocOperations[] public buckets;
+
+    /// @custom:oz-upgrades-unsafe-allow constructor
+    constructor() {
+        _disableInitializers();
+    }
 
     // ------- Initializer -------
 
@@ -37,7 +41,7 @@ contract MocMultiCollateralGuard is MocUpgradable {
      * @param pACtpsTo_ array of all AC prices for each TP for target bucket [PREC]
      * @param baseBucket_ base bucket
      * @param bucketTo_ target bucket to calculate the price ratio of, in relation to the base bucket
-     * @return nf normalization factor
+     * @return nf normalization factor [PREC]
      */
     function _calcNormalizationFactor(
         uint256[] memory pACtpsBaseBucket_,
@@ -155,9 +159,9 @@ contract MocMultiCollateralGuard is MocUpgradable {
             MocOperations bucket = bucketsArray[j];
             // [PREC]² = [PREC] * [PREC]
             lckACemaAdjustedSigned += bucket.getLckACemaAdjusted() * int256(normalizationFactors_[j]);
-            // [PREC]² = [PREC] * [PREC]
             if (bucket == bucket_) {
                 localTCAvailableToRedeemSigned = bucket.getTCAvailableToRedeem();
+                // [PREC]² = [PREC] * [PREC]
                 pTCacNormalized = bucket.getPTCac() * normalizationFactors_[j];
             }
         }
@@ -173,7 +177,7 @@ contract MocMultiCollateralGuard is MocUpgradable {
      * @dev this function only is valid when it is called by a bucket
      * @param bucket_ bucket that is intended to operate
      * @param tp_ Pegged Token address
-     * @return realTPAvailableToMint real TP available to mint
+     * @return realTPAvailableToMint real TP available to mint [N]
      */
     function getRealTPAvailableToMint(
         MocOperations bucket_,
@@ -187,13 +191,16 @@ contract MocMultiCollateralGuard is MocUpgradable {
             if (bucketsArray[j] != bucket_) {
                 // if TP doesn't exist in the others bucket is not taking on account
                 (, bool exists) = bucketsArray[j].peggedTokenIndex(tp_);
+                // [N] = [N] + [N]
                 if (exists) realTPAvailableToMintSigned += bucketsArray[j].getTPAvailableToMint(tp_);
             } else {
                 localTPAvailableToMintSigned = bucketsArray[j].getTPAvailableToMint(tp_);
+                // [N] = [N] + [N]
                 realTPAvailableToMintSigned += localTPAvailableToMintSigned;
             }
         }
         if (realTPAvailableToMintSigned <= 0 || localTPAvailableToMintSigned <= 0) return 0;
+        // [N]
         return Math.min(uint256(realTPAvailableToMintSigned), uint256(localTPAvailableToMintSigned));
     }
 
