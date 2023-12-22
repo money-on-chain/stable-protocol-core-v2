@@ -96,9 +96,8 @@ export const fixtureDeployedMulticollateral = memoizee(
       await mocMultiCollateralGuard.addBucket(mocCACoinbase.address);
 
       for (let i = 2; i < amountBuckets; i++) {
-        const { mocCARC20, acToken, tcToken } = await deployBucket({
+        const { mocCARC20, acToken, tcToken, mocQueue } = await deployBucket({
           governorAddress,
-          mocQueueAddress: await mocCACoinbase.mocQueue(), // TODO: should deploy queue here if one MocQueue per bucket
           mocCoreExpansionAddress: deployedMocExpansionContract.address,
           mocVendorsAddress: mocVendors.address,
           feeTokenAddress: feeToken.address,
@@ -107,7 +106,7 @@ export const fixtureDeployedMulticollateral = memoizee(
 
         mocBucketContracts.push({
           mocImpl: mocCARC20,
-          mocQueue: MocQueue__factory.connect(await mocCACoinbase.mocQueue(), signer), // TODO: should deploy queue here if one MocQueue per bucket
+          mocQueue: MocQueue__factory.connect(mocQueue.address, signer),
           collateralAsset: acToken,
           mocCollateralToken: tcToken,
         });

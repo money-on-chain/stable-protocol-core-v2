@@ -23,7 +23,7 @@ import {
 import { IGovernor } from "../../typechain/contracts/interfaces/IGovernor";
 import { IGovernor__factory } from "../../typechain/factories/contracts/interfaces/IGovernor__factory";
 import GovernorCompiled from "../governance/aeropagusImports/Governor.json";
-import { BURNER_ROLE, MINTER_ROLE } from "../../scripts/utils";
+import { BURNER_ROLE, CONSTANTS, EXECUTOR_ROLE, MINTER_ROLE } from "../../scripts/utils";
 import { getNetworkDeployParams, getGovernorAddresses } from "./utils";
 
 export * from "../../scripts/utils";
@@ -219,19 +219,17 @@ export const deployMocQueue = async (contractName: "MocQueueMock" | "MocQueue"):
 
 export async function deployBucket({
   governorAddress,
-  mocQueueAddress,
   mocCoreExpansionAddress,
   mocVendorsAddress,
   feeTokenAddress,
   feeTokenPriceProviderAddress,
 }: {
   governorAddress: string;
-  mocQueueAddress: string;
   mocCoreExpansionAddress: string;
   mocVendorsAddress: string;
   feeTokenAddress: string;
   feeTokenPriceProviderAddress: string;
-}): Promise<{ mocCARC20: MocCARC20; acToken: ERC20Mock; tcToken: MocTC }> {
+}): Promise<{ mocCARC20: MocCARC20; mocQueue: MocQueue; acToken: ERC20Mock; tcToken: MocTC }> {
   const { deployer } = await getNamedAccounts();
   const factory = await ethers.getContractFactory("MocCARC20");
   const mocCARC20DeferredImpl = await factory.deploy();
@@ -241,17 +239,30 @@ export async function deployBucket({
   const mocCARC20 = MocCARC20__factory.connect(erc1967Proxy.address, ethers.provider.getSigner());
   const acToken = await deployAsset();
   const tcToken = await deployAndInitTC({ adminAddress: deployer, governorAddress });
+  const mocQueue = await deployMocQueue("MocQueue");
+
+  const DataProviderMockFactory = await ethers.getContractFactory("DataProviderMock");
+  const maxAbsoluteOpProviderAddress = (await DataProviderMockFactory.deploy(CONSTANTS.MAX_UINT256)).address;
+  const maxOpDiffProviderAddress = (await DataProviderMockFactory.deploy(CONSTANTS.MAX_UINT256)).address;
   await mocInitialize(
     mocCARC20,
     acToken.address,
     tcToken.address,
     mocCoreExpansionAddress,
     mocVendorsAddress,
-    mocQueueAddress,
-  )({ mocGovernorAddress: governorAddress, feeTokenAddress, feeTokenPriceProviderAddress });
+    mocQueue.address,
+  )({
+    mocGovernorAddress: governorAddress,
+    feeTokenAddress,
+    feeTokenPriceProviderAddress,
+    maxAbsoluteOpProviderAddress,
+    maxOpDiffProviderAddress,
+  });
   await tcToken.transferAllRoles(mocCARC20.address);
+  await mocQueue.registerBucket(mocCARC20.address);
+  await mocQueue.grantRole(EXECUTOR_ROLE, deployer);
 
-  return { mocCARC20, acToken, tcToken };
+  return { mocCARC20, mocQueue, acToken, tcToken };
 }
 
 export async function deployAndAddPeggedTokensToMultiBuckets(
