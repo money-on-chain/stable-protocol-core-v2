@@ -265,39 +265,6 @@ export async function deployBucket({
   return { mocCARC20, mocQueue, acToken, tcToken };
 }
 
-export async function deployAndAddPeggedTokensToMultiBuckets(
-  mocImpl: MocCore[],
-  amountPegTokens: number,
-  tpParams?: any[],
-): Promise<{ mocPeggedTokens: MocRC20[]; priceProviders: PriceProviderMock[] }> {
-  const { deployer } = await getNamedAccounts();
-  const mocPeggedTokens: Array<MocRC20> = [];
-  const priceProviders: Array<PriceProviderMock> = [];
-  const governorAddress = await mocImpl[0].governor();
-  for (let i = 0; i < amountPegTokens; i++) {
-    // TODO: we should use an unique admin for all the TPs or multi admins
-    const peggedToken = await deployPeggedToken({ adminAddress: deployer, governorAddress });
-    const params = tpParams ? getTPparams(tpParams[i]) : getTPparams({});
-    const priceProvider = await deployPriceProvider(params.price);
-    for (let j = 0; j < mocImpl.length; j++) {
-      await mocImpl[j].addPeggedToken({
-        tpTokenAddress: peggedToken.address,
-        priceProviderAddress: priceProvider.address,
-        tpCtarg: params.ctarg,
-        tpMintFee: params.mintFee,
-        tpRedeemFee: params.redeemFee,
-        tpEma: params.initialEma,
-        tpEmaSf: params.smoothingFactor,
-      });
-      await peggedToken.grantRole(MINTER_ROLE, mocImpl[j].address);
-      await peggedToken.grantRole(BURNER_ROLE, mocImpl[j].address);
-    }
-    mocPeggedTokens.push(peggedToken);
-    priceProviders.push(priceProvider);
-  }
-  return { mocPeggedTokens, priceProviders };
-}
-
 export const tpParamsDefault = {
   price: PCT_BASE, // 1
   ctarg: PCT_BASE.mul(4), // 4
@@ -367,7 +334,6 @@ export async function deployAndAddPeggedToken(
 ): Promise<{ mocPeggedToken: MocRC20; priceProvider: PriceProviderMock }> {
   const { deployer } = await getNamedAccounts();
   const governorAddress = await mocImpl.governor();
-  // TODO: we should use an unique admin for all the TPs or multi admins
   const mocPeggedToken = mocPeggedTokenToAdd || (await deployPeggedToken({ adminAddress: deployer, governorAddress }));
   const params = tpParams ? getTPparams(tpParams) : getTPparams({});
   const priceProvider = await deployPriceProvider(params.price);

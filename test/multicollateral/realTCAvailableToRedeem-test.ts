@@ -16,6 +16,13 @@ describe("Feature: multicollateral real TC available to redeem", function () {
   let tp0: MocRC20;
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let verifyCoverage: () => Promise<void>;
+  let assertTCAvailableToRedeem = async (bucket: any, expectedValue: any, message?: string, tolerance?: number) =>
+    assertPrec(
+      await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket.mocImpl.address),
+      expectedValue,
+      message,
+      tolerance,
+    );
   let expectFail = async (bucket: any, tx: any) =>
     expect(await tx)
       .to.emit(bucket.mocQueue, "OperationError")
@@ -65,8 +72,8 @@ describe("Feature: multicollateral real TC available to redeem", function () {
         await mocFunctions[1].mintTC({ from: deployer, qTC: 500 });
       });
       it("THEN all the TC are available to redeem", async () => {
-        assertPrec(await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket0.mocImpl.address), 1000);
-        assertPrec(await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket1.mocImpl.address), 500);
+        await assertTCAvailableToRedeem(bucket0, 1000);
+        await assertTCAvailableToRedeem(bucket1, 500);
       });
       describe("AND mints 2350 TP 0 on bucket 0", () => {
         beforeEach(async () => {
@@ -88,12 +95,9 @@ describe("Feature: multicollateral real TC available to redeem", function () {
           // realTCtoRedeemOnCA = (954.58*1) + (500*1*1) = 1454.58
 
           // realTCtoRedeem = min(1454.58/1, 954.58)
-          assertPrec(
-            await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket0.mocImpl.address),
-            "954.585927183550273540",
-          );
+          await assertTCAvailableToRedeem(bucket0, "954.585927183550273540");
           // realTCtoRedeem = min(1454.58/1*1, 500)
-          assertPrec(await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket1.mocImpl.address), 500);
+          await assertTCAvailableToRedeem(bucket1, 500);
         });
         describe("AND mints 23500 TP 0 on bucket 1", () => {
           beforeEach(async () => {
@@ -116,15 +120,9 @@ describe("Feature: multicollateral real TC available to redeem", function () {
             // realTCtoRedeemOnCA = (954.58*1) + (45.85*1*1) = 1000.44
 
             // realTCtoRedeem = min(1000.44/1, 954.58)
-            assertPrec(
-              await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket0.mocImpl.address),
-              "954.585927183550273540",
-            );
+            await assertTCAvailableToRedeem(bucket0, "954.585927183550273540");
             // realTCtoRedeem = min(1000.44/1*1, 45.85)
-            assertPrec(
-              await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket1.mocImpl.address),
-              "45.859271835502735400",
-            );
+            await assertTCAvailableToRedeem(bucket1, "45.859271835502735400");
           });
           describe("WHEN TP0 price goes to 150 on bucket 1", () => {
             beforeEach(async () => {
@@ -147,12 +145,9 @@ describe("Feature: multicollateral real TC available to redeem", function () {
               // realTCtoRedeemOnCA = (954.58*1) + (-206.76*1.566*0.88) = 667.36
 
               // realTCtoRedeem = min(667.36/1, 954.58)
-              assertPrec(
-                await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket0.mocImpl.address),
-                "667.363704961328051445",
-              );
+              await assertTCAvailableToRedeem(bucket0, "667.363704961328051445");
               // realTCtoRedeem = min(667.36/0.88*1.566, -206.76)
-              assertPrec(await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket1.mocImpl.address), 0);
+              await assertTCAvailableToRedeem(bucket1, 0);
             });
             it("THEN combined ctargemaCA is still above the combined coverage", async () => {
               expect(await mocMultiCollateralGuard.getCombinedCglb()).be.greaterThanOrEqual(
@@ -182,12 +177,9 @@ describe("Feature: multicollateral real TC available to redeem", function () {
               // realTCtoRedeemOnCA = (954.58*1) + (-32.38*0.783*1.017) = 928.77
 
               // realTCtoRedeem = min(928.77/1, 954.58)
-              assertPrec(
-                await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket0.mocImpl.address),
-                "928.779889014651323710",
-              );
+              await assertTCAvailableToRedeem(bucket0, "928.779889014651323710");
               // realTCtoRedeem = min(928.77/1.017*0.783, -32.38)
-              assertPrec(await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket1.mocImpl.address), 0);
+              await assertTCAvailableToRedeem(bucket1, 0);
             });
             it("THEN combined ctargemaCA is still above the combined coverage", async () => {
               expect(await mocMultiCollateralGuard.getCombinedCglb()).be.greaterThanOrEqual(
@@ -212,8 +204,8 @@ describe("Feature: multicollateral real TC available to redeem", function () {
               //  pTCac: 0.73
               //  lckAC: 235
               //  ctargEma: 5 => TCAvailableToRedeem: -787.67
-              assertPrec(await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket0.mocImpl.address), 0);
-              assertPrec(await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket1.mocImpl.address), 0);
+              await assertTCAvailableToRedeem(bucket0, 0);
+              await assertTCAvailableToRedeem(bucket1, 0);
             });
           });
           describe("WHEN TP0 price goes to 220 on bucket 1", () => {
@@ -237,15 +229,9 @@ describe("Feature: multicollateral real TC available to redeem", function () {
               // realTCtoRedeemOnCA = (954.58*1) + (46.49*1.06*0.98) = 1003.57
 
               // realTCtoRedeem = min(1003.57/1, 954.58)
-              assertPrec(
-                await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket0.mocImpl.address),
-                "954.585927183550273540",
-              );
+              await assertTCAvailableToRedeem(bucket0, "954.585927183550273540");
               // realTCtoRedeem = min(1003.574/0.98*1.06, 46.49)
-              assertPrec(
-                await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket1.mocImpl.address),
-                "46.493270985302312412",
-              );
+              await assertTCAvailableToRedeem(bucket1, "46.493270985302312412");
             });
             describe("WHEN tries to redeem 954.58 TC + 1 on bucket 0", () => {
               it("THEN Operations fails with Insufficient tc to redeem, and Operation Error event is emitted", async () => {
@@ -278,12 +264,9 @@ describe("Feature: multicollateral real TC available to redeem", function () {
                 // realTCtoRedeemOnCA = (0*1) + (46.49*1.06*0.98) = 48.98
 
                 // realTCtoRedeem = min(48.98/1, 0)
-                assertPrec(await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket0.mocImpl.address), 0);
+                await assertTCAvailableToRedeem(bucket0, 0);
                 // realTCtoRedeem = min(48.98/0.98*1.06, 46.49)
-                assertPrec(
-                  await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket1.mocImpl.address),
-                  "46.493270985302312412",
-                );
+                await assertTCAvailableToRedeem(bucket1, "46.493270985302312412");
               });
               it("THEN buckets are still above its local coverage and the combined one", async () => {
                 await verifyCoverage();
@@ -315,17 +298,9 @@ describe("Feature: multicollateral real TC available to redeem", function () {
                 // realTCtoRedeemOnCA = (954.58*1) + (0*1.06*0.98) = 954.58
 
                 // realTCtoRedeem = min(954.58/1, 954.58)
-                assertPrec(
-                  await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket0.mocImpl.address),
-                  "954.585927183550273540",
-                );
+                await assertTCAvailableToRedeem(bucket0, "954.585927183550273540");
                 // realTCtoRedeem = min(954.58/0.98*1.06, 0)
-                assertPrec(
-                  await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket1.mocImpl.address),
-                  0,
-                  undefined,
-                  1,
-                );
+                await assertTCAvailableToRedeem(bucket1, 0, undefined, 1);
               });
               it("THEN buckets are still above its local coverage and the combined one", async () => {
                 await verifyCoverage();
@@ -340,13 +315,8 @@ describe("Feature: multicollateral real TC available to redeem", function () {
                   await mocFunctions[0].redeemTC({ from: deployer, qTC: "954.585927183550273540" });
                 });
                 it("THEN there are not TC available to redeem on any bucket", async () => {
-                  assertPrec(await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket0.mocImpl.address), 0);
-                  assertPrec(
-                    await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket1.mocImpl.address),
-                    0,
-                    undefined,
-                    1,
-                  );
+                  await assertTCAvailableToRedeem(bucket0, 0);
+                  await assertTCAvailableToRedeem(bucket1, 0, undefined, 1);
                 });
                 it("THEN buckets are still above its local coverage and the combined one", async () => {
                   await verifyCoverage();
@@ -374,15 +344,9 @@ describe("Feature: multicollateral real TC available to redeem", function () {
                 // realTCtoRedeemOnCA = (454.58*1) + (46.49*1.06*0.98) = 502.87
 
                 // realTCtoRedeem = min(502.87/1, 454.58)
-                assertPrec(
-                  await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket0.mocImpl.address),
-                  "454.585927183550273540",
-                );
+                await assertTCAvailableToRedeem(bucket0, "454.585927183550273540");
                 // realTCtoRedeem = min(502.87/0.98*1.06, 46.49)
-                assertPrec(
-                  await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket1.mocImpl.address),
-                  "46.493270985302312412",
-                );
+                await assertTCAvailableToRedeem(bucket1, "46.493270985302312412");
               });
             });
           });
