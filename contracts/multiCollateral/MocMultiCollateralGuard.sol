@@ -54,7 +54,7 @@ contract MocMultiCollateralGuard is MocUpgradable {
             (uint256 index, ) = baseBucket_.peggedTokenIndex(tpAddress);
             // TODO: review if it is enough with AVG or we need the median
             // [PREC] = [PREC] * [PREC] / [PREC]
-            nf += _divPrec(pACtpsBaseBucket_[index], pACtpsTo_[i]);
+            nf += _divPrec(pACtpsTo_[i], pACtpsBaseBucket_[index]);
         }
         // TODO: review, if bucket doesn't have any TP this will revert because division by zero
         // [PREC] = [PREC] / [N]

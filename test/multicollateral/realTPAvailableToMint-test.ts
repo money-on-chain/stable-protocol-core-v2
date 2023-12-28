@@ -383,6 +383,17 @@ describe("Feature: multicollateral real TP available to mint", function () {
               });
             });
           });
+          describe("WHEN TP0 price is updated on bucket 0 causing the combined coverage to drop extremely", () => {
+            beforeEach(async () => {
+              await bucket0.priceProviders[tp0.address].poke(1000);
+            });
+            it("THEN there not TP available to mint on any bucket", async () => {
+              await assertTPAvailableToMint(bucket0, tp0, 0);
+              await assertTPAvailableToMint(bucket0, tp1, 0);
+              await assertTPAvailableToMint(bucket1, tp0, 0);
+              await assertTPAvailableToMint(bucket2, tp1, 0);
+            });
+          });
         });
       });
     });

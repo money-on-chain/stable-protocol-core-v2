@@ -128,7 +128,7 @@ describe("Feature: multicollateral real TC available to redeem", function () {
             beforeEach(async () => {
               await bucket1.priceProviders[tp0.address].poke(pEth(150));
             });
-            it("THEN there are TC are available to redeem: 667.36 on bucket 0 and 0 on bucket 1", async () => {
+            it("THEN there are TC are available to redeem: 837.56 on bucket 0 and 0 on bucket 1", async () => {
               // bucket 0:
               //  AC: 1010
               //  lckAC: 10
@@ -141,12 +141,12 @@ describe("Feature: multicollateral real TC available to redeem", function () {
               //  lckAC: 156.66
               //  ctargEma: 5 => TCAvailableToRedeem: -206.76
 
-              // nf1 : 1.566
-              // realTCtoRedeemOnCA = (954.58*1) + (-206.76*1.566*0.88) = 667.36
+              // nf1 : 0.638
+              // realTCtoRedeemOnCA = (954.58*1) + (-206.76*0.638*0.88) = 837.56
 
-              // realTCtoRedeem = min(667.36/1, 954.58)
-              await assertTCAvailableToRedeem(bucket0, "667.363704961328051445");
-              // realTCtoRedeem = min(667.36/0.88*1.566, -206.76)
+              // realTCtoRedeem = min(837.56/1, 954.58)
+              await assertTCAvailableToRedeem(bucket0, "837.564650587805592858");
+              // realTCtoRedeem = min(837.56/0.88*1.566, -206.76)
               await assertTCAvailableToRedeem(bucket1, 0);
             });
             it("THEN combined ctargemaCA is still above the combined coverage", async () => {
@@ -159,7 +159,7 @@ describe("Feature: multicollateral real TC available to redeem", function () {
             beforeEach(async () => {
               await bucket1.priceProviders[tp0.address].poke(pEth(300));
             });
-            it("THEN there are TC are available to redeem: 928.77 on bucket 0 and 0 on bucket 1", async () => {
+            it("THEN there are TC are available to redeem: 912.52 on bucket 0 and 0 on bucket 1", async () => {
               // bucket 0:
               //  AC: 1010
               //  lckAC: 10
@@ -173,12 +173,12 @@ describe("Feature: multicollateral real TC available to redeem", function () {
               //  nACGain: 2.16
               //  ctargEma: 7.07 => TCAvailableToRedeem: -32.38
 
-              // nf1 : 0.783
-              // realTCtoRedeemOnCA = (954.58*1) + (-32.38*0.783*1.017) = 928.77
+              // nf1 : 1.276
+              // realTCtoRedeemOnCA = (954.58*1) + (-32.38*1.276*1.017) = 912.52
 
-              // realTCtoRedeem = min(928.77/1, 954.58)
-              await assertTCAvailableToRedeem(bucket0, "928.779889014651323710");
-              // realTCtoRedeem = min(928.77/1.017*0.783, -32.38)
+              // realTCtoRedeem = min(912.52/1, 954.58)
+              await assertTCAvailableToRedeem(bucket0, "912.529912059948544538");
+              // realTCtoRedeem = min(912.52/1.017*1.276, -32.38)
               await assertTCAvailableToRedeem(bucket1, 0);
             });
             it("THEN combined ctargemaCA is still above the combined coverage", async () => {
@@ -225,12 +225,12 @@ describe("Feature: multicollateral real TC available to redeem", function () {
               //  lckAC: 100
               //  ctargEma: 5.18 => TCAvailableToRedeem: 46.49
 
-              // nf1 : 1.06
-              // realTCtoRedeemOnCA = (954.58*1) + (46.49*1.06*0.98) = 1003.57
+              // nf1 : 0.93
+              // realTCtoRedeemOnCA = (954.58*1) + (46.49*0.93*0.98) = 996.95
 
-              // realTCtoRedeem = min(1003.57/1, 954.58)
+              // realTCtoRedeem = min(996.95/1, 954.58)
               await assertTCAvailableToRedeem(bucket0, "954.585927183550273540");
-              // realTCtoRedeem = min(1003.574/0.98*1.06, 46.49)
+              // realTCtoRedeem = min(996.95/0.98*0.93, 46.49)
               await assertTCAvailableToRedeem(bucket1, "46.493270985302312412");
             });
             describe("WHEN tries to redeem 954.58 TC + 1 on bucket 0", () => {
@@ -348,6 +348,15 @@ describe("Feature: multicollateral real TC available to redeem", function () {
                 // realTCtoRedeem = min(502.87/0.98*1.06, 46.49)
                 await assertTCAvailableToRedeem(bucket1, "46.493270985302312412");
               });
+            });
+          });
+          describe("WHEN TP0 price is updated on bucket 0 causing the combined coverage to drop extremely", () => {
+            beforeEach(async () => {
+              await bucket0.priceProviders[tp0.address].poke(1000);
+            });
+            it("THEN there not TC available to redeem on any bucket", async () => {
+              await assertTCAvailableToRedeem(bucket0, 0);
+              await assertTCAvailableToRedeem(bucket1, 0);
             });
           });
         });

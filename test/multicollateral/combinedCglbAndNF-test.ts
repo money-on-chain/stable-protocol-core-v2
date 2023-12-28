@@ -70,7 +70,7 @@ describe("Feature: multicollateral combined coverage and normalization factor", 
             before(async () => {
               await mocFunctions[1].mintTP({ tp: tp0.address, from: deployer, qTP: 11750 });
             });
-            it("THEN combined coverage is 101 nf1 == 0.2", async () => {
+            it("THEN combined coverage is 101 nf1 == 5", async () => {
               // AC bucket 0 = 1010
               // lckAC bucket 0 = 10
               // coverage bucket 0 = 1010 / 10 = 101
@@ -79,16 +79,16 @@ describe("Feature: multicollateral combined coverage and normalization factor", 
               // lckAC bucket 1 = 10
               // coverage bucket 1 = 1010 / 10 = 101
 
-              // normalization factor AC1 = 235 / 1175 = 0.2
-              // lckAC1 normalized = 10 * 0.2 = 2 AC0
-              // combined coverage = (101 * 10 + 101 * 2) / (10 + 2) = 101
+              // normalization factor AC1 = 1175 / 235 = 5
+              // lckAC1 normalized = 10 * 5 = 50 AC0
+              // combined coverage = (101 * 10 + 101 * 50) / (10 + 50) = 101
               await assertCombinedCoverage(101);
             });
             describe("AND mints 525 TP 1 to bucket 0", () => {
               before(async () => {
                 await mocFunctions[0].mintTP({ tp: tp1.address, from: deployer, qTP: 525 });
               });
-              it("THEN normalization factor AC1 is 0.2", async () => {
+              it("THEN normalization factor AC1 is 5", async () => {
                 // AC bucket 0 = 1110
                 // lckAC bucket 0 = 110
                 // coverage bucket 0 = 1110 / 110 = 10.09
@@ -97,19 +97,19 @@ describe("Feature: multicollateral combined coverage and normalization factor", 
                 // lckAC bucket 1 = 10
                 // coverage bucket 1 = 1010 / 10 = 101
 
-                // normalization factor AC1 = 235 / 1175 = 0.2
-                await assertNormalizationFactor(0.2);
+                // normalization factor AC1 = 1175 / 235  = 5
+                await assertNormalizationFactor(5);
               });
-              it("THEN combined coverage is 11.71 with nf1 == 0.2", async () => {
-                // lckAC1 normalized = 10 * 0.2 = 2 AC0
-                // combined coverage = (10.09 * 110 + 101 * 2) / (110 + 2) = 11.71
-                await assertCombinedCoverage("11.714285714285714285");
+              it("THEN combined coverage is 38.49 with nf1 == 5", async () => {
+                // lckAC1 normalized = 10 * 5 = 50 AC0
+                // combined coverage = (10.09 * 110 + 101 * 50) / (110 + 50) = 38.49
+                await assertCombinedCoverage("38.499999999999999999");
               });
-              describe("AND TP 1 price goes to 105 for bucket 1, decreasing the nf1 to 0.17", () => {
+              describe("AND TP 1 price goes to 105 for bucket 1, increasing the nf1 to 8", () => {
                 before(async () => {
                   await bucket1.priceProviders[tp1.address].poke(pEth(105));
                 });
-                it("THEN normalization factor AC1 is 0.17", async () => {
+                it("THEN normalization factor AC1 is 8", async () => {
                   // AC bucket 0 = 1110
                   // lckAC bucket 0 = 110
                   // coverage bucket 0 = 1110 / 110 = 10.09
@@ -118,21 +118,21 @@ describe("Feature: multicollateral combined coverage and normalization factor", 
                   // lckAC bucket 1 = 10
                   // coverage bucket 1 = 1010 / 10 = 101
 
-                  // normalization factor AC1 = 0.17
-                  await assertNormalizationFactor(0.17);
+                  // normalization factor AC1 = 8
+                  await assertNormalizationFactor(8);
                 });
                 // TODO: review this if we change avg calculation by the median
-                it("THEN combined coverage is 11.47 with nf1 == 0.17", async () => {
-                  // lckAC1 normalized = 10 * 0.17 = 1.7 AC0
-                  // combined coverage = (10.09 * 110 + 101 * 1.7) / (110 + 1.7) = 11.47
-                  await assertCombinedCoverage("11.474485228290062667");
+                it("THEN combined coverage is 48.36 with nf1 == 8", async () => {
+                  // lckAC1 normalized = 10 * 8 = 80 AC0
+                  // combined coverage = (10.09 * 110 + 101 * 80) / (110 + 80) = 48.36
+                  await assertCombinedCoverage("48.368421052631578947");
                 });
               });
-              describe("AND TP 1 price goes to 5.25 for bucket 1, incrementing the nf1 to 1.16", () => {
+              describe("AND TP 1 price goes to 1.05 for bucket 1, decreasing the nf1 to 4.04", () => {
                 before(async () => {
                   await bucket1.priceProviders[tp1.address].poke(pEth(1.05));
                 });
-                it("THEN normalization factor AC1 is 1.16", async () => {
+                it("THEN normalization factor AC1 is 4.04", async () => {
                   // AC bucket 0 = 1110
                   // lckAC bucket 0 = 110
                   // coverage bucket 0 = 1110 / 110 = 10.09
@@ -141,14 +141,42 @@ describe("Feature: multicollateral combined coverage and normalization factor", 
                   // lckAC bucket 1 = 10
                   // coverage bucket 1 = 1010 / 10 = 101
 
-                  // normalization factor AC1 = 1.16
-                  await assertNormalizationFactor(1.16);
+                  // normalization factor AC1 = 4.04
+                  await assertNormalizationFactor(4.04);
                 });
                 // TODO: review this if we change avg calculation by the median
-                it("THEN combined coverage is 18.76 with nf1 == 1.16", async () => {
-                  // lckAC1 normalized = 10 * 1.16 = 11.6 AC0
-                  // combined coverage = (10.09 * 110 + 101 * 11.6) / (110 + 11.6) = 18.76
-                  await assertCombinedCoverage("18.763157894736842105");
+                it("THEN combined coverage is 34.51 with nf1 == 4.04", async () => {
+                  // lckAC1 normalized = 10 * 4.04 = 40.4 AC0
+                  // combined coverage = (10.09 * 110 + 101 * 40.4) / (110 + 40.4) = 34.51
+                  await assertCombinedCoverage("34.510638297872340425");
+                });
+              });
+              describe("AND TPs bucket 0 have double price than bucket 1, decreasing the nf1 to 0.5", () => {
+                before(async () => {
+                  await Promise.all(
+                    tpParams.map(async (tpParam, index) => {
+                      const tp = await bucket1.mocImpl.tpTokens(index);
+                      return bucket1.priceProviders[tp].poke(tpParam.price.div(2));
+                    }),
+                  );
+                });
+                it("THEN normalization factor AC1 is 0.5", async () => {
+                  // AC bucket 0 = 1110
+                  // lckAC bucket 0 = 110
+                  // coverage bucket 0 = 1110 / 110 = 10.09
+
+                  // AC bucket 1 = 1010
+                  // lckAC bucket 1 = 100
+                  // coverage bucket 1 = 1010 / 100 = 10.1
+
+                  // normalization factor AC1 = 0.5
+                  await assertNormalizationFactor(0.5);
+                });
+                // TODO: review this if we change avg calculation by the median
+                it("THEN combined coverage is 10.09 with nf1 == 0.5", async () => {
+                  // lckAC1 normalized = 100 * 0.5 = 50 AC0
+                  // combined coverage = (10.09 * 110 + 10.1 * 50) / (110 + 50) = 10.09
+                  await assertCombinedCoverage("10.093749999999999999");
                 });
               });
               describe("AND TPs on bucket 0 have the same price than bucket 1, making the nf1 == 1", () => {
