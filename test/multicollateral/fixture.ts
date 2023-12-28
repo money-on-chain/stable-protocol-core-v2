@@ -122,8 +122,13 @@ export const fixtureDeployedMulticollateral = memoizee(
         mocCollateralToken: MocTC__factory.connect(await mocCACoinbase.tcToken(), signer),
         priceProviders: fillPriceProviders(peggedTokensToAdd, mocCACoinbasePriceProviders),
       });
+
+      // TODO: these configs should be on deployment time when single MocQueue contract is implemented
       // add MoC Coinbase bucket to the MultiCollateralGuard
       await mocMultiCollateralGuard.addBucket(mocCACoinbase.address);
+      // set MoC Coinbase Fee Token with same than other buckets
+      await mocCACoinbase.setFeeTokenAddress(feeToken.address);
+      await mocCACoinbase.setFeeTokenPriceProviderAddress(feeTokenPriceProvider.address);
 
       for (let i = 0; i < amountExtraRC20Buckets; i++) {
         const { mocCARC20, acToken, tcToken, mocQueue } = await deployBucket({
