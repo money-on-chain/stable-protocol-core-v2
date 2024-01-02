@@ -517,6 +517,7 @@ export const simParams = () => {
     blockGasLimit: process.env.BLOCK_GAS_LIMIT || 6800000,
     btcUsdPrice: process.env.BTCUSD_PRICE || 43000,
     execFee: {
+      bucketAmount: process.env.EXEC_FEE_BUCKET_AMOUNT ? Number(process.env.EXEC_FEE_BUCKET_AMOUNT) : 2,
       iter: process.env.EXEC_FEE_ITER ? Number(process.env.EXEC_FEE_ITER) : 10,
       avgOperPerBatch: process.env.EXEC_FEE_AVG_OPER_PER_BATCH ? Number(process.env.EXEC_FEE_AVG_OPER_PER_BATCH) : 1,
       tpAmount: process.env.EXEC_FEE_TP_AMOUNT ? Number(process.env.EXEC_FEE_TP_AMOUNT) : 1,

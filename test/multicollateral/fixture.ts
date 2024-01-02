@@ -54,6 +54,7 @@ export const fixtureDeployedMulticollateral = async (
     const keys = tps.map(tp => tp.address);
     return keys.reduce((acc, key, index) => {
       acc[key] = index < values.length ? values[index] : undefined;
+      acc[index] = acc[key];      
       return acc;
     }, {} as { [key: Address]: any });
   };
