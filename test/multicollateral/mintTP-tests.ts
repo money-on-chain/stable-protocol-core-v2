@@ -136,14 +136,14 @@ describe("Feature: multicollateral mint Pegged Tokens", function () {
                     // 525 charlie TP1 mint => 100 AC0
                     assertPrec(200, diff);
                   });
-                  it("THEN bucket 1 balance increase 400 AC0", async function () {
+                  it("THEN bucket 1 balance increase 400 AC1", async function () {
                     const bucket1Address = buckets[1].mocImpl.address;
                     const diff = (await mocFunctions[1].acBalanceOf(bucket1Address)).sub(bucketPrevACBalance[1]);
                     // 525 alice TP1 mint => 200 AC1
                     // 23500 charlie TP0 mint => 200 AC1
                     assertPrec(400, diff);
                   });
-                  it("THEN bucket 2 balance increase 600 AC0", async function () {
+                  it("THEN bucket 2 balance increase 600 AC2", async function () {
                     const bucket2Address = buckets[2].mocImpl.address;
                     const diff = (await mocFunctions[2].acBalanceOf(bucket2Address)).sub(bucketPrevACBalance[2]);
                     // 93458 alice TP2 mint => 300 AC2
@@ -151,7 +151,7 @@ describe("Feature: multicollateral mint Pegged Tokens", function () {
                     assertPrec(600, diff, undefined, 1);
                   });
                   it("THEN Moc Fee Flow balance increase 5 AC0 (5% qACFee TP0)", async function () {
-                    const diff = (await mocFunctions[0].acBalanceOf(mocFeeFlowAddress)).sub(feeFlowPrevACBalance[1]);
+                    const diff = (await mocFunctions[0].acBalanceOf(mocFeeFlowAddress)).sub(feeFlowPrevACBalance[0]);
                     assertPrec(5, diff);
                   });
                   it("THEN Moc Fee Flow balance increase 2 AC1 (0.1% qACFee TP1)", async function () {
@@ -167,12 +167,12 @@ describe("Feature: multicollateral mint Pegged Tokens", function () {
                     const diff = alicePrevACBalance[0].sub(aliceActualACBalance);
                     assertPrec(105, diff);
                   });
-                  it("THEN alice balance decrease 210 AC1 (200 qAC + 0.1% qACFee TP1)", async function () {
+                  it("THEN alice balance decrease 200.2 AC1 (200 qAC + 0.1% qACFee TP1)", async function () {
                     const aliceActualACBalance = await mocFunctions[1].acBalanceOf(alice);
                     const diff = alicePrevACBalance[1].sub(aliceActualACBalance).sub(executionFeeOnAC1);
                     assertPrec(200.2, diff);
                   });
-                  it("THEN alice AC balance decrease 345 AC 2 (200 qAC + 5% qACFee TP2 + 10% qACVendorMarkup)", async function () {
+                  it("THEN alice balance decrease 345 AC2 (300 qAC + 5% qACFee TP2 + 10% qACVendorMarkup)", async function () {
                     const aliceActualACBalance = await mocFunctions[2].acBalanceOf(alice);
                     const diff = alicePrevACBalance[2].sub(aliceActualACBalance);
                     assertPrec(345, diff);
