@@ -1,0 +1,321 @@
+import { expect } from "chai";
+import hre, { getNamedAccounts, ethers } from "hardhat";
+import { anyValue } from "@nomicfoundation/hardhat-chai-matchers/withArgs";
+import { ContractTransaction } from "ethers";
+import { Address } from "hardhat-deploy/types";
+import { assertPrec } from "../helpers/assertHelper";
+import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
+import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
+import { Balance, CONSTANTS, getNetworkDeployParams, pEth, tpParams } from "../helpers/utils";
+import { ERC20Mock, MocMultiCollateralGuard } from "../../typechain";
+import { fixtureDeployedMulticollateral } from "./fixture";
+
+describe("Feature: multicollateral mint Pegged Tokens", function () {
+  let mocFunctions = new Array<any>(3);
+  let buckets = new Array<any>(3);
+  let tps = new Array<any>(3);
+  let alicePrevACBalance = new Array<Balance>(3);
+  let bucketPrevACBalance = new Array<Balance>(3);
+  let feeFlowPrevACBalance = new Array<Balance>(3);
+  let executionTxs = new Array<ContractTransaction>(3);
+  let feeToken: ERC20Mock;
+  let mocMultiCollateralGuard: MocMultiCollateralGuard;
+  let alice: Address;
+  let bob: Address;
+  let charlie: Address;
+  let vendor: Address;
+  let enqueueOperations: any;
+  const noVendor = CONSTANTS.ZERO_ADDRESS;
+  const {
+    mocAddresses: { mocFeeFlowAddress },
+    queueParams: {
+      execFeeParams: { tpMintExecFee },
+    },
+  } = getNetworkDeployParams(hre);
+
+  const bucket1TPsToAdd = [
+    {
+      index: 0,
+      params: { ...tpParams[0], price: tpParams[0].price.div(2) },
+    },
+    {
+      index: 1,
+      params: { ...tpParams[1], price: tpParams[1].price.div(2) },
+    },
+  ];
+  const bucket2TPsToAdd = [
+    {
+      index: 0,
+      params: { ...tpParams[0], price: tpParams[0].price.div(3) },
+    },
+    {
+      index: 2,
+      params: { ...tpParams[2], price: tpParams[2].price.div(3) },
+    },
+  ];
+
+  describe("GIVEN 3 Moc implementations deployed with TP0 added on every buckets", function () {
+    before(async function () {
+      ({ alice, bob, charlie, vendor } = await getNamedAccounts());
+      const fixtureDeploy = fixtureDeployedMulticollateral(3, tpParams, 1, [bucket1TPsToAdd, bucket2TPsToAdd]);
+      const mocContracts = await fixtureDeploy();
+      ({ mocBucketContracts: buckets, mocPeggedTokens: tps, feeToken, mocMultiCollateralGuard } = mocContracts);
+      mocFunctions[0] = await mocFunctionsRC20(buckets[0]);
+      mocFunctions[1] = await mocFunctionsCoinbase(buckets[1]);
+      mocFunctions[2] = await mocFunctionsRC20(buckets[2]);
+
+      const charlieSigner = await ethers.getSigner(charlie);
+      // mint FeeToken to charlie
+      await Promise.all([
+        feeToken.mint(charlie, pEth(10000)),
+        feeToken.connect(charlieSigner).approve(buckets[0].mocImpl.address, pEth(10000)),
+        feeToken.connect(charlieSigner).approve(buckets[1].mocImpl.address, pEth(10000)),
+        feeToken.connect(charlieSigner).approve(buckets[2].mocImpl.address, pEth(10000)),
+      ]);
+
+      // add collateral to every buckets
+      await Promise.all([
+        mocFunctions[0].mintTC({ from: alice, qTC: 100000 }),
+        mocFunctions[1].mintTC({ from: alice, qTC: 100000 }),
+        mocFunctions[2].mintTC({ from: alice, qTC: 100000 }),
+      ]);
+
+      alicePrevACBalance = await Promise.all(mocFunctions.map(mocFunction => mocFunction.acBalanceOf(alice)));
+      bucketPrevACBalance = await Promise.all(
+        buckets.map((bucket, index) => mocFunctions[index].acBalanceOf(bucket.mocImpl.address)),
+      );
+      feeFlowPrevACBalance = await Promise.all(
+        mocFunctions.map(mocFunction => mocFunction.acBalanceOf(mocFeeFlowAddress)),
+      );
+      // cases:
+      // 1. TP0 is on all the buckets
+      // 2. TP1 is missing on bucket2
+      // 3. TP2 is only on bucket2
+      enqueueOperations = async () => {
+        await Promise.all([
+          mocFunctions[0].mintTP({ tp: tps[0].address, from: alice, qTP: 23500, execute: false }), // 100 AC0
+          mocFunctions[1].mintTP({ tp: tps[1].address, from: alice, to: bob, qTP: 525, execute: false }), // 200 AC1
+          mocFunctions[2].mintTP({ tp: tps[2].address, from: alice, qTP: 93458, vendor, execute: false }), // 300 AC2
+          mocFunctions[0].mintTP({ tp: tps[1].address, from: charlie, qTP: 525, execute: false }), // 100 AC0
+          mocFunctions[1].mintTP({ tp: tps[0].address, from: charlie, to: bob, qTP: 23500, execute: false }), // 200 AC1
+          mocFunctions[2].mintTP({ tp: tps[0].address, from: charlie, qTP: 23500, vendor, execute: false }), // 300 AC2
+        ]);
+      };
+    });
+    describe("AND alice enqueue: a mint 23500 TP0 (100 AC0) operation on bucket 0", function () {
+      describe("AND enqueue: a mint 525 TP1 (200 AC1) operation to bob on bucket 1", function () {
+        describe("AND enqueue: a mint 93458 TP2 (300 AC1) operation via vendor on bucket 2", function () {
+          describe("AND charlie enqueue: a mint 525 TP1 (100 AC0) operation on bucket 0 having Fee Tokens", function () {
+            describe("AND enqueue: a mint 23500 TP0 (200 AC0) operation to bob on bucket 1 having Fee Tokens", function () {
+              describe("AND enqueue: a mint 23500 TP0 (300 AC0) operation via vendor on bucket 2 having Fee Tokens", function () {
+                before(async function () {
+                  await enqueueOperations();
+                });
+                describe("AND queue is executed", function () {
+                  // execution fee are paid on Coinbase that is configured as Collateral on bucket 1
+                  const executionFeeOnAC1 = tpMintExecFee.mul(3);
+                  before(async function () {
+                    executionTxs = await Promise.all(mocFunctions.map(mocFunction => mocFunction.executeQueue()));
+                  });
+                  it("THEN alice receives 23500 TP0 and 93458 TP2", async function () {
+                    assertPrec(23500, await tps[0].balanceOf(alice));
+                    assertPrec(93458, await tps[2].balanceOf(alice));
+                  });
+                  it("THEN bob receives 23500 TP0 and 52500 TP1", async function () {
+                    assertPrec(23500, await tps[0].balanceOf(bob));
+                    assertPrec(525, await tps[1].balanceOf(bob));
+                  });
+                  it("THEN charlie receives 23500 TP0 and 52500 TP1", async function () {
+                    assertPrec(23500, await tps[0].balanceOf(charlie));
+                    assertPrec(525, await tps[1].balanceOf(charlie));
+                  });
+                  it("THEN bucket 0 balance increase 200 AC0", async function () {
+                    const bucket0Address = buckets[0].mocImpl.address;
+                    const diff = (await mocFunctions[0].acBalanceOf(bucket0Address)).sub(bucketPrevACBalance[0]);
+                    // 23500 alice TP0 mint => 100 AC0
+                    // 525 charlie TP1 mint => 100 AC0
+                    assertPrec(200, diff);
+                  });
+                  it("THEN bucket 1 balance increase 400 AC0", async function () {
+                    const bucket1Address = buckets[1].mocImpl.address;
+                    const diff = (await mocFunctions[1].acBalanceOf(bucket1Address)).sub(bucketPrevACBalance[1]);
+                    // 525 alice TP1 mint => 200 AC1
+                    // 23500 charlie TP0 mint => 200 AC1
+                    assertPrec(400, diff);
+                  });
+                  it("THEN bucket 2 balance increase 600 AC0", async function () {
+                    const bucket2Address = buckets[2].mocImpl.address;
+                    const diff = (await mocFunctions[2].acBalanceOf(bucket2Address)).sub(bucketPrevACBalance[2]);
+                    // 93458 alice TP2 mint => 300 AC2
+                    // 23500 charlie TP0 mint => 300 AC2
+                    assertPrec(600, diff, undefined, 1);
+                  });
+                  it("THEN Moc Fee Flow balance increase 5 AC0 (5% qACFee TP0)", async function () {
+                    const diff = (await mocFunctions[0].acBalanceOf(mocFeeFlowAddress)).sub(feeFlowPrevACBalance[1]);
+                    assertPrec(5, diff);
+                  });
+                  it("THEN Moc Fee Flow balance increase 2 AC1 (0.1% qACFee TP1)", async function () {
+                    const diff = (await mocFunctions[1].acBalanceOf(mocFeeFlowAddress)).sub(feeFlowPrevACBalance[1]);
+                    assertPrec(0.2, diff);
+                  });
+                  it("THEN Moc Fee Flow balance increase 15 AC2 (5% qACFee TP2)", async function () {
+                    const diff = (await mocFunctions[2].acBalanceOf(mocFeeFlowAddress)).sub(feeFlowPrevACBalance[2]);
+                    assertPrec(15, diff);
+                  });
+                  it("THEN alice balance decrease 105 AC0 (100 qAC + 5% qACFee TP0)", async function () {
+                    const aliceActualACBalance = await mocFunctions[0].acBalanceOf(alice);
+                    const diff = alicePrevACBalance[0].sub(aliceActualACBalance);
+                    assertPrec(105, diff);
+                  });
+                  it("THEN alice balance decrease 210 AC1 (200 qAC + 0.1% qACFee TP1)", async function () {
+                    const aliceActualACBalance = await mocFunctions[1].acBalanceOf(alice);
+                    const diff = alicePrevACBalance[1].sub(aliceActualACBalance).sub(executionFeeOnAC1);
+                    assertPrec(200.2, diff);
+                  });
+                  it("THEN alice AC balance decrease 345 AC 2 (200 qAC + 5% qACFee TP2 + 10% qACVendorMarkup)", async function () {
+                    const aliceActualACBalance = await mocFunctions[2].acBalanceOf(alice);
+                    const diff = alicePrevACBalance[2].sub(aliceActualACBalance);
+                    assertPrec(345, diff);
+                  });
+                  it("THEN Moc Fee Flow Fee Token balance increase 12.55 ((100 * 0.1% + (200 + 300) * 5%) * 50%)", async function () {
+                    // 0.05 => 100 AC0 * 0.001 TP1 mintFee * 0.5
+                    // 5 => 200 AC1 * 0.05 TP0 mintFee * 0.5
+                    // 7.5 => 300 AC2 * 0.05 TP0 mintTPFee * 0.5
+                    const mocFeeFlowActualFeeTokenBalance = await feeToken.balanceOf(mocFeeFlowAddress);
+                    assertPrec(12.55, mocFeeFlowActualFeeTokenBalance);
+                  });
+                  it("THEN a TPMinted event is emitted by bucket 0 queue for TP0", async function () {
+                    // tp: tp0
+                    // sender: alice
+                    // receiver: alice
+                    // qTP: 23500 TP
+                    // qAC: 100 AC + 5% for Moc Fee Flow
+                    // qACfee: %5 AC
+                    // qFeeToken: 0
+                    // qACVendorMarkup: 0
+                    // qFeeTokenVendorMarkup: 0
+                    const args = [tps[0].address, alice, alice, pEth(23500), pEth(105), pEth(5), 0, 0, 0, noVendor];
+                    await expect(executionTxs[0])
+                      .to.emit(buckets[0].mocQueue, "TPMinted")
+                      .withArgs(...args, anyValue); // operID is not relevant here
+                  });
+                  it("THEN a TPMinted event is emitted by bucket 1 queue for TP1", async function () {
+                    // tp: tp1
+                    // sender: alice
+                    // receiver: bob
+                    // qTP: 525 TP
+                    // qAC: 200 AC + 0.1% for Moc Fee Flow
+                    // qACfee: %0.1 AC
+                    // qFeeToken: 0
+                    // qACVendorMarkup: 0
+                    // qFeeTokenVendorMarkup: 0
+                    const args = [tps[1].address, alice, bob, pEth(525), pEth(200.2), pEth(0.2), 0, 0, 0, noVendor];
+                    await expect(executionTxs[1])
+                      .to.emit(buckets[1].mocQueue, "TPMinted")
+                      .withArgs(...args, anyValue); // operID is not relevant here
+                  });
+                  it("THEN a TPMinted event is emitted by bucket 2 queue for TP2", async function () {
+                    // tp: tp2
+                    // sender: alice
+                    // receiver: alice
+                    // qTP: 93458 TP
+                    // qAC: 300 AC + 5% for Moc Fee Flow + 10% for vendor
+                    // qACfee: %5 AC
+                    // qFeeToken: 0
+                    // qACVendorMarkup: 10% qAC
+                    // qFeeTokenVendorMarkup: 0
+                    const args = [
+                      tps[2].address,
+                      alice,
+                      alice,
+                      pEth(93458),
+                      pEth(345),
+                      pEth(15),
+                      0,
+                      pEth(30),
+                      0,
+                      vendor,
+                    ];
+                    await expect(executionTxs[2])
+                      .to.emit(buckets[2].mocQueue, "TPMinted")
+                      .withArgs(...args, anyValue); // operID is not relevant here
+                  });
+                  it("THEN a TPMinted event using Fee Token is emitted by bucket 0 queue for TP1", async function () {
+                    // tp: tp1
+                    // sender: charlie
+                    // receiver: charlie
+                    // qTP: 525 TP
+                    // qAC: 100 AC
+                    // qACfee: 0
+                    // qFeeToken: 100 (0.1% * 50%)
+                    // qACVendorMarkup: 0
+                    // qFeeTokenVendorMarkup: 0
+                    const args = [
+                      tps[1].address,
+                      charlie,
+                      charlie,
+                      pEth(525),
+                      pEth(100),
+                      0,
+                      pEth(0.05),
+                      0,
+                      0,
+                      noVendor,
+                    ];
+                    await expect(executionTxs[0])
+                      .to.emit(buckets[0].mocQueue, "TPMinted")
+                      .withArgs(...args, anyValue); // operID is not relevant here
+                  });
+                  it("THEN a TPMinted event using Fee Token is emitted by bucket 1 queue for TP0", async function () {
+                    // tp: tp0
+                    // sender: charlie
+                    // receiver: bob
+                    // qTP: 23500 TP
+                    // qAC: 200 AC
+                    // qACfee: 0
+                    // qFeeToken: 200 (0.5% * 50%)
+                    // qACVendorMarkup: 0
+                    // qFeeTokenVendorMarkup: 0
+                    const args = [tps[0].address, charlie, bob, pEth(23500), pEth(200), 0, pEth(5), 0, 0, noVendor];
+                    await expect(executionTxs[1])
+                      .to.emit(buckets[1].mocQueue, "TPMinted")
+                      .withArgs(...args, anyValue); // operID is not relevant here
+                  });
+                  it("THEN a TPMinted event using Fee Token is emitted by bucket 2 queue for TP0", async function () {
+                    // tp: tp0
+                    // sender: charlie
+                    // receiver: charlie
+                    // qTP: 23500 TP
+                    // qAC: 300 AC
+                    // qACfee: 0
+                    // qFeeToken: 300 (0.5% * 50%)
+                    // qACVendorMarkup: 0
+                    // qFeeTokenVendorMarkup: 300 * 10%
+                    const args = [
+                      tps[0].address,
+                      charlie,
+                      charlie,
+                      pEth(23500),
+                      pEth("300.000000000000000001"),
+                      0,
+                      pEth(7.5),
+                      0,
+                      pEth(30),
+                      vendor,
+                    ];
+                    await expect(executionTxs[2])
+                      .to.emit(buckets[2].mocQueue, "TPMinted")
+                      .withArgs(...args, anyValue); // operID is not relevant here
+                  });
+                  it("THEN combined coverage is 306.55", async function () {
+                    assertPrec(await mocMultiCollateralGuard.getCombinedCglb(), "306.555555555555555601");
+                  });
+                });
+              });
+            });
+          });
+        });
+      });
+    });
+  });
+});
