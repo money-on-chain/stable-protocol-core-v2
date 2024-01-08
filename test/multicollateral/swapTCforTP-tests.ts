@@ -172,7 +172,7 @@ describe("Feature: multicollateral swap Collateral Token for Pegged Token", func
                     const diff = alicePrevACBalance[2].sub(aliceActualACBalance);
                     assertPrec(33, diff);
                   });
-                  it("THEN Moc Fee Flow Fee Token balance increase 24.04 ((100 + 200 + 300) * 1%) * 50%)", async function () {
+                  it("THEN Moc Fee Flow Fee Token balance increase 3 ((100 + 200 + 300) * 1%) * 50%)", async function () {
                     // 0.5 => 100 AC0 * 0.01 swapTCforTPFee * 0.5
                     // 1 => 200 AC1 * 0.01 swapTCforTPFee * 0.5
                     // 1.5 => 300 AC2 * 0.01 swapTCforTPFee * 0.5
