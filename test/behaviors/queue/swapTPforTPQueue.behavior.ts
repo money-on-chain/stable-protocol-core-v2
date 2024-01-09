@@ -2,6 +2,7 @@ import hre, { getNamedAccounts } from "hardhat";
 import { ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { assertPrec } from "../../helpers/assertHelper";
 import {
   Balance,
@@ -13,7 +14,7 @@ import {
 } from "../../helpers/utils";
 import { MocCACoinbase, MocCARC20, MocQueue } from "../../../typechain";
 
-const swapTPforTPQueueBehavior = function () {
+const swapTPforTPQueueBehavior = function (setup: Function) {
   let mocFunctions: any;
   let mocImpl: MocCACoinbase | MocCARC20;
   let mocQueue: MocQueue;
@@ -30,11 +31,15 @@ const swapTPforTPQueueBehavior = function () {
     execFeeParams: { swapTPforTPExecFee },
   } = getNetworkDeployParams(hre).queueParams;
   describe("Feature: swap Pegged Token for another Pegged Token", function () {
-    beforeEach(async function () {
-      mocFunctions = this.mocFunctions;
-      ({ mocImpl, mocQueue } = this.mocContracts);
+    async function fixture() {
+      let mocContracts;
+      ({ mocFunctions, mocContracts } = await setup());
+      ({ mocImpl, mocQueue } = mocContracts);
       ({ alice, bob, deployer: executor } = await getNamedAccounts());
       assertACResult = mocFunctions.assertACResult(-swapTPforTPExecFee);
+    }
+    beforeEach(async function () {
+      await loadFixture(fixture);
     });
     describe("GIVEN Alice has 20 TP", function () {
       let queueTx: ContractTransaction;

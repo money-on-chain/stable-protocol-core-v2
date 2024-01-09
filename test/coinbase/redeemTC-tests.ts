@@ -12,8 +12,8 @@ import { fixtureDeployedMocCoinbase } from "./fixture";
 
 describe("Feature: MocCoinbase redeem TC", function () {
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock", function () {
+    const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, true);
     beforeEach(async function () {
-      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, true);
       this.mocContracts = await fixtureDeploy();
       this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
     });
@@ -26,9 +26,9 @@ describe("Feature: MocCoinbase redeem TC", function () {
     let mocQueue: MocQueue;
     let mocFunctions: any;
     let deployer: Address;
+    const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, false);
     beforeEach(async function () {
       ({ deployer } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, false);
       this.mocContracts = await fixtureDeploy();
       this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
       mocFunctions = this.mocFunctions;

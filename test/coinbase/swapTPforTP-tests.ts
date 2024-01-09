@@ -12,14 +12,14 @@ import { fixtureDeployedMocCoinbase } from "./fixture";
 
 describe("Feature: MocCoinbase swap TP for TP", function () {
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock", function () {
-    beforeEach(async function () {
+    const setup = async () => {
       const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, true);
-      this.mocContracts = await fixtureDeploy();
-      this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
-    });
-    swapTPforTPBehavior();
+      const mocContracts = await fixtureDeploy();
+      const mocFunctions = await mocFunctionsCoinbase(mocContracts);
+      return { mocFunctions, mocContracts };
+    };
+    swapTPforTPBehavior(setup);
   });
-
   describe("GIVEN a MocCoinbase implementation deployed behind MocQueue", function () {
     let mocImpl: MocCACoinbase;
     let tp0: MocRC20;
@@ -28,25 +28,28 @@ describe("Feature: MocCoinbase swap TP for TP", function () {
     let mocFunctions: any;
     let deployer: Address;
     let feeRecipient: Address;
-    beforeEach(async function () {
+    const setup = async function () {
       ({ deployer, otherUser: feeRecipient } = await getNamedAccounts());
       const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, false);
-      this.mocContracts = await fixtureDeploy();
-      this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
-      mocFunctions = this.mocFunctions;
-      ({
-        mocImpl,
-        mocQueue,
-        mocPeggedTokens: [tp0, tp1],
-      } = this.mocContracts);
-    });
-    swapTPforTPQueueBehavior();
+      const mocContracts = await fixtureDeploy();
+      const mocFunctions = await mocFunctionsCoinbase(mocContracts);
+      return { mocContracts, mocFunctions };
+    };
+    swapTPforTPQueueBehavior(setup);
 
     describe("AND a non payable contract", () => {
       let nonPayable: NonPayableMock;
       let operId: OperId;
       const qACSent = pEth(100);
       beforeEach(async () => {
+        let mocContracts;
+        ({ mocContracts, mocFunctions } = await setup());
+        ({
+          mocImpl,
+          mocQueue,
+          mocPeggedTokens: [tp0, tp1],
+        } = mocContracts);
+
         const factory = await ethers.getContractFactory("NonPayableMock");
         nonPayable = await factory.deploy();
       });
