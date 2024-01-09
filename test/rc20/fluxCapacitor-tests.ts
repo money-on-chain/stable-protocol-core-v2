@@ -12,15 +12,16 @@ import { fixtureDeployedMocRC20 } from "./fixture";
 describe("Feature: MocCARC20 Flux capacitor", function () {
   describe("GIVEN a MocCARC20 implementation deployed with mocQueueMock", function () {
     let mocQueue: MocQueue;
-    beforeEach(async function () {
+    const setup = async () => {
       const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, true);
-      this.mocContracts = await fixtureDeploy();
-      this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
-      ({ mocQueue } = this.mocContracts);
+      const mocContracts = await fixtureDeploy();
+      const mocFunctions = await mocFunctionsRC20(mocContracts);
+      ({ mocQueue } = mocContracts);
       // on flux capacitor tests all the operations happens in the same block, we need waiting blocks on 0
       await mocQueue.setMinOperWaitingBlk(0);
-    });
-    fluxCapacitorBehavior();
+      return { mocFunctions, mocContracts };
+    };
+    fluxCapacitorBehavior(setup);
   });
 
   describe("GIVEN a MocCARC20 implementation deployed behind MocQueue", function () {

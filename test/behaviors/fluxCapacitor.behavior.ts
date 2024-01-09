@@ -1,12 +1,12 @@
 import { getNamedAccounts, network } from "hardhat";
-import { time, mine } from "@nomicfoundation/hardhat-network-helpers";
+import { time, mine, loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
 import { assertPrec } from "../helpers/assertHelper";
 import { ERRORS, pEth } from "../helpers/utils";
 import { MocCACoinbase, MocCARC20 } from "../../typechain";
 
-const fluxCapacitorBehavior = function () {
+const fluxCapacitorBehavior = function (setup: Function) {
   let mocContracts: any;
   let mocFunctions: any;
   let mocImpl: MocCACoinbase | MocCARC20;
@@ -25,25 +25,27 @@ const fluxCapacitorBehavior = function () {
     await network.provider.send("evm_setAutomine", [true]);
     return tx;
   };
+  const fixture = async () => {
+    ({ mocContracts, mocFunctions } = await setup());
+    ({ mocImpl } = mocContracts);
+    ({ alice } = await getNamedAccounts());
+
+    // add collateral
+    await mocFunctions.mintTC({ from: alice, qTC: 200000000 });
+    // initialize alice with some TP0
+    await mocFunctions.mintTP({ from: alice, qTP: 23500000 });
+    // reset accumulators
+    await mine(1000);
+    // initialize alice with some TP1
+    await mocFunctions.mintTP({ i: TP_1, from: alice, qTP: 525000 });
+    // reset accumulators
+    await mine(3000);
+    await mocContracts.maxAbsoluteOpProvider.poke(pEth(10000));
+    await mocContracts.maxOpDiffProvider.poke(pEth(5000));
+  };
   describe("Feature: flux capacitor", function () {
     beforeEach(async function () {
-      mocContracts = this.mocContracts;
-      mocFunctions = this.mocFunctions;
-      ({ mocImpl } = mocContracts);
-      ({ alice } = await getNamedAccounts());
-
-      // add collateral
-      await mocFunctions.mintTC({ from: alice, qTC: 200000000 });
-      // initialize alice with some TP0
-      await mocFunctions.mintTP({ from: alice, qTP: 23500000 });
-      // reset accumulators
-      await mine(1000);
-      // initialize alice with some TP1
-      await mocFunctions.mintTP({ i: TP_1, from: alice, qTP: 525000 });
-      // reset accumulators
-      await mine(3000);
-      await mocContracts.maxAbsoluteOpProvider.poke(pEth(10000));
-      await mocContracts.maxOpDiffProvider.poke(pEth(5000));
+      await loadFixture(fixture);
     });
     describe("WHEN 10001 AC are used to mint TP0", function () {
       it("THEN fails because max absolute operation was reached", async function () {
