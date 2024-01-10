@@ -1,32 +1,27 @@
 import { expect } from "chai";
 import { deployments, ethers } from "hardhat";
-import memoizee from "memoizee";
 import { GovernorMock, GovernorMock__factory, MocQueue } from "../../../typechain";
 import { ERRORS, deployMocQueue } from "../../helpers/utils";
 
-const fixtureDeploy = memoizee(
-  (): (() => Promise<{
-    mocQueue: MocQueue;
-    governorMock: GovernorMock;
-  }>) => {
-    return deployments.createFixture(async () => {
-      await deployments.fixture();
-      const mocQueue = await deployMocQueue("MocQueue");
-      const governorAddress = await mocQueue.governor();
-      return {
-        mocQueue,
-        governorMock: GovernorMock__factory.connect(governorAddress, ethers.provider.getSigner()),
-      };
-    });
-  },
-);
+const fixtureDeploy = async (): Promise<{
+  mocQueue: MocQueue;
+  governorMock: GovernorMock;
+}> => {
+  await deployments.fixture();
+  const mocQueue = await deployMocQueue("MocQueue");
+  const governorAddress = await mocQueue.governor();
+  return {
+    mocQueue,
+    governorMock: GovernorMock__factory.connect(governorAddress, ethers.provider.getSigner()),
+  };
+};
 
 describe("Feature: Verify all MocQueue config settings are protected by governance", () => {
   let governorMock: GovernorMock;
   let mocQueue: MocQueue;
 
   before(async () => {
-    ({ mocQueue, governorMock } = await fixtureDeploy()());
+    ({ mocQueue, governorMock } = await fixtureDeploy());
   });
 
   describe("GIVEN the Governor has authorized the change", () => {
