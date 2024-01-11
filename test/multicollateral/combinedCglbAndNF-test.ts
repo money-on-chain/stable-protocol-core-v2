@@ -29,8 +29,7 @@ describe("Feature: multicollateral combined coverage and normalization factor", 
         params: { ...param, price: param.price.mul(5) },
       }));
 
-      const fixtureDeploy = fixtureDeployedMulticollateral(5, tpParams, 0, [bucket1TPsToAdd]);
-      const mocContracts = await fixtureDeploy();
+      const mocContracts = await fixtureDeployedMulticollateral(5, tpParams, 0, [bucket1TPsToAdd]);
       ({
         mocBucketContracts: [bucket0, bucket1],
         mocMultiCollateralGuard,

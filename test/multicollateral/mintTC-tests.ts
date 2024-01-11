@@ -32,8 +32,7 @@ describe("Feature: multicollateral mint Collateral Tokens", function () {
   describe("GIVEN 3 Moc implementations deployed with TP0 added on every buckets", function () {
     before(async function () {
       ({ alice, bob, charlie, vendor } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMulticollateral(5, tpParams, 1);
-      const mocContracts = await fixtureDeploy();
+      const mocContracts = await fixtureDeployedMulticollateral(5, tpParams, 1);
       ({ mocBucketContracts: buckets, feeToken } = mocContracts);
       mocFunctions[0] = await mocFunctionsRC20(buckets[0]);
       mocFunctions[1] = await mocFunctionsCoinbase(buckets[1]);

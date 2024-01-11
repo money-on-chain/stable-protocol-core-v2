@@ -1,6 +1,7 @@
 import { expect } from "chai";
 import { getNamedAccounts } from "hardhat";
 import { Address } from "hardhat-deploy/types";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { MocMultiCollateralGuard, MocRC20 } from "../../typechain";
 import { assertPrec } from "../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
@@ -41,9 +42,7 @@ describe("Feature: multicollateral real TP available to mint", function () {
       );
 
   describe("GIVEN 3 mocCore implementation deployed with TP0 added on buckets 0 and 1 and TP1 on bucket 0 and 2", function () {
-    beforeEach(async function () {
-      ({ deployer } = await getNamedAccounts());
-
+    async function fixture() {
       const bucket1TPsToAdd = [
         {
           index: 0,
@@ -56,10 +55,12 @@ describe("Feature: multicollateral real TP available to mint", function () {
           params: tpParams[1],
         },
       ];
+      return fixtureDeployedMulticollateral(2, tpParams, 1, [bucket1TPsToAdd, bucket2TPsToAdd]);
+    }
+    beforeEach(async function () {
+      ({ deployer } = await getNamedAccounts());
 
-      const fixtureDeploy = fixtureDeployedMulticollateral(2, tpParams, 1, [bucket1TPsToAdd, bucket2TPsToAdd]);
-
-      const mocContracts = await fixtureDeploy();
+      const mocContracts = await loadFixture(fixture);
       ({
         mocBucketContracts: [bucket0, bucket1, bucket2],
         mocMultiCollateralGuard,
