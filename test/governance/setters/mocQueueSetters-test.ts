@@ -1,7 +1,7 @@
 import { expect } from "chai";
 import { deployments, ethers } from "hardhat";
 import { GovernorMock, GovernorMock__factory, MocQueue } from "../../../typechain";
-import { ERRORS, deployMocQueue } from "../../helpers/utils";
+import { ERRORS, deployMocQueue, timedDescribe } from "../../helpers/utils";
 
 const fixtureDeploy = async (): Promise<{
   mocQueue: MocQueue;
@@ -16,7 +16,7 @@ const fixtureDeploy = async (): Promise<{
   };
 };
 
-describe("Feature: Verify all MocQueue config settings are protected by governance", () => {
+timedDescribe("Feature: Verify all MocQueue config settings are protected by governance", () => {
   let governorMock: GovernorMock;
   let mocQueue: MocQueue;
 

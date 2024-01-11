@@ -16,6 +16,7 @@ import {
   tpParamsDefault,
   tpParams,
   deployAeropagusGovernor,
+  timedDescribe,
 } from "../../helpers/utils";
 import { assertPrec } from "../../helpers/assertHelper";
 
@@ -57,7 +58,7 @@ export function deployChangerClosure(mocProxy: MocCore) {
   };
 }
 
-describe("Feature: Governance protected Pegged Token addition ", () => {
+timedDescribe("Feature: Governance protected Pegged Token addition ", () => {
   let mocProxy: MocCACoinbase;
   let governor: Contract;
   let changeContract: Contract;

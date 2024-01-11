@@ -2,7 +2,7 @@ import { expect } from "chai";
 import { deployments, ethers } from "hardhat";
 import { Address } from "hardhat-deploy/types";
 import { GovernorMock, GovernorMock__factory, MocVendors, MocVendors__factory } from "../../../typechain";
-import { ERRORS } from "../../helpers/utils";
+import { ERRORS, timedDescribe } from "../../helpers/utils";
 
 const fixtureDeploy = async (): Promise<{
   mocVendors: MocVendors;
@@ -19,7 +19,7 @@ const fixtureDeploy = async (): Promise<{
   };
 };
 
-describe("Feature: Verify all MocVendors config settings are protected by governance", () => {
+timedDescribe("Feature: Verify all MocVendors config settings are protected by governance", () => {
   let governorMock: GovernorMock;
   let mocVendors: MocVendors;
   let mockAddress: Address;

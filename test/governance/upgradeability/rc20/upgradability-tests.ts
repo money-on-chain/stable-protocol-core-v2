@@ -4,9 +4,9 @@ import { Contract } from "ethers";
 
 import { MocCARC20, MocCARC20Mock, MocCARC20Mock__factory } from "../../../../typechain";
 import { fixtureDeployedMocRC20 } from "../../../rc20/fixture";
-import { deployAeropagusGovernor, ERRORS, tpParams } from "../../../helpers/utils";
+import { deployAeropagusGovernor, ERRORS, timedDescribe, tpParams } from "../../../helpers/utils";
 
-describe("Feature: MocCARC20 Upgradeability UUPS", () => {
+timedDescribe("Feature: MocCARC20 Upgradeability UUPS", () => {
   let mocProxy: MocCARC20;
   let mocProxyAsRC20Mock: MocCARC20Mock;
   let mocRC20MockImpl: Contract;

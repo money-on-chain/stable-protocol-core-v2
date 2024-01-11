@@ -6,11 +6,11 @@ import { MocCACoinbase, MocQueue, MocRC20, NonPayableMock } from "../../typechai
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { redeemTCBehavior } from "../behaviors/redeemTC.behavior";
 import { redeemTCQueueBehavior } from "../behaviors/queue/redeemTCQueue.behavior";
-import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, tpParams } from "../helpers/utils";
+import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, timedDescribe, tpParams } from "../helpers/utils";
 import { assertPrec } from "../helpers/assertHelper";
 import { fixtureDeployedMocCoinbase } from "./fixture";
 
-describe("Feature: MocCoinbase redeem TC", function () {
+timedDescribe("Feature: MocCoinbase redeem TC", function () {
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock", function () {
     const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, true);
     beforeEach(async function () {

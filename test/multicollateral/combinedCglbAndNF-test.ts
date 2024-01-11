@@ -4,10 +4,10 @@ import { MocMultiCollateralGuard, MocRC20 } from "../../typechain";
 import { assertPrec } from "../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
-import { CONSTANTS, pEth, tpParams } from "../helpers/utils";
+import { CONSTANTS, pEth, timedDescribe, tpParams } from "../helpers/utils";
 import { fixtureDeployedMulticollateral } from "./fixture";
 
-describe("Feature: multicollateral combined coverage and normalization factor", function () {
+timedDescribe("Feature: multicollateral combined coverage and normalization factor", function () {
   let mocFunctions = new Array<any>(2);
   let bucket0: any;
   let bucket1: any;

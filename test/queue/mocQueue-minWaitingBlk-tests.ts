@@ -3,11 +3,11 @@ import { getNamedAccounts } from "hardhat";
 import { ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
-import { OperId, mineUpTo, tpParams } from "../helpers/utils";
+import { OperId, mineUpTo, timedDescribe, tpParams } from "../helpers/utils";
 import { MocQueue } from "../../typechain";
 import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 
-describe("Feature: MocQueue Operation min waiting Blk", function () {
+timedDescribe("Feature: MocQueue Operation min waiting Blk", function () {
   let mocFunctions: any;
   let deployer: Address;
   let executor: Address;

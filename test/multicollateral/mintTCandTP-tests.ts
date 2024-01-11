@@ -7,11 +7,11 @@ import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { assertPrec } from "../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
-import { Balance, CONSTANTS, getNetworkDeployParams, pEth } from "../helpers/utils";
+import { Balance, CONSTANTS, getNetworkDeployParams, pEth, timedDescribe } from "../helpers/utils";
 import { ERC20Mock, MocMultiCollateralGuard } from "../../typechain";
 import { fixtureCase1 } from "./fixture";
 
-describe("Feature: multicollateral joint Mint TC and TP operation", function () {
+timedDescribe("Feature: multicollateral joint Mint TC and TP operation", function () {
   let mocFunctions = new Array<any>(3);
   let buckets = new Array<any>(3);
   let tps = new Array<any>(3);

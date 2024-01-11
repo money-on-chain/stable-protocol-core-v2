@@ -1,9 +1,9 @@
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { fluxCapacitorBehavior } from "../behaviors/fluxCapacitor.behavior";
-import { tpParams } from "../helpers/utils";
+import { timedDescribe, tpParams } from "../helpers/utils";
 import { fixtureDeployedMocCoinbase } from "./fixture";
 
-describe("Feature: MocCoinbase Flux capacitor", function () {
+timedDescribe("Feature: MocCoinbase Flux capacitor", function () {
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock", function () {
     const setup = async () => {
       const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, true);

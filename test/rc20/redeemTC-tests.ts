@@ -1,10 +1,10 @@
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { redeemTCBehavior } from "../behaviors/redeemTC.behavior";
 import { redeemTCQueueBehavior } from "../behaviors/queue/redeemTCQueue.behavior";
-import { tpParams } from "../helpers/utils";
+import { timedDescribe, tpParams } from "../helpers/utils";
 import { fixtureDeployedMocRC20 } from "./fixture";
 
-describe("Feature: MocCARC20 redeem TC", function () {
+timedDescribe("Feature: MocCARC20 redeem TC", function () {
   describe("GIVEN a MocCARC20 implementation deployed with mocQueueMock", function () {
     beforeEach(async function () {
       const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, true);

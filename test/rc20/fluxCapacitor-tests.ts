@@ -4,12 +4,12 @@ import { ContractTransaction, BigNumber } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { fluxCapacitorBehavior } from "../behaviors/fluxCapacitor.behavior";
-import { Balance, ERROR_SELECTOR, pEth, tpParams } from "../helpers/utils";
+import { Balance, ERROR_SELECTOR, pEth, timedDescribe, tpParams } from "../helpers/utils";
 import { MocCARC20, MocQueue } from "../../typechain";
 import { assertPrec } from "../helpers/assertHelper";
 import { fixtureDeployedMocRC20 } from "./fixture";
 
-describe("Feature: MocCARC20 Flux capacitor", function () {
+timedDescribe("Feature: MocCARC20 Flux capacitor", function () {
   describe("GIVEN a MocCARC20 implementation deployed with mocQueueMock", function () {
     let mocQueue: MocQueue;
     const setup = async () => {

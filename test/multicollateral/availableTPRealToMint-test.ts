@@ -6,10 +6,10 @@ import { MocMultiCollateralGuard, MocRC20 } from "../../typechain";
 import { assertPrec } from "../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
-import { ERRORS, ERROR_SELECTOR, pEth, tpParams } from "../helpers/utils";
+import { ERRORS, ERROR_SELECTOR, pEth, timedDescribe, tpParams } from "../helpers/utils";
 import { fixtureDeployedMulticollateral } from "./fixture";
 
-describe("Feature: multicollateral real TP available to mint", function () {
+timedDescribe("Feature: multicollateral real TP available to mint", function () {
   let mocFunctions = new Array<any>(3);
   let bucket0: any;
   let bucket1: any;

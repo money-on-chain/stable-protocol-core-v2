@@ -6,11 +6,11 @@ import { Address } from "hardhat-deploy/types";
 import { assertPrec } from "../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
-import { Balance, CONSTANTS, getNetworkDeployParams, pEth, tpParams } from "../helpers/utils";
+import { Balance, CONSTANTS, getNetworkDeployParams, pEth, timedDescribe, tpParams } from "../helpers/utils";
 import { ERC20Mock } from "../../typechain";
 import { fixtureDeployedMulticollateral } from "./fixture";
 
-describe("Feature: multicollateral mint Collateral Tokens", function () {
+timedDescribe("Feature: multicollateral mint Collateral Tokens", function () {
   let mocFunctions = new Array<any>(3);
   let buckets = new Array<any>(3);
   let alicePrevACBalance = new Array<Balance>(3);

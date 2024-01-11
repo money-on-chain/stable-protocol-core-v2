@@ -1,7 +1,7 @@
 import { expect } from "chai";
 import hre, { deployments, ethers } from "hardhat";
 import { GovernorMock, GovernorMock__factory, MocQueue, MocQueue__factory } from "../../../typechain";
-import { ERRORS, OperType, getNetworkDeployParams } from "../../helpers/utils";
+import { ERRORS, OperType, getNetworkDeployParams, timedDescribe } from "../../helpers/utils";
 import { DeployParameters } from "../../../scripts/types";
 
 const fixtureDeploy = async (): Promise<{
@@ -19,7 +19,7 @@ const fixtureDeploy = async (): Promise<{
   };
 };
 
-describe("Feature: MocQueue execution fees update", () => {
+timedDescribe("Feature: MocQueue execution fees update", () => {
   let governorMock: GovernorMock;
   let mocQueue: MocQueue;
   const execFeeKeys: { [key: string]: OperType } = {

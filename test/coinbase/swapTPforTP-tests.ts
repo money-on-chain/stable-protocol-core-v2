@@ -5,12 +5,12 @@ import { Address } from "hardhat-deploy/types";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { swapTPforTPBehavior } from "../behaviors/swapTPforTP.behavior";
 import { swapTPforTPQueueBehavior } from "../behaviors/queue/swapTPforTPQueue.behavior";
-import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, tpParams } from "../helpers/utils";
+import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, timedDescribe, tpParams } from "../helpers/utils";
 import { MocCACoinbase, MocQueue, MocRC20, NonPayableMock } from "../../typechain";
 import { assertPrec } from "../helpers/assertHelper";
 import { fixtureDeployedMocCoinbase } from "./fixture";
 
-describe("Feature: MocCoinbase swap TP for TP", function () {
+timedDescribe("Feature: MocCoinbase swap TP for TP", function () {
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock", function () {
     const setup = async () => {
       const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, true);

@@ -2,7 +2,7 @@ import { getNamedAccounts, ethers } from "hardhat";
 import { ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { expect } from "chai";
-import { pEth, tpParams } from "../helpers/utils";
+import { pEth, timedDescribe, tpParams } from "../helpers/utils";
 import { MocVendors } from "../../typechain";
 import { assertPrec } from "../helpers/assertHelper";
 import { fixtureDeployedMocRC20 } from "../rc20/fixture";
@@ -12,7 +12,7 @@ let vendor: Address;
 let vendorsGuardian: Address;
 let tx: ContractTransaction;
 
-describe("Feature: MocCARC20 vendors", function () {
+timedDescribe("Feature: MocCARC20 vendors", function () {
   describe("GIVEN a MocCARC20 implementation deployed", function () {
     before(async function () {
       const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams);

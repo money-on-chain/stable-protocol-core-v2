@@ -528,3 +528,19 @@ export const simParams = () => {
 };
 
 export { mineUpTo };
+
+export function timedDescribe(name: string, tests: Function): void {
+  describe(name, function () {
+    let startTime: number;
+
+    before(function () {
+      startTime = Date.now();
+    });
+    tests();
+    after(function () {
+      const endTime = Date.now();
+
+      console.log(`${endTime - startTime} milliseconds to complete ${name} suite `);
+    });
+  });
+}

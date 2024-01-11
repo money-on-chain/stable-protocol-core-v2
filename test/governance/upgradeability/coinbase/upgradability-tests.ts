@@ -4,9 +4,9 @@ import { Contract } from "ethers";
 
 import { MocCACoinbase, MocCoinbaseMock, MocCoinbaseMock__factory } from "../../../../typechain";
 import { fixtureDeployedMocCoinbase } from "../../../coinbase/fixture";
-import { deployAeropagusGovernor, ERRORS, tpParams } from "../../../helpers/utils";
+import { deployAeropagusGovernor, ERRORS, timedDescribe, tpParams } from "../../../helpers/utils";
 
-describe("Feature: MocCoinbase Upgradeability UUPS", () => {
+timedDescribe("Feature: MocCoinbase Upgradeability UUPS", () => {
   let mocProxy: MocCACoinbase;
   let mocProxyAsCoinbaseMock: MocCoinbaseMock;
   let mocCoinbaseMockImpl: Contract;

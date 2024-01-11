@@ -14,11 +14,12 @@ import {
   ethersGetBalance,
   tpParams,
   getNetworkDeployParams,
+  timedDescribe,
 } from "../helpers/utils";
 import { MocCARC20, MocQueue, NonPayableMock } from "../../typechain";
 import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 
-describe("Feature: MocQueue with a MocCARC20 bucket", function () {
+timedDescribe("Feature: MocQueue with a MocCARC20 bucket", function () {
   const vendor = CONSTANTS.ZERO_ADDRESS;
   const { execFeeParams } = getNetworkDeployParams(hre).queueParams;
   let mocFunctions: any;
