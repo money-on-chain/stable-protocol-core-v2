@@ -188,7 +188,7 @@ const swapTCforTP =
 
 export const mocFunctionsRC20 = async ({
   mocImpl,
-  mocQueue,
+  mocMultiCollateralGuard,
   collateralAsset,
   mocCollateralToken,
   mocPeggedTokens,
@@ -197,7 +197,7 @@ export const mocFunctionsRC20 = async ({
   const { execFeeParams: execFee } = getNetworkDeployParams(hre).queueParams;
   const commonFncs = await mocFunctionsCommons({
     mocImpl,
-    mocQueue,
+    mocMultiCollateralGuard,
     mocCollateralToken,
     mocPeggedTokens,
     priceProviders,

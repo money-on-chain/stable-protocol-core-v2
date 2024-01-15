@@ -6,7 +6,7 @@ import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { redeemTCandTPBehavior } from "../behaviors/redeemTCandTP.behavior";
 import { redeemTCandTPQueueBehavior } from "../behaviors/queue/redeemTCandTPQueue.behavior";
 import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, tpParams } from "../helpers/utils";
-import { MocCACoinbase, MocQueue, MocRC20, NonPayableMock } from "../../typechain";
+import { MocCACoinbase, MocMultiCollateralGuard, MocQueue, MocRC20, NonPayableMock } from "../../typechain";
 import { assertPrec } from "../helpers/assertHelper";
 import { fixtureDeployedMocCoinbase } from "./fixture";
 
@@ -24,6 +24,7 @@ describe("Feature: MocCoinbase redeem TC and TP", function () {
     let mocCollateralToken: MocRC20;
     let tp: MocRC20;
     let mocQueue: MocQueue;
+    let mocMultiCollateralGuard: MocMultiCollateralGuard;
     let mocFunctions: any;
     let deployer: Address;
     beforeEach(async function () {
@@ -35,6 +36,7 @@ describe("Feature: MocCoinbase redeem TC and TP", function () {
       ({
         mocImpl,
         mocQueue,
+        mocMultiCollateralGuard,
         mocCollateralToken,
         mocPeggedTokens: [tp],
       } = this.mocContracts);
@@ -73,7 +75,7 @@ describe("Feature: MocCoinbase redeem TC and TP", function () {
           beforeEach(async () => {
             prevTCBalance = await mocFunctions.tcBalanceOf(nonPayable.address);
             prevTPBalance = await mocFunctions.tpBalanceOf(0, nonPayable.address);
-            execTx = await mocQueue.execute(deployer);
+            execTx = await mocMultiCollateralGuard.execute(deployer);
           });
           it("THEN Operations fails with Unhandled Error", async () => {
             await expect(execTx).to.emit(mocQueue, "UnhandledError").withArgs(operId, ERROR_SELECTOR.TRANSFER_FAILED);

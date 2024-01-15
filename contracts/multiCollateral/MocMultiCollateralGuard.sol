@@ -1,20 +1,28 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.20;
 
-import { MocUpgradable } from "../governance/MocUpgradable.sol";
+import { MocAccessControlled } from "../utils/MocAccessControlled.sol";
 import { MocOperations } from "../core/MocOperations.sol";
 import { MocQueue } from "../queue/MocQueue.sol";
+
+/* solhint-disable-next-line max-line-length */
+import { ReentrancyGuardUpgradeable } from "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol";
 import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
+
+bytes32 constant EXECUTOR_ROLE = keccak256("EXECUTOR_ROLE");
+bytes32 constant ENQUEUER_ROLE = keccak256("ENQUEUER_ROLE");
 
 /**
  * @title MocMultiCollateralGuard
  * @notice this contract serves as a reference source for all buckets to determine the overall state
  * of the multi-collateral system, allowing only operations that maintain it in a healthy state
  */
-contract MocMultiCollateralGuard is MocUpgradable {
+contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradeable {
     // ------- Custom Errors -------
 
     error NoTPOnBaseBuckets();
+    // Failure on Executor payment address coinbase transfer
+    error ExecutionFeePaymentFailed();
 
     // ------- Storage -------
 
@@ -29,7 +37,9 @@ contract MocMultiCollateralGuard is MocUpgradable {
     // ------- Initializer -------
 
     function initialize(address governor_, address pauser_) external initializer {
+        __AccessControl_init();
         __MocUpgradable_init(governor_, pauser_);
+        __ReentrancyGuard_init();
     }
 
     // ------- Internal Functions -------
@@ -221,6 +231,35 @@ contract MocMultiCollateralGuard is MocUpgradable {
         return Math.min(uint256(realTPAvailableToMintSigned), uint256(localTPAvailableToMintSigned));
     }
 
+    // TODO
+    function execute(address payable executionFeeRecipient) external notPaused nonReentrant onlyRole(EXECUTOR_ROLE) {
+        uint256[] memory normalizationFactors = getNormalizationFactors();
+        uint256 totalExecutionFee;
+        for (uint256 j = 0; j < buckets.length; j = unchecked_inc(j)) {
+            // use block.number as bucket index seed not to start always with the same bucket
+            uint256 bucketIndex = (block.number + j) % buckets.length;
+            uint256 executionFee = MocQueue(buckets[bucketIndex].mocQueue()).execute(msg.sender, normalizationFactors);
+            unchecked {
+                totalExecutionFee += executionFee;
+            }
+        }
+        if (totalExecutionFee > 0) {
+            // solhint-disable-next-line avoid-low-level-calls
+            (bool success, ) = executionFeeRecipient.call{ value: totalExecutionFee }("");
+            if (!success) revert ExecutionFeePaymentFailed();
+        }
+    }
+
+    /**
+     * @notice true if the some queue has at least one Operation ready to be executed
+     */
+    function readyToExecute() public view returns (bool) {
+        for (uint256 j = 0; j < buckets.length; j = unchecked_inc(j)) {
+            if (MocQueue(buckets[j].mocQueue()).readyToExecute()) return true;
+        }
+        return false;
+    }
+
     /**
      * @notice validate if TP is already added to the base bucket, reverts if not
      * @param tp_ Pegged Token address to add
@@ -245,6 +284,9 @@ contract MocMultiCollateralGuard is MocUpgradable {
         // TODO: buckets added must have all its TPs on base bucket too
         buckets.push(bucket_);
     }
+
+    // @notice used to receive executions fee payment
+    receive() external payable {}
 
     /**
      * @dev This empty reserved space is put in place to allow future versions to add new

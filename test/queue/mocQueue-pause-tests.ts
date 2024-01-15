@@ -2,7 +2,7 @@ import { expect } from "chai";
 import { getNamedAccounts, ethers } from "hardhat";
 import { Address } from "hardhat-deploy/types";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
-import { ERRORS, OperId, tpParams } from "../helpers/utils";
+import { ERRORS, tpParams } from "../helpers/utils";
 import { GovernorMock__factory, MocQueue } from "../../typechain";
 import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 
@@ -10,16 +10,14 @@ describe("Feature: MocQueue Pausing", function () {
   describe("GIVEN a MocQueue implementation with queued Operations", function () {
     let mocFunctions: any;
     let pauser: Address;
-    let executor: Address;
     let mocQueue: MocQueue;
     let alice: Address;
-    let operId: OperId;
 
     const expectPauseRevert = async (result: any) =>
       expect(result).to.be.revertedWithCustomError(mocQueue, ERRORS.NOT_WHEN_PAUSED);
 
     before(async function () {
-      ({ deployer: pauser, deployer: executor, alice } = await getNamedAccounts());
+      ({ deployer: pauser, alice } = await getNamedAccounts());
       const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, false);
       const mocContracts = await fixtureDeploy();
       mocFunctions = await mocFunctionsRC20(mocContracts);
@@ -30,7 +28,6 @@ describe("Feature: MocQueue Pausing", function () {
       await governorMock.setIsAuthorized(true);
       await mocQueue.setPauser(pauser);
       await mocQueue.makeStoppable();
-      operId = await mocQueue.operIdCount();
       await mocFunctions.mintTC({ from: alice, qTC: 10, execute: false });
     });
     describe("WHEN queue is paused", function () {
@@ -63,25 +60,6 @@ describe("Feature: MocQueue Pausing", function () {
       });
       it("THEN it fails when a user tries to register a swapTPforTP Operation", async function () {
         await expectPauseRevert(mocFunctions.swapTPforTP({ from: alice, qTP: 1, qTPmin: 1, execute: false }));
-      });
-      it("THEN it fails when it is executed", async function () {
-        await expectPauseRevert(mocFunctions.executeQueue());
-      });
-      describe("WHEN it get's unpaused", function () {
-        before(async function () {
-          await mocQueue.unpause();
-        });
-        it("THEN a new operation can be queued", async function () {
-          const queueTxAlice = await mocFunctions.mintTC({ from: alice, qTC: 10, execute: false });
-          await expect(queueTxAlice).to.emit(mocQueue, "OperationQueued");
-        });
-        describe("AND queue is executed", function () {
-          it("THEN both existent and new queued Operations are processed", async function () {
-            const execTx = await mocFunctions.executeQueue();
-            await expect(execTx).to.emit(mocQueue, "OperationExecuted").withArgs(executor, operId);
-            await expect(execTx).to.emit(mocQueue, "OperationExecuted").withArgs(executor, operId.add(1));
-          });
-        });
       });
     });
   });

@@ -17,8 +17,10 @@ import {
   DataProviderMock__factory,
   MocCoreExpansion,
   MocCoreExpansion__factory,
+  MocMultiCollateralGuard,
+  MocMultiCollateralGuard__factory,
 } from "../../typechain";
-import { EXECUTOR_ROLE, deployAndAddPeggedTokens, pEth, deployMocQueue } from "../helpers/utils";
+import { deployAndAddPeggedTokens, pEth, deployMocQueue } from "../helpers/utils";
 
 export const fixtureDeployedMocRC20 = memoizee(
   (
@@ -36,6 +38,7 @@ export const fixtureDeployedMocRC20 = memoizee(
     feeToken: ERC20Mock;
     feeTokenPriceProvider: PriceProviderMock;
     mocQueue: MocQueue;
+    mocMultiCollateralGuard: MocMultiCollateralGuard;
     maxAbsoluteOpProvider: DataProviderMock;
     maxOpDiffProvider: DataProviderMock;
   }>) => {
@@ -56,20 +59,22 @@ export const fixtureDeployedMocRC20 = memoizee(
 
       const deployedMocMultiCollateralGuard = await deployments.getOrNull("MocMultiCollateralGuardCARC20Proxy");
       if (!deployedMocMultiCollateralGuard) throw new Error("No MocMultiCollateralGuard deployed.");
-
+      const mocMultiCollateralGuard: MocMultiCollateralGuard = MocMultiCollateralGuard__factory.connect(
+        deployedMocMultiCollateralGuard.address,
+        signer,
+      );
       const mocVendors: MocVendors = MocVendors__factory.connect(await mocImpl.mocVendors(), signer);
       const mocCollateralToken: MocRC20 = MocRC20__factory.connect(await mocImpl.tcToken(), signer);
       const collateralAsset: ERC20Mock = ERC20Mock__factory.connect(await mocImpl.acToken(), signer);
       let mocQueue: MocQueue;
 
-      const { deployer, alice, bob, charlie, vendor } = await getNamedAccounts();
+      const { alice, bob, charlie, vendor } = await getNamedAccounts();
 
       if (useMockQueue) {
         mocQueue = await deployMocQueue("MocQueueMock");
         await Promise.all([
           mocImpl.setMocQueue(mocQueue.address),
           mocQueue.registerBucket(mocImpl.address),
-          mocQueue.grantRole(EXECUTOR_ROLE, deployer),
           mocQueue.setMocMultiCollateralGuard(deployedMocMultiCollateralGuard.address),
         ]);
       } else {
@@ -100,6 +105,7 @@ export const fixtureDeployedMocRC20 = memoizee(
         feeToken,
         feeTokenPriceProvider,
         mocQueue,
+        mocMultiCollateralGuard,
         maxAbsoluteOpProvider,
         maxOpDiffProvider,
       };

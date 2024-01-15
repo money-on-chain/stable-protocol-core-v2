@@ -6,7 +6,6 @@ import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import {
   Balance,
   CONSTANTS,
-  ENQUEUER_ROLE,
   ERRORS,
   EXECUTOR_ROLE,
   OperId,
@@ -15,7 +14,7 @@ import {
   tpParams,
   getNetworkDeployParams,
 } from "../helpers/utils";
-import { MocCARC20, MocQueue, NonPayableMock } from "../../typechain";
+import { MocCARC20, MocMultiCollateralGuard, MocQueue, NonPayableMock } from "../../typechain";
 import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 
 describe("Feature: MocQueue with a MocCARC20 bucket", function () {
@@ -28,6 +27,7 @@ describe("Feature: MocQueue with a MocCARC20 bucket", function () {
   describe("GIVEN a MocQueue MocCARC20 implementation deployed", function () {
     let mocImpl: MocCARC20;
     let mocQueue: MocQueue;
+    let mocMultiCollateralGuard: MocMultiCollateralGuard;
     let tp: Address;
     let operId: OperId;
     let alice: Address;
@@ -44,13 +44,12 @@ describe("Feature: MocQueue with a MocCARC20 bucket", function () {
       ({
         mocImpl,
         mocQueue,
+        mocMultiCollateralGuard,
         mocPeggedTokens: [{ address: tp }],
       } = mocContracts);
       commonParams = { sender: alice, recipient: bob, vendor };
       expectEnqueuerRevert = queuePromise =>
-        expect(queuePromise).to.be.revertedWith(
-          `AccessControl: account ${deployer.toLowerCase()} is missing role ${ENQUEUER_ROLE}`,
-        );
+        expect(queuePromise).to.be.revertedWithCustomError(mocQueue, ERRORS.NOT_BUCKET);
     });
     describe("WHEN the queue is empty", function () {
       it("THEN isEmpty returns true", async function () {
@@ -131,9 +130,9 @@ describe("Feature: MocQueue with a MocCARC20 bucket", function () {
           .to.emit(mocQueue, "OperationQueued")
           .withArgs(mocImpl.address, operId.add(1), OperType.mintTC);
       });
-      it("THEN mocQueue receives coinbase for those two operations", async function () {
-        const mocQueueBalance = await ethersGetBalance(mocQueue.address);
-        await expect(mocQueueBalance).to.be.equal(execFeeParams.tcMintExecFee.mul(2));
+      it("THEN mocMultiCollateralGuardBalance receives coinbase for those two operations", async function () {
+        const mocMultiCollateralGuardBalance = await ethersGetBalance(mocMultiCollateralGuard.address);
+        expect(mocMultiCollateralGuardBalance).to.be.equal(execFeeParams.tcMintExecFee.mul(2));
       });
       it("THEN if an unauthorized user tries to execute the queue, it fails", async function () {
         await expect(mocFunctions.executeQueue({ from: bob })).to.be.revertedWith(
@@ -158,7 +157,7 @@ describe("Feature: MocQueue with a MocCARC20 bucket", function () {
         it("THEN tx fails because contract cannot receive the execution fee", async () => {
           await expect(
             mocFunctions.executeQueue({ from: executor, recipient: nonPayable.address }),
-          ).to.be.revertedWithCustomError(mocQueue, ERRORS.EXEC_FEE_PAYMENT_FAILED);
+          ).to.be.revertedWithCustomError(mocMultiCollateralGuard, ERRORS.EXEC_FEE_PAYMENT_FAILED);
         });
       });
       describe("AND queue is executed by an authorized executor", function () {
@@ -172,9 +171,9 @@ describe("Feature: MocQueue with a MocCARC20 bucket", function () {
         });
         it("THEN execution Fees are delivered", async function () {
           const mocQueueBalance = await ethersGetBalance(mocQueue.address);
-          await expect(mocQueueBalance).to.be.equal(0);
+          expect(mocQueueBalance).to.be.equal(0);
           const executorBalanceAfter = await ethersGetBalance(deployer);
-          await expect(executorBalanceAfter).to.be.equal(execFeeParams.tcMintExecFee.mul(2).add(executorBalanceBefore));
+          expect(executorBalanceAfter).to.be.equal(execFeeParams.tcMintExecFee.mul(2).add(executorBalanceBefore));
         });
         it("THEN readyToExecute return false", async function () {
           expect(await mocQueue.readyToExecute()).to.be.false;
@@ -184,7 +183,7 @@ describe("Feature: MocQueue with a MocCARC20 bucket", function () {
             const execFeeParamsToUpdate = Object.assign({}, execFeeParams, { tcMintExecFee: 42 });
             await mocQueue.updateExecutionFees(execFeeParamsToUpdate);
             const actualTcMintExecFee = await mocQueue.execFee(OperType.mintTC);
-            await expect(42, "tcMintExecFee").to.be.equal(actualTcMintExecFee);
+            expect(42, "tcMintExecFee").to.be.equal(actualTcMintExecFee);
           });
         });
       });

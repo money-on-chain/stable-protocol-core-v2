@@ -2,7 +2,7 @@ import { ethers, getNamedAccounts } from "hardhat";
 import { ContractTransaction } from "ethers";
 import { expect } from "chai";
 import { Address } from "hardhat-deploy/types";
-import { MocCACoinbase, MocQueue, NonPayableMock } from "../../typechain";
+import { MocCACoinbase, MocMultiCollateralGuard, MocQueue, NonPayableMock } from "../../typechain";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { mintTCBehavior } from "../behaviors/mintTC.behavior";
 import { mintTCQueueBehavior } from "../behaviors/queue/mintTCQueue.behavior";
@@ -23,6 +23,7 @@ describe("Feature: MocCoinbase mint TC", function () {
   describe("GIVEN a MocCoinbase implementation deployed behind MocQueue", function () {
     let mocImpl: MocCACoinbase;
     let mocQueue: MocQueue;
+    let mocMultiCollateralGuard: MocMultiCollateralGuard;
     let mocFunctions: any;
     let deployer: Address;
     let feeRecipient: Address;
@@ -32,7 +33,7 @@ describe("Feature: MocCoinbase mint TC", function () {
       this.mocContracts = await fixtureDeploy();
       this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
       mocFunctions = this.mocFunctions;
-      ({ mocImpl, mocQueue } = this.mocContracts);
+      ({ mocImpl, mocQueue, mocMultiCollateralGuard } = this.mocContracts);
     });
     mintTCQueueBehavior();
 
@@ -58,7 +59,7 @@ describe("Feature: MocCoinbase mint TC", function () {
           let prevACBalance: Balance;
           beforeEach(async () => {
             prevACBalance = await mocFunctions.assetBalanceOf(deployer);
-            execTx = await mocQueue.execute(feeRecipient);
+            execTx = await mocMultiCollateralGuard.execute(feeRecipient);
           });
           it("THEN Operations fails with Unhandled Error because non payable contract cannot receive the surplus AC", async () => {
             await expect(execTx).to.emit(mocQueue, "UnhandledError").withArgs(operId, ERROR_SELECTOR.TRANSFER_FAILED);

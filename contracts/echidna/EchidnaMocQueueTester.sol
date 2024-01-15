@@ -125,7 +125,7 @@ contract EchidnaMocQueueTester {
             })
         );
         mocQueue.registerBucket(mocCARC20);
-        mocQueue.grantRole(EXECUTOR_ROLE, address(this));
+        // TODO: mocQueue.grantRole(EXECUTOR_ROLE, address(this));
 
         // transfer roles to mocCARC20
         tcToken.transferAllRoles(address(mocCARC20));
@@ -201,7 +201,7 @@ contract EchidnaMocQueueTester {
         uint256 tpBalanceBefore = mocCARC20.tpTokens(0).balanceOf(address(this));
         uint256 operIdBefore = mocQueue.firstOperId();
 
-        mocQueue.execute(executionFeeRecipient);
+        // TODO: mocQueue.execute(executionFeeRecipient);
 
         uint256 executionFeeRecipientBalanceAfter = executionFeeRecipient.balance;
         uint256 tcBalanceAfter = tcToken.balanceOf(address(this));

@@ -36,8 +36,8 @@ describe("Feature: multicollateral combined coverage and normalization factor", 
         mocMultiCollateralGuard,
         mocPeggedTokens: [tp0, tp1],
       } = mocContracts);
-      mocFunctions[0] = await mocFunctionsRC20(bucket0);
-      mocFunctions[1] = await mocFunctionsCoinbase(bucket1);
+      mocFunctions[0] = await mocFunctionsRC20({ ...bucket0, mocMultiCollateralGuard });
+      mocFunctions[1] = await mocFunctionsCoinbase({ ...bucket1, mocMultiCollateralGuard });
     });
     describe("WHEN mints 1000 TC on bucket 0 being bucket 0 and bucket 1 empty", () => {
       before(async () => {

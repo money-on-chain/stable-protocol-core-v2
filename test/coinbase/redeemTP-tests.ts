@@ -2,7 +2,7 @@ import { ethers, getNamedAccounts } from "hardhat";
 import { ContractTransaction } from "ethers";
 import { expect } from "chai";
 import { Address } from "hardhat-deploy/types";
-import { MocCACoinbase, MocQueue, MocRC20, NonPayableMock } from "../../typechain";
+import { MocCACoinbase, MocMultiCollateralGuard, MocQueue, MocRC20, NonPayableMock } from "../../typechain";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { redeemTPBehavior } from "../behaviors/redeemTP.behavior";
 import { redeemTPQueueBehavior } from "../behaviors/queue/redeemTPQueue.behavior";
@@ -24,6 +24,7 @@ describe("Feature: MocCoinbase redeem TP", function () {
     let mocImpl: MocCACoinbase;
     let tp: MocRC20;
     let mocQueue: MocQueue;
+    let mocMultiCollateralGuard: MocMultiCollateralGuard;
     let mocFunctions: any;
     let deployer: Address;
     beforeEach(async function () {
@@ -35,6 +36,7 @@ describe("Feature: MocCoinbase redeem TP", function () {
       ({
         mocImpl,
         mocQueue,
+        mocMultiCollateralGuard,
         mocPeggedTokens: [tp],
       } = this.mocContracts);
     });
@@ -67,7 +69,7 @@ describe("Feature: MocCoinbase redeem TP", function () {
           let prevTPBalance: Balance;
           beforeEach(async () => {
             prevTPBalance = await mocFunctions.tpBalanceOf(0, nonPayable.address);
-            execTx = await mocQueue.execute(deployer);
+            execTx = await mocMultiCollateralGuard.execute(deployer);
           });
           it("THEN Operations fails with Unhandled Error", async () => {
             await expect(execTx).to.emit(mocQueue, "UnhandledError").withArgs(operId, ERROR_SELECTOR.TRANSFER_FAILED);

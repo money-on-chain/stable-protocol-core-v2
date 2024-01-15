@@ -202,7 +202,7 @@ const assertACResult =
 
 export const mocFunctionsCoinbase = async ({
   mocImpl,
-  mocQueue,
+  mocMultiCollateralGuard,
   mocCollateralToken,
   mocPeggedTokens,
   priceProviders,
@@ -210,7 +210,7 @@ export const mocFunctionsCoinbase = async ({
   const { execFeeParams: execFee } = getNetworkDeployParams(hre).queueParams;
   const commonFncs = await mocFunctionsCommons({
     mocImpl,
-    mocQueue,
+    mocMultiCollateralGuard,
     mocCollateralToken,
     mocPeggedTokens,
     priceProviders,

@@ -2,7 +2,14 @@ import { expect } from "chai";
 import { deployments, ethers, getNamedAccounts } from "hardhat";
 import { Contract } from "ethers";
 
-import { MocCACoinbase, MocQueue, MocRC20, MocTcMock, MocTcMock__factory } from "../../../../typechain";
+import {
+  MocCACoinbase,
+  MocMultiCollateralGuard,
+  MocQueue,
+  MocRC20,
+  MocTcMock,
+  MocTcMock__factory,
+} from "../../../../typechain";
 import { fixtureDeployedMocCoinbase } from "../../../coinbase/fixture";
 import { deployAeropagusGovernor, ERRORS, tpParams } from "../../../helpers/utils";
 
@@ -10,6 +17,7 @@ describe("Feature: MocRC20 Upgradeability UUPS", () => {
   let mocTCProxy: MocRC20;
   let mocImpl: MocCACoinbase;
   let mocQueue: MocQueue;
+  let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let mocTCProxyAsTCMock: MocTcMock;
   let mocTCMockImpl: Contract;
   let governor: Contract;
@@ -19,7 +27,7 @@ describe("Feature: MocRC20 Upgradeability UUPS", () => {
   before(async () => {
     const { deployer } = await getNamedAccounts();
     const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, true);
-    ({ mocCollateralToken: mocTCProxy, mocImpl, mocQueue } = await fixtureDeploy());
+    ({ mocCollateralToken: mocTCProxy, mocImpl, mocQueue, mocMultiCollateralGuard } = await fixtureDeploy());
 
     // set a real governor
     governor = await deployAeropagusGovernor(deployer);
@@ -41,7 +49,7 @@ describe("Feature: MocRC20 Upgradeability UUPS", () => {
     // mint 10 TC
     const execFee = await mocQueue.execFee(1); // mintTC execution fee
     await mocImpl.mintTC(10, { value: execFee.add(100) });
-    await mocQueue.execute(deployer);
+    await mocMultiCollateralGuard.execute(deployer);
   });
 
   describe("GIVEN a Changer contract is set up to upgrade MocRC20", () => {
