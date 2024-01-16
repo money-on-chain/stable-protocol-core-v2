@@ -204,12 +204,14 @@ contract MocQueue is MocQueueExecFees {
     function initialize(
         address governor_,
         address pauser_,
-        uint256 minOperWaitingBlk_,
+        MocMultiCollateralGuard mocMultiCollateralGuard_,
+        uint128 minOperWaitingBlk_,
         InitializeMocQueueExecFeesParams calldata mocQueueExecFeesParams_
     ) external initializer {
         __MocUpgradable_init(governor_, pauser_);
         __MocQueueExecFees_init(mocQueueExecFeesParams_);
         minOperWaitingBlk = minOperWaitingBlk_;
+        mocMultiCollateralGuard = mocMultiCollateralGuard_;
     }
 
     // ------- Internal Functions -------

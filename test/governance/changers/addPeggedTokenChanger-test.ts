@@ -215,7 +215,7 @@ timedDescribe("Feature: Governance protected Pegged Token addition ", () => {
         await expect(changerTemplate.execute()).to.be.revertedWithCustomError(mocProxy, ERRORS.NOT_AUTH_CHANGER);
       });
     });
-    describe("WHEN a the governor executes the changer contract", () => {
+    describe("WHEN the governor executes the changer contract", () => {
       let execTx: ContractTransaction;
       let prevTpAmount: BigNumber;
       before(async () => {

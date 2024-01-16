@@ -69,12 +69,11 @@ export const fixtureDeployedMocRC20 = memoizee(
       const { alice, bob, charlie, vendor } = await getNamedAccounts();
 
       if (useMockQueue) {
-        mocQueue = await deployMocQueue("MocQueueMock");
-        await Promise.all([
-          mocImpl.setMocQueue(mocQueue.address),
-          mocQueue.registerBucket(mocImpl.address),
-          mocQueue.setMocMultiCollateralGuard(deployedMocMultiCollateralGuard.address),
-        ]);
+        mocQueue = await deployMocQueue({
+          contractName: "MocQueueMock",
+          mocMultiCollateralGuardAddress: deployedMocMultiCollateralGuard.address,
+        });
+        await Promise.all([mocImpl.setMocQueue(mocQueue.address), mocQueue.registerBucket(mocImpl.address)]);
       } else {
         mocQueue = MocQueue__factory.connect(await mocImpl.mocQueue(), signer);
       }

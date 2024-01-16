@@ -46,12 +46,8 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
 
       // add TCs to alice and charlie
       await Promise.all([
-        mocFunctions[0].mintTC({ from: alice, qTC: 100000, execute: false }),
-        mocFunctions[1].mintTC({ from: alice, qTC: 100000, execute: false }),
-        mocFunctions[2].mintTC({ from: alice, qTC: 100000, execute: false }),
-        mocFunctions[0].mintTC({ from: charlie, qTC: 100000, execute: false }),
-        mocFunctions[1].mintTC({ from: charlie, qTC: 100000, execute: false }),
-        mocFunctions[2].mintTC({ from: charlie, qTC: 100000, execute: false }),
+        ...mocFunctions.map(fncs => fncs.mintTC({ from: alice, qTC: 100000, execute: false })),
+        ...mocFunctions.map(fncs => fncs.mintTC({ from: charlie, qTC: 100000, execute: false })),
       ]);
 
       // add TPs to alice and charlie
@@ -69,9 +65,7 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
       // mint FeeToken to charlie
       await Promise.all([
         feeToken.mint(charlie, pEth(10000)),
-        feeToken.connect(charlieSigner).approve(buckets[0].mocImpl.address, pEth(10000)),
-        feeToken.connect(charlieSigner).approve(buckets[1].mocImpl.address, pEth(10000)),
-        feeToken.connect(charlieSigner).approve(buckets[2].mocImpl.address, pEth(10000)),
+        ...buckets.map(bucket => feeToken.connect(charlieSigner).approve(bucket.mocImpl.address, pEth(10000))),
       ]);
 
       alicePrevACBalance = await Promise.all(mocFunctions.map(mocFunction => mocFunction.acBalanceOf(alice)));

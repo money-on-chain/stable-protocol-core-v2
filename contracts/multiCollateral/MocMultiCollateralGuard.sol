@@ -342,10 +342,11 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
     /**
      * @notice adds a new bucket
      * @param bucket_ address of the mocOperations implementation to interact with
+     * @dev buckets should be added using the corresponding changer template, which
+     *      should guarantee bucket is not already part of the solution and all its
+     *      TPs exists on base bucket (normalization precondition)
      */
     function addBucket(MocOperations bucket_) external onlyAuthorizedChanger {
-        // TODO: don't allow add same bucket twice
-        // TODO: buckets added must have all its TPs on base bucket too
         buckets.push(bucket_);
     }
 

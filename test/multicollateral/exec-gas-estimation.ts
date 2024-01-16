@@ -1,3 +1,4 @@
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { gasEstimationExecBehavior } from "../behaviors/gas-estimation-exec.behavior";
@@ -10,10 +11,12 @@ describe("Feature: MultiBucket gas estimation", function () {
     execFee: { bucketAmount, tpAmount, iter, avgOperPerBatch },
   } = simParams();
   describe(`GIVEN a ${bucketAmount} buckets implementation with ${tpAmount} Pegged Tokens`, function () {
+    async function fixture() {
+      return fixtureDeployedMulticollateral(tpAmount);
+    }
     describe(`AND a simulation averaging ${avgOperPerBatch} operations per batch`, function () {
       beforeEach(async function () {
-        const fixtureDeploy = fixtureDeployedMulticollateral(tpAmount);
-        const mocContracts = await fixtureDeploy();
+        const mocContracts = await loadFixture(fixture);
         const mocFunctions: any[] = [];
         const bucket0: any = { ...mocContracts.mocBucketContracts[0], ...mocContracts };
         mocFunctions[0] = await mocFunctionsRC20(bucket0);
