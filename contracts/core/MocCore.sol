@@ -396,6 +396,7 @@ abstract contract MocCore is MocCommons {
      *  Reverts if qTP sent are insufficient.
      * @param params_ redeem TC and TP function parameters
      * @param cglb_ current global coverage [PREC]
+     * @param ctargemaCA_ target coverage adjusted by Ema[PREC]
      * @dev
      *      i_ Pegged Token index
      *      qTC_ amount of Collateral Token to redeem
@@ -411,14 +412,18 @@ abstract contract MocCore is MocCommons {
      */
     function _redeemTCandTPto(
         RedeemTCandTPParams memory params_,
-        uint256 cglb_
+        uint256 cglb_,
+        uint256 ctargemaCA_
     )
         internal
         notLiquidated
         notPaused
         returns (uint256 qACtoRedeem, uint256 qTPtoRedeem, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        bytes memory payload = abi.encodeCall(MocCoreExpansion(mocCoreExpansion).redeemTCandTPto, (params_, cglb_));
+        bytes memory payload = abi.encodeCall(
+            MocCoreExpansion(mocCoreExpansion).redeemTCandTPto,
+            (params_, cglb_, ctargemaCA_)
+        );
         (qACtoRedeem, qTPtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = abi.decode(
             Address.functionDelegateCall(mocCoreExpansion, payload),
             (uint256, uint256, uint256, FeeCalcs)

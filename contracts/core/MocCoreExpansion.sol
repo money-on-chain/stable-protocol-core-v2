@@ -246,6 +246,7 @@ contract MocCoreExpansion is MocCommons {
      *  Reverts if qTP sent are insufficient.
      * @param params_ redeem TC and TP function parameters
      * @param cglb_ current global coverage [PREC]
+     * @param ctargemaCA_ target coverage adjusted by Ema [PREC]
      * @dev
      *      i_ Pegged Token index
      *      qTC_ amount of Collateral Token to redeem
@@ -261,13 +262,14 @@ contract MocCoreExpansion is MocCommons {
      */
     function redeemTCandTPto(
         RedeemTCandTPParams memory params_,
-        uint256 cglb_
+        uint256 cglb_,
+        uint256 ctargemaCA_
     )
         external
         payable
         returns (uint256 qACtoRedeem, uint256 qTPtoRedeem, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        (uint256 ctargemaCA, uint256[] memory pACtps) = _updateEmasAndCalcCtargemaCA();
+        uint256[] memory pACtps = _getPACtps();
         uint256 i = _tpi(params_.tp);
         uint256 pACtp = pACtps[i];
         _updateTPtracking(i, pACtp);
@@ -275,17 +277,14 @@ contract MocCoreExpansion is MocCommons {
         // one of the reasons is to prevent it from failing due to underflow because the lckAC > totalACavailable
         (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
         _evalCoverage(cglb_, liqThrld);
-        // calculate how many TP are needed to redeem TC and not change coverage
-        // qTPtoRedeem = (qTC * pACtp * pTCac)(ctargemaCA - 1) / (cglb - 1)(ctargemaTP - 1)
-        // pTCac = (totalACavailable - lckAC) / nTCcb
-        // cglb = totalACavailable / lckAC => cglb - 1 = (totalACavailable - lckAC) / lckAC
-        // qTPtoRedeem = (qTC * pACtp * (totalACavailable - lckAC)(ctargemaCA - 1) / nTCcb) / ...
-        // ...((totalACavailable - lckAC) / lckAC)(ctargemaTP - 1)
-        // So, we can simplify (totalACavailable - lckAC)
-        // [PREC] = [PREC] * [PREC] / [PREC]
-        uint256 aux = (pACtp * (ctargemaCA - ONE)) / (_getCtargemaTP(i, pACtp) - ONE);
-        // [N] = ([N] * [N] * [PREC] / [N]) / [PREC]
-        qTPtoRedeem = ((params_.qTC * lckAC * aux) / nTCcb) / PRECISION;
+        // [PREC]
+        uint256 redeemProportion = Math.min(
+            _getCglb(lckAC, nACgain),
+            Math.min(Math.min(cglb_, ctargemaCA_), _getCtargemaTP(i, pACtp))
+        );
+        // calculate how many TP are needed to redeem TC and not compromise the coverage
+        // [N] = [N] * [PREC] * [PREC] / [PREC] * ([PREC] - [PREC])
+        qTPtoRedeem = _divPrec(params_.qTC * pACtp, _getPTCac(lckAC, nACgain) * (redeemProportion - ONE));
         if (qTPtoRedeem > params_.qTP) revert InsufficientQtpSent(params_.qTP, qTPtoRedeem);
         // if qTC == 0 => qTPtoRedeem == 0 and will revert because QacNeededMustBeGreaterThanZero
         (uint256 qACtotalToRedeem, uint256 qACtoRedeemTP) = _calcQACforRedeemTCandTP(

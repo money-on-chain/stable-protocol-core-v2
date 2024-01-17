@@ -125,9 +125,10 @@ contract MocMultiCollateralGuard is MocUpgradable {
      *  combinedCtargemaCA = (Σ ctargemaCA(i) * lckACNormalized(i)) / Σ lckACNormalized(i)
      * @return combinedCtargemaCA combined ctargemaCA [PREC]
      */
-    function getCombinedCtargemaCA() external view returns (uint256 combinedCtargemaCA) {
+    function calcCombinedCtargemaCA(
+        uint256[] memory normalizationFactors_
+    ) public view returns (uint256 combinedCtargemaCA) {
         MocOperations[] memory bucketsArray = buckets;
-        uint256[] memory normalizationFactors = getNormalizationFactors();
         uint256 num;
         uint256 den;
         for (uint256 j = 0; j < bucketsArray.length; j = unchecked_inc(j)) {
@@ -135,7 +136,7 @@ contract MocMultiCollateralGuard is MocUpgradable {
             uint256 bucketLckAC = bucket.getLckAC();
             uint256 ctargemaCA = bucket.calcCtargemaCA();
             // [PREC] = [N] * [PREC]
-            uint256 lckACNormalized = bucketLckAC * normalizationFactors[j];
+            uint256 lckACNormalized = bucketLckAC * normalizationFactors_[j];
             // [PREC]² = [PREC] + [PREC] * [PREC]
             num += ctargemaCA * lckACNormalized;
             // [PREC] = [PREC] + [PREC]
@@ -144,6 +145,16 @@ contract MocMultiCollateralGuard is MocUpgradable {
         // [PREC] = [PREC]² / [PREC]
         combinedCtargemaCA = num / den;
         return combinedCtargemaCA;
+    }
+
+    /**
+     * @notice gets all buckets target coverage adjusted by Ema
+     *  combinedCtargemaCA = (Σ ctargemaCA(i) * lckACNormalized(i)) / Σ lckACNormalized(i)
+     * @return combinedCtargemaCA combined ctargemaCA [PREC]
+     */
+
+    function getCombinedCtargemaCA() public view returns (uint256 combinedCtargemaCA) {
+        return calcCombinedCtargemaCA(getNormalizationFactors());
     }
 
     /**
