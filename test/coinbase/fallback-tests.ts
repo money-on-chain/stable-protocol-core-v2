@@ -2,15 +2,14 @@ import { ethers } from "hardhat";
 import { expect } from "chai";
 import { MocCACoinbase } from "../../typechain";
 import { pEth, timedDescribe } from "../helpers/utils";
-import { fixtureDeployedMocCoinbase } from "./fixture";
+import { fixtureDeployedMocCoinbaseWith1TP } from "./fixture";
 
 timedDescribe("Feature: MocCoinbase fallback", function () {
   let mocImpl: MocCACoinbase;
 
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock", function () {
     beforeEach(async function () {
-      const fixtureDeploy = fixtureDeployedMocCoinbase(1);
-      ({ mocImpl } = await fixtureDeploy());
+      ({ mocImpl } = await fixtureDeployedMocCoinbaseWith1TP());
     });
     describe("WHEN Coinbase is sent to the contract", () => {
       beforeEach(async () => {

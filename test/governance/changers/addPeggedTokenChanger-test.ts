@@ -2,7 +2,8 @@ import { expect } from "chai";
 import { ethers, getNamedAccounts } from "hardhat";
 import { BigNumberish, Contract, ContractFactory, ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/types";
-import { fixtureDeployedMocCoinbase } from "../../coinbase/fixture";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
+
 import { IChangeContract__factory, MocCACoinbase, MocCore, MocRC20 } from "../../../typechain";
 import {
   BURNER_ROLE,
@@ -19,6 +20,7 @@ import {
   timedDescribe,
 } from "../../helpers/utils";
 import { assertPrec } from "../../helpers/assertHelper";
+import { fixtureDeployedMocCoinbaseDefaultWithoutQueue } from "../../coinbase/fixture";
 
 export function deployChangerClosure(mocProxy: MocCore) {
   return async () => {
@@ -68,8 +70,7 @@ timedDescribe("Feature: Governance protected Pegged Token addition ", () => {
   let deployer: Address;
   before(async () => {
     ({ deployer } = await getNamedAccounts());
-    const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams);
-    ({ mocImpl: mocProxy } = await fixtureDeploy());
+    ({ mocImpl: mocProxy } = await loadFixture(fixtureDeployedMocCoinbaseDefaultWithoutQueue));
 
     // set a real governor
     governor = await deployAeropagusGovernor(deployer);

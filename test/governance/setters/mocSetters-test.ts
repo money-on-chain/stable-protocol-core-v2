@@ -1,11 +1,9 @@
 import { expect } from "chai";
 import { ethers } from "hardhat";
 import { Address } from "hardhat-deploy/types";
-import { fixtureDeployedMocCoinbase } from "../../coinbase/fixture";
+import { fixtureDeployedMocCoinbaseWith1TP } from "../../coinbase/fixture";
 import { GovernorMock, GovernorMock__factory, MocCACoinbase } from "../../../typechain";
 import { ERRORS, timedDescribe } from "../../helpers/utils";
-
-const fixtureDeploy = fixtureDeployedMocCoinbase(1);
 
 timedDescribe("Feature: Verify all MocCore config settings are protected by governance", () => {
   let mocProxy: MocCACoinbase;
@@ -13,7 +11,7 @@ timedDescribe("Feature: Verify all MocCore config settings are protected by gove
   let mockAddress: Address;
 
   before(async () => {
-    ({ mocImpl: mocProxy } = await fixtureDeploy());
+    ({ mocImpl: mocProxy } = await fixtureDeployedMocCoinbaseWith1TP());
     const governorAddress = await mocProxy.governor();
     governorMock = GovernorMock__factory.connect(governorAddress, ethers.provider.getSigner());
     mockAddress = governorAddress;

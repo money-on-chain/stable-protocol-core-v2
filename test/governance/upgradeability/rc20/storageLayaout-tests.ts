@@ -1,14 +1,14 @@
 import { ethers, upgrades } from "hardhat";
 import { Contract } from "ethers";
-import { fixtureDeployedMocRC20 } from "../../../rc20/fixture";
-import { timedDescribe, tpParams } from "../../../helpers/utils";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
+import { fixturedDeployedMocRC20DefaultWithoutQueue } from "../../../rc20/fixture";
+import { timedDescribe } from "../../../helpers/utils";
 
 timedDescribe("Feature: Check MocCARC20 storage layout compatibility using openzeppelin hardhat upgrade ", () => {
   let mocProxy: Contract;
   describe("GIVEN a MocCARC20 Proxy is deployed", () => {
     before(async () => {
-      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams);
-      ({ mocImpl: mocProxy } = await fixtureDeploy());
+      ({ mocImpl: mocProxy } = await loadFixture(fixturedDeployedMocRC20DefaultWithoutQueue));
     });
     describe("WHEN it is upgraded to a new implementation", () => {
       it("THEN it succeeds as it is consistent with the previous storage", async () => {

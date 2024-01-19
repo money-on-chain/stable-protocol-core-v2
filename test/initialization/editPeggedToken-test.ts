@@ -3,7 +3,7 @@ import { BigNumberish, ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { ERRORS, deployPriceProvider, pEth, timedDescribe, tpParamsDefault } from "../helpers/utils";
 import { MocCARC20, MocRC20, PriceProviderMock } from "../../typechain";
-import { fixtureDeployedMocRC20 } from "../rc20/fixture";
+import { fixturedDeployedMocRC20With2TPs } from "../rc20/fixture";
 
 timedDescribe("Feature: MocCARC20 edit Pegged Token", function () {
   let mocImpl: MocCARC20;
@@ -41,7 +41,7 @@ timedDescribe("Feature: MocCARC20 edit Pegged Token", function () {
 
   describe("GIVEN a MocCARC20 implementation with two PeggedToken", () => {
     beforeEach(async () => {
-      ({ mocImpl, mocPeggedTokens, priceProviders } = await fixtureDeployedMocRC20(2)());
+      ({ mocImpl, mocPeggedTokens, priceProviders } = await fixturedDeployedMocRC20With2TPs());
     });
     describe("WHEN a Pegged Token price provided edited using a deprecated provider", () => {
       let deprecatedPriceProvider: PriceProviderMock;

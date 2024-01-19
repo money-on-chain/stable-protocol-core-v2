@@ -10,7 +10,7 @@ import {
   MocQueue,
 } from "../../typechain";
 import { CONSTANTS, ERRORS, deployAndInitTC, mocInitialize, timedDescribe } from "../helpers/utils";
-import { fixtureDeployedMocRC20 } from "../rc20/fixture";
+import { fixturedDeployedMocRC20With0TPs } from "../rc20/fixture";
 
 timedDescribe("Feature: MocCARC20 initialization", function () {
   let mocProxy: MocCARC20;
@@ -28,7 +28,7 @@ timedDescribe("Feature: MocCARC20 initialization", function () {
       collateralAsset,
       mocVendors,
       mocQueue,
-    } = await fixtureDeployedMocRC20(0)());
+    } = await fixturedDeployedMocRC20With0TPs());
     mocInit = mocInitialize(
       mocProxy,
       collateralAsset.address,

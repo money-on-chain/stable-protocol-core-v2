@@ -1,14 +1,14 @@
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { ethers, upgrades } from "hardhat";
 import { Contract } from "ethers";
-import { timedDescribe, tpParams } from "../../../helpers/utils";
-import { fixtureDeployedMocCoinbase } from "../../../coinbase/fixture";
+import { timedDescribe } from "../../../helpers/utils";
+import { fixtureDeployedMocCoinbaseDefaultWithoutQueue } from "../../../coinbase/fixture";
 
 timedDescribe("Feature: Check MocCoinbase storage layout compatibility using openzeppelin hardhat upgrade ", () => {
   let mocProxy: Contract;
   describe("GIVEN a Moc Proxy is deployed", () => {
     before(async () => {
-      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams);
-      ({ mocImpl: mocProxy } = await fixtureDeploy());
+      ({ mocImpl: mocProxy } = await loadFixture(fixtureDeployedMocCoinbaseDefaultWithoutQueue));
     });
     describe("WHEN it is upgraded to a new implementation", () => {
       it("THEN it succeeds as it is consistent with the previous storage", async () => {

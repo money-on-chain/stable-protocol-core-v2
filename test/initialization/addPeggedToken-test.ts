@@ -3,7 +3,7 @@ import { BigNumberish, ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { ERRORS, deployPeggedToken, deployPriceProvider, pEth, timedDescribe, tpParamsDefault } from "../helpers/utils";
 import { MocCARC20, MocRC20, PriceProviderMock } from "../../typechain";
-import { fixtureDeployedMocRC20 } from "../rc20/fixture";
+import { fixturedDeployedMocRC20With0TPs } from "../rc20/fixture";
 
 timedDescribe("Feature: MocCARC20 add Pegged Token", function () {
   let mocImpl: MocCARC20;
@@ -41,7 +41,7 @@ timedDescribe("Feature: MocCARC20 add Pegged Token", function () {
 
   describe("GIVEN a MocCARC20 implementation deployed", () => {
     beforeEach(async () => {
-      ({ mocImpl } = await fixtureDeployedMocRC20(0)());
+      ({ mocImpl } = await fixturedDeployedMocRC20With0TPs());
       const governorAddress = await mocImpl.governor();
       mocPeggedToken = await deployPeggedToken({ adminAddress: mocImpl.address, governorAddress });
       priceProvider = await deployPriceProvider(pEth(1));

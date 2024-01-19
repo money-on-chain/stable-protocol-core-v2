@@ -1,10 +1,11 @@
 import { expect } from "chai";
 import { getNamedAccounts, ethers } from "hardhat";
 import { Address } from "hardhat-deploy/types";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
-import { ERRORS, OperId, timedDescribe, tpParams } from "../helpers/utils";
+import { ERRORS, OperId, timedDescribe } from "../helpers/utils";
 import { GovernorMock__factory, MocQueue } from "../../typechain";
-import { fixtureDeployedMocRC20 } from "../rc20/fixture";
+import { fixturedDeployedMocRC20DefaultWithoutQueue } from "../rc20/fixture";
 
 timedDescribe("Feature: MocQueue Pausing", function () {
   describe("GIVEN a MocQueue implementation with queued Operations", function () {
@@ -20,8 +21,7 @@ timedDescribe("Feature: MocQueue Pausing", function () {
 
     before(async function () {
       ({ deployer: pauser, deployer: executor, alice } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, false);
-      const mocContracts = await fixtureDeploy();
+      const mocContracts = await loadFixture(fixturedDeployedMocRC20DefaultWithoutQueue);
       mocFunctions = await mocFunctionsRC20(mocContracts);
 
       ({ mocQueue } = mocContracts);

@@ -1,7 +1,8 @@
 import { expect } from "chai";
 import { ethers, getNamedAccounts } from "hardhat";
 import { Contract, ContractTransaction } from "ethers";
-import { fixtureDeployedMocCoinbase } from "../../coinbase/fixture";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
+import { fixtureDeployedMocCoinbaseDefaultWithoutQueue } from "../../coinbase/fixture";
 import { assertPrec } from "../../helpers/assertHelper";
 import {
   EditPeggedTokenChangerTemplate,
@@ -33,8 +34,7 @@ timedDescribe("Feature: Governance protected Pegged Token edition ", () => {
 
   before(async () => {
     const { deployer } = await getNamedAccounts();
-    const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams);
-    ({ mocImpl: mocProxy } = await fixtureDeploy());
+    ({ mocImpl: mocProxy } = await loadFixture(fixtureDeployedMocCoinbaseDefaultWithoutQueue));
 
     // set a real governor
     governor = await deployAeropagusGovernor(deployer);

@@ -11,8 +11,7 @@ describeConditional("Feature: MocCARC20 queuing gas estimation", function () {
   const { tpAmount } = simParams();
   describe(`GIVEN a MocCARC2 implementation deployed with ${tpAmount} Pegged Tokens`, async function () {
     beforeEach(async function () {
-      const fixtureDeploy = fixtureDeployedMocRC20(tpAmount);
-      this.mocContracts = await fixtureDeploy();
+      this.mocContracts = await fixtureDeployedMocRC20(tpAmount);
       this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
     });
     gasEstimationBehavior();
@@ -26,8 +25,7 @@ describeConditional("Feature: MocCARC20 execution gas estimation", function () {
   // filled with "avgOperPerBatch" on each batch execution
   describe(`GIVEN a queue simulation with ${tpAmount} Pegged Tokens, ${iter} iterations and ${avgOperPerBatch} average Operations per batch`, function () {
     beforeEach(async function () {
-      const fixtureDeploy = fixtureDeployedMocRC20(tpAmount);
-      this.mocContracts = await fixtureDeploy();
+      this.mocContracts = await fixtureDeployedMocRC20(tpAmount);
       this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
     });
     gasEstimationExecBehavior(tpAmount, iter, avgOperPerBatch);
@@ -39,8 +37,7 @@ describeConditional("Feature: MocQueue with MocCARC20 batch size gas estimation"
   } = simParams();
   describe(`GIVEN a queue simulation with ${tpAmount} Pegged Tokens, and ${operPerBatch} Operations batch`, function () {
     beforeEach(async function () {
-      const fixtureDeploy = fixtureDeployedMocRC20(tpAmount);
-      this.mocContracts = await fixtureDeploy();
+      this.mocContracts = await fixtureDeployedMocRC20(tpAmount);
       this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
       await this.mocContracts.mocQueue.setMaxOperPerBatch(1000);
     });

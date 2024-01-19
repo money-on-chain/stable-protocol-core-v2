@@ -7,15 +7,14 @@ import { MocCACoinbase, MocQueue, MocRC20, NonPayableMock } from "../../typechai
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { redeemTCBehavior } from "../behaviors/redeemTC.behavior";
 import { redeemTCQueueBehavior } from "../behaviors/queue/redeemTCQueue.behavior";
-import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, timedDescribe, tpParams } from "../helpers/utils";
+import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, timedDescribe } from "../helpers/utils";
 import { assertPrec } from "../helpers/assertHelper";
-import { fixtureDeployedMocCoinbase } from "./fixture";
+import { fixtureDeployedMocCoinbaseDefaultWithoutQueue, fixtureDeployedMocCoinbaseDefaultWithQueue } from "./fixture";
 
 timedDescribe("Feature: MocCoinbase redeem TC", function () {
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock", function () {
-    const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, true);
     async function setup() {
-      const mocContracts = await fixtureDeploy();
+      const mocContracts = await loadFixture(fixtureDeployedMocCoinbaseDefaultWithQueue);
       const mocFunctions = await mocFunctionsCoinbase(mocContracts);
       return { mocContracts, mocFunctions };
     }
@@ -29,8 +28,7 @@ timedDescribe("Feature: MocCoinbase redeem TC", function () {
     let mocFunctions: any;
     let deployer: Address;
     async function setup() {
-      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, false);
-      const mocContracts = await fixtureDeploy();
+      const mocContracts = await loadFixture(fixtureDeployedMocCoinbaseDefaultWithoutQueue);
       mocFunctions = await mocFunctionsCoinbase(mocContracts);
 
       ({ mocImpl, mocQueue, mocCollateralToken } = mocContracts);

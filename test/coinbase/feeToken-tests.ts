@@ -1,13 +1,13 @@
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { feeTokenBehavior } from "../behaviors/queue/feeToken.behavior";
-import { timedDescribe, tpParams } from "../helpers/utils";
-import { fixtureDeployedMocCoinbase } from "./fixture";
+import { timedDescribe } from "../helpers/utils";
+import { fixtureDeployedMocCoinbaseDefaultWithoutQueue } from "./fixture";
 
 timedDescribe("Feature: MocCoinbase Fee Token", function () {
   describe("GIVEN a MocCoinbase implementation deployed", function () {
     beforeEach(async function () {
-      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, false);
-      this.mocContracts = await fixtureDeploy();
+      this.mocContracts = await loadFixture(fixtureDeployedMocCoinbaseDefaultWithoutQueue);
       this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
     });
     feeTokenBehavior();

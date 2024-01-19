@@ -1,9 +1,10 @@
 import { ethers, getNamedAccounts } from "hardhat";
 import { expect } from "chai";
 import { Address } from "hardhat-deploy/types";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { MocQueue, ReentrancyAttackerMock } from "../../typechain";
-import { ERRORS, EXECUTOR_ROLE, timedDescribe, tpParams } from "../helpers/utils";
-import { fixtureDeployedMocRC20 } from "../rc20/fixture";
+import { ERRORS, EXECUTOR_ROLE, timedDescribe } from "../helpers/utils";
+import { fixturedDeployedMocRC20DefaultWithoutQueue } from "../rc20/fixture";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 
 timedDescribe("Feature: MocQueue reentrance tests", () => {
@@ -17,8 +18,7 @@ timedDescribe("Feature: MocQueue reentrance tests", () => {
   describe("GIVEN a MocQueue implementation with queued operations", function () {
     before(async function () {
       ({ deployer } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, false);
-      mocContracts = await fixtureDeploy();
+      mocContracts = await loadFixture(fixturedDeployedMocRC20DefaultWithoutQueue);
       mocFunctions = await mocFunctionsRC20(mocContracts);
       await mocFunctions.mintTC({ from: deployer, qTC: 1000, execute: false });
       ({ mocQueue } = mocContracts);

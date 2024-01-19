@@ -1,12 +1,13 @@
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { expect } from "chai";
 import { getNamedAccounts } from "hardhat";
 import { Address } from "hardhat-deploy/types";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mintTCBehavior } from "../behaviors/mintTC.behavior";
 import { mintTCQueueBehavior } from "../behaviors/queue/mintTCQueue.behavior";
-import { CONSTANTS, timedDescribe, tpParams } from "../helpers/utils";
+import { CONSTANTS, timedDescribe } from "../helpers/utils";
 import { ERC20Mock } from "../../typechain";
-import { fixtureDeployedMocRC20 } from "./fixture";
+import { fixturedDeployedMocRC20DefaultWithQueue, fixturedDeployedMocRC20DefaultWithoutQueue } from "./fixture";
 
 timedDescribe("Feature: MocCARC20 mint TC", function () {
   let mocFunctions: any;
@@ -16,8 +17,7 @@ timedDescribe("Feature: MocCARC20 mint TC", function () {
   describe("GIVEN a MocCARC20 implementation deployed with mocQueueMock", function () {
     beforeEach(async function () {
       ({ deployer } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, true);
-      this.mocContracts = await fixtureDeploy();
+      this.mocContracts = await loadFixture(fixturedDeployedMocRC20DefaultWithQueue);
       mocFunctions = await mocFunctionsRC20(this.mocContracts);
       this.mocFunctions = mocFunctions;
       ({ collateralAsset } = this.mocContracts);
@@ -65,8 +65,7 @@ timedDescribe("Feature: MocCARC20 mint TC", function () {
   });
   describe("GIVEN a MocCARC20 implementation deployed behind MocQueue", function () {
     beforeEach(async function () {
-      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, false);
-      this.mocContracts = await fixtureDeploy();
+      this.mocContracts = await loadFixture(fixturedDeployedMocRC20DefaultWithoutQueue);
       this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
     });
     mintTCQueueBehavior();

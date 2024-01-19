@@ -1,11 +1,12 @@
 import { expect } from "chai";
 import { ethers, getNamedAccounts } from "hardhat";
 import { Contract } from "ethers";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 
-import { fixtureDeployedMocCoinbase } from "../../coinbase/fixture";
+import { fixtureDeployedMocCoinbaseDefaultWithoutQueue } from "../../coinbase/fixture";
 import { MocCACoinbase } from "../../../typechain";
 import { GovernanceChangerTemplate__factory } from "../../../typechain/factories/contracts/governance/changerTemplates/GovernanceChangerTemplate__factory";
-import { deployAeropagusGovernor, ERRORS, timedDescribe, tpParams } from "../../helpers/utils";
+import { deployAeropagusGovernor, ERRORS, timedDescribe } from "../../helpers/utils";
 
 timedDescribe("Feature: Change MocCore Governor", () => {
   let mocProxy: MocCACoinbase;
@@ -15,8 +16,7 @@ timedDescribe("Feature: Change MocCore Governor", () => {
 
   before(async () => {
     const { deployer } = await getNamedAccounts();
-    const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams);
-    ({ mocImpl: mocProxy } = await fixtureDeploy());
+    ({ mocImpl: mocProxy } = await loadFixture(fixtureDeployedMocCoinbaseDefaultWithoutQueue));
 
     // set a real governor
     governor = await deployAeropagusGovernor(deployer);

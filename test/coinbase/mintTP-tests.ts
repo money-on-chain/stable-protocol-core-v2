@@ -2,19 +2,19 @@ import { ethers, getNamedAccounts } from "hardhat";
 import { ContractTransaction } from "ethers";
 import { expect } from "chai";
 import { Address } from "hardhat-deploy/types";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { MocCACoinbase, MocQueue, MocRC20, NonPayableMock } from "../../typechain";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { mintTPBehavior } from "../behaviors/mintTP.behavior";
 import { mintTPQueueBehavior } from "../behaviors/queue/mintTPQueue.behavior";
 import { assertPrec } from "../helpers/assertHelper";
-import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, timedDescribe, tpParams } from "../helpers/utils";
-import { fixtureDeployedMocCoinbase } from "./fixture";
+import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, timedDescribe } from "../helpers/utils";
+import { fixtureDeployedMocCoinbaseDefaultWithoutQueue, fixtureDeployedMocCoinbaseDefaultWithQueue } from "./fixture";
 
 timedDescribe("Feature: MocCoinbase mint TP", function () {
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock", function () {
     async function setup() {
-      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, true);
-      const mocContracts = await fixtureDeploy();
+      const mocContracts = await loadFixture(fixtureDeployedMocCoinbaseDefaultWithQueue);
       const mocFunctions = await mocFunctionsCoinbase(mocContracts);
       return { mocContracts, mocFunctions };
     }
@@ -30,8 +30,7 @@ timedDescribe("Feature: MocCoinbase mint TP", function () {
     let feeRecipient: Address;
     beforeEach(async function () {
       ({ deployer, otherUser: feeRecipient } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, false);
-      this.mocContracts = await fixtureDeploy();
+      this.mocContracts = await loadFixture(fixtureDeployedMocCoinbaseDefaultWithoutQueue);
       this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
       mocFunctions = this.mocFunctions;
       ({

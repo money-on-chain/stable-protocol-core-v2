@@ -2,12 +2,10 @@ import { expect } from "chai";
 import { ethers, getNamedAccounts } from "hardhat";
 import { Address } from "hardhat-deploy/types";
 import { ContractTransaction } from "ethers";
-import { fixtureDeployedMocCoinbase } from "../../coinbase/fixture";
+import { fixtureDeployedMocCoinbaseWith2TPs } from "../../coinbase/fixture";
 import { GovernorMock, MocCACoinbase, GovernorMock__factory } from "../../../typechain";
 import { ERRORS, pEth, timedDescribe } from "../../helpers/utils";
 import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
-
-const fixtureDeploy = fixtureDeployedMocCoinbase(2);
 
 timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
   let mocContracts: any;
@@ -21,7 +19,7 @@ timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
     expect(result).to.be.revertedWithCustomError(mocImpl, ERRORS.NOT_WHEN_PAUSED);
 
   before(async () => {
-    mocContracts = await fixtureDeploy();
+    mocContracts = await fixtureDeployedMocCoinbaseWith2TPs();
     ({ mocImpl } = mocContracts);
     mocFunctions = await mocFunctionsCoinbase(mocContracts);
 

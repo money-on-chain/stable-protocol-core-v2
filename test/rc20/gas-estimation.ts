@@ -9,8 +9,7 @@ describeConditional("Feature: MocCARC20 gas estimation", function () {
   const { tpAmount } = simParams();
   describe(`GIVEN a MocCARC20 implementation deployed with ${tpAmount} Pegged Tokens`, function () {
     beforeEach(async function () {
-      const fixtureDeploy = fixtureDeployedMocRC20(tpAmount, undefined, true);
-      this.mocContracts = await fixtureDeploy();
+      this.mocContracts = await fixtureDeployedMocRC20(tpAmount, undefined, true);
       this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
     });
     gasEstimationBehavior();

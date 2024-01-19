@@ -3,7 +3,7 @@ import { expect } from "chai";
 import { Address } from "hardhat-deploy/types";
 import { GovernorMock, GovernorMock__factory, MocQueue } from "../../typechain";
 import { DEFAULT_ADMIN_ROLE, ERRORS, MINTER_ROLE, timedDescribe } from "../helpers/utils";
-import { fixtureDeployedMocRC20 } from "../rc20/fixture";
+import { fixturedDeployedMocRC20With0TPs } from "../rc20/fixture";
 
 timedDescribe("Feature: Moc Queue Role Access restrictions", () => {
   let mocQueue: MocQueue;
@@ -13,7 +13,7 @@ timedDescribe("Feature: Moc Queue Role Access restrictions", () => {
   describe("GIVEN there is a MocQueue", () => {
     before(async () => {
       ({ otherUser } = await getNamedAccounts());
-      ({ mocQueue } = await fixtureDeployedMocRC20(0, undefined, false)());
+      ({ mocQueue } = await fixturedDeployedMocRC20With0TPs());
       signer = await ethers.getSigner(otherUser);
       governorMock = GovernorMock__factory.connect(await mocQueue.governor(), ethers.provider.getSigner());
     });
