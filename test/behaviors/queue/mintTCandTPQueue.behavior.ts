@@ -36,19 +36,18 @@ const mintTCandTPQueueBehavior = function (setup: BaseSetupFunction) {
   } = getNetworkDeployParams(hre).queueParams;
   describe("Feature: joint Mint TC and TP operation", function () {
     async function mintTCAndTPOperationSetup() {
-      ({ mocFunctions, mocContracts } =  await loadFixture(setup));
-      mocFunctions = mocFunctions;
+      ({ mocFunctions, mocContracts } = await loadFixture(setup));
       ({ mocImpl, mocQueue } = mocContracts);
       ({ alice, bob, deployer } = await getNamedAccounts());
       assertACResult = mocFunctions.assertACResult(-mintTCandTPExecFee);
-    };
+    }
     describe("WHEN Alice registers a mint 10 TC and 100 TP operation, sending only 1 AC", function () {
       async function registerMintSetup() {
         await loadFixture(mintTCAndTPOperationSetup);
         operId = await mocQueue.operIdCount();
         prevACBalance = await mocFunctions.acBalanceOf(alice);
         await mocFunctions.mintTCandTP({ from: alice, qTC: 10, qTP: 100, qACmax: 1, execute: false });
-      };
+      }
       describe("AND execution is evaluated", function () {
         before(async function () {
           await loadFixture(registerMintSetup);
@@ -72,9 +71,8 @@ const mintTCandTPQueueBehavior = function (setup: BaseSetupFunction) {
         await loadFixture(mintTCAndTPOperationSetup);
         operId = await mocQueue.operIdCount();
         queueTx = await mocFunctions.mintTCandTP({ from: alice, qTC: 10, qTP: 100, qACmax: 100, execute: false });
-      };
-      finalFixturedDescribe(registerMintSetup, "(Assertions)", function() {
-
+      }
+      finalFixturedDescribe(registerMintSetup, "(Assertions)", function () {
         it("THEN nACcb is 0 AC", async function () {
           assertPrec(await mocImpl.nACcb(), 0);
         });
@@ -83,8 +81,8 @@ const mintTCandTPQueueBehavior = function (setup: BaseSetupFunction) {
         });
         it("THEN an operation queued event is emitted", async function () {
           await expect(queueTx)
-          .to.emit(mocQueue, "OperationQueued")
-          .withArgs(mocImpl.address, operId, OperType.mintTCandTP);
+            .to.emit(mocQueue, "OperationQueued")
+            .withArgs(mocImpl.address, operId, OperType.mintTCandTP);
         });
       });
       describe("AND queue execution is evaluated", function () {
@@ -109,19 +107,19 @@ const mintTCandTPQueueBehavior = function (setup: BaseSetupFunction) {
       async function loadedProtocolSetup() {
         await loadFixture(mintTCAndTPOperationSetup);
         await mocFunctions.mintTCandTP({ from: bob, qTC: 10, qTP: 100, qACmax: 100 });
-      };
+      }
       describe("WHEN Alice registers a mint 10 TC and 100 TP operation, sending 100 AC", function () {
         async function registerMintSetup() {
-        await loadFixture(loadedProtocolSetup);
-        operId = await mocQueue.operIdCount();
+          await loadFixture(loadedProtocolSetup);
+          operId = await mocQueue.operIdCount();
           prevACBalance = await mocFunctions.acBalanceOf(alice);
           await mocFunctions.mintTCandTP({ from: alice, qTC: 10, qTP: 100, qACmax: 100, execute: false });
-        };
+        }
         describe("AND Collateral Asset relation with Pegged Token price falls leaving the system below coverage", function () {
           async function priceChangesSetup() {
             await loadFixture(registerMintSetup);
             await mocFunctions.pokePrice(TP_0, "0.01");
-          };
+          }
           describe("AND execution is evaluated", function () {
             before(async function () {
               await loadFixture(priceChangesSetup);

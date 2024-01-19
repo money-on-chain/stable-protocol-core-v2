@@ -22,7 +22,7 @@ timedDescribe("Feature: MocCoinbase mint TC and TP", function () {
     mintTCandTPBehavior(setup);
   });
 
-  describe.only("GIVEN a MocCoinbase implementation deployed behind MocQueue", function () {
+  describe("GIVEN a MocCoinbase implementation deployed behind MocQueue", function () {
     let mocImpl: MocCACoinbase;
     let tp: MocRC20;
     let mocQueue: MocQueue;
@@ -39,8 +39,8 @@ timedDescribe("Feature: MocCoinbase mint TC and TP", function () {
         mocQueue,
         mocPeggedTokens: [tp],
       } = mocContracts);
-      return {mocContracts, mocFunctions};
-    };
+      return { mocContracts, mocFunctions };
+    }
     mintTCandTPQueueBehavior(setup);
 
     describe("AND a non payable contract", () => {
@@ -51,7 +51,7 @@ timedDescribe("Feature: MocCoinbase mint TC and TP", function () {
         await loadFixture(setup);
         const factory = await ethers.getContractFactory("NonPayableMock");
         nonPayable = await factory.deploy();
-      };
+      }
       describe("WHEN it registers a mintTCandTP operation with exceeded amount of coinbase", () => {
         async function registerMintSetup() {
           await loadFixture(nonPayableSetup);
@@ -61,7 +61,7 @@ timedDescribe("Feature: MocCoinbase mint TC and TP", function () {
           await nonPayable.forward(mocImpl.address, data, {
             value: (await mocQueue.execFee(OperType.mintTCandTP)).add(qACSent),
           });
-        };
+        }
         describe("AND execution is evaluated", () => {
           let execTx: ContractTransaction;
           let prevACBalance: Balance;

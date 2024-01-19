@@ -1,7 +1,8 @@
-import { ethers, getNamedAccounts } from "hardhat";
+import { ethers } from "hardhat";
 import { ContractTransaction } from "ethers";
 import { expect } from "chai";
 import { Address } from "hardhat-deploy/types";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { MocCACoinbase, MocQueue, MocRC20, NonPayableMock } from "../../typechain";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { redeemTCBehavior } from "../behaviors/redeemTC.behavior";
@@ -27,25 +28,27 @@ timedDescribe("Feature: MocCoinbase redeem TC", function () {
     let mocQueue: MocQueue;
     let mocFunctions: any;
     let deployer: Address;
-    const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, false);
-    beforeEach(async function () {
-      ({ deployer } = await getNamedAccounts());
-      this.mocContracts = await fixtureDeploy();
-      this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
-      mocFunctions = this.mocFunctions;
-      ({ mocImpl, mocQueue, mocCollateralToken } = this.mocContracts);
-    });
-    redeemTCQueueBehavior();
+    async function setup() {
+      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, false);
+      const mocContracts = await fixtureDeploy();
+      mocFunctions = await mocFunctionsCoinbase(mocContracts);
+
+      ({ mocImpl, mocQueue, mocCollateralToken } = mocContracts);
+      return { mocContracts, mocFunctions };
+    }
+    redeemTCQueueBehavior(setup);
 
     describe("AND a non payable contract", () => {
       let nonPayable: NonPayableMock;
       let operId: OperId;
-      beforeEach(async () => {
+      async function nonPayableSetup() {
+        await loadFixture(setup);
         const factory = await ethers.getContractFactory("NonPayableMock");
         nonPayable = await factory.deploy();
-      });
+      }
       describe("WHEN it registers a redeemTC operation", () => {
-        beforeEach(async () => {
+        async function registerRedeemSetup() {
+          await loadFixture(nonPayableSetup);
           // mint TC to non payable contract
           await mocFunctions.mintTC({ from: deployer, to: nonPayable.address, qTC: 1000 });
           // non payable contract sends TC approval to Moc
@@ -56,11 +59,12 @@ timedDescribe("Feature: MocCoinbase redeem TC", function () {
           // non payable contract registers redeemTC operation
           data = mocImpl.interface.encodeFunctionData("redeemTC", [pEth(1), 0]);
           await nonPayable.forward(mocImpl.address, data, { value: await mocQueue.execFee(OperType.redeemTC) });
-        });
+        }
         describe("AND execution is evaluated", () => {
           let execTx: ContractTransaction;
           let prevTCBalance: Balance;
-          beforeEach(async () => {
+          before(async function () {
+            await loadFixture(registerRedeemSetup);
             prevTCBalance = await mocFunctions.tcBalanceOf(nonPayable.address);
             execTx = await mocQueue.execute(deployer);
           });

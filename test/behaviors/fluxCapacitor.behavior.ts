@@ -3,7 +3,7 @@ import { time, mine, loadFixture } from "@nomicfoundation/hardhat-network-helper
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
 import { assertPrec } from "../helpers/assertHelper";
-import { BaseSetupFunction, ERRORS, pEth } from "../helpers/utils";
+import { BaseSetupFunction, ERRORS, finalFixturedDescribe, pEth } from "../helpers/utils";
 import { MocCACoinbase, MocCARC20 } from "../../typechain";
 
 const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
@@ -25,7 +25,7 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
     await network.provider.send("evm_setAutomine", [true]);
     return tx;
   };
-  const fixture = async () => {
+  async function baseSetup() {
     ({ mocContracts, mocFunctions } = await loadFixture(setup));
     ({ mocImpl } = mocContracts);
     ({ alice } = await getNamedAccounts());
@@ -42,35 +42,60 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
     await mine(3000);
     await mocContracts.maxAbsoluteOpProvider.poke(pEth(10000));
     await mocContracts.maxOpDiffProvider.poke(pEth(5000));
-  };
+  }
   describe("Feature: flux capacitor", function () {
-    beforeEach(async function () {
-      await loadFixture(fixture);
-    });
-    describe("WHEN 10001 AC are used to mint TP0", function () {
-      it("THEN fails because max absolute operation was reached", async function () {
-        await expect(
-          opOneBlock(() => mocFunctions.mintTP({ from: alice, qTP: 2350235 })),
-        ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_FLUX_CAPACITOR_OPERATION);
+    finalFixturedDescribe(baseSetup, "WHEN 10001 AC are used to mint TC and TP", function () {
+      describe("WHEN 10001 AC are used to mint TP0", function () {
+        it("THEN fails because max absolute operation was reached", async function () {
+          await expect(
+            opOneBlock(() => mocFunctions.mintTP({ from: alice, qTP: 2350235 })),
+          ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_FLUX_CAPACITOR_OPERATION);
+        });
       });
-    });
-    describe("WHEN 10001 AC are redeemed from TP0", function () {
-      it("THEN fails because max absolute operation was reached", async function () {
-        // 10001 AC / 0.95(5% fees) * 235 pACtp = 2473931
-        await expect(
-          opOneBlock(() => mocFunctions.redeemTP({ from: alice, qTP: 2473931 })),
-        ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_FLUX_CAPACITOR_OPERATION);
+
+      describe("WHEN 10001 AC are used to redeem TC and TP0", function () {
+        it("THEN fails because max absolute operation was reached", async function () {
+          await expect(
+            opOneBlock(() =>
+              mocFunctions.redeemTCandTP({ from: alice, qTC: "11766024.902394024462492535", qTP: 2350235 }),
+            ),
+          ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_FLUX_CAPACITOR_OPERATION);
+        });
       });
-    });
-    describe("WHEN 10001 AC are used to swap TP0 for TC", function () {
-      it("THEN fails because max absolute operation was reached", async function () {
-        await expect(
-          opOneBlock(() => mocFunctions.swapTPforTC({ from: alice, qTP: 2350235 })),
-        ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_FLUX_CAPACITOR_OPERATION);
+      describe("WHEN 10001 AC are redeemed from TP0", function () {
+        it("THEN fails because max absolute operation was reached", async function () {
+          // 10001 AC / 0.95(5% fees) * 235 pACtp = 2473931
+          await expect(
+            opOneBlock(() => mocFunctions.redeemTP({ from: alice, qTP: 2473931 })),
+          ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_FLUX_CAPACITOR_OPERATION);
+        });
+      });
+      describe("WHEN 10001 AC are used to swap TP0 for TC", function () {
+        it("THEN fails because max absolute operation was reached", async function () {
+          await expect(
+            opOneBlock(() => mocFunctions.swapTPforTC({ from: alice, qTP: 2350235 })),
+          ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_FLUX_CAPACITOR_OPERATION);
+        });
+      });
+
+      describe("WHEN 10001 AC are used to swap TC for TP0", function () {
+        it("THEN fails because max absolute operation was reached", async function () {
+          await expect(
+            opOneBlock(() => mocFunctions.swapTCforTP({ from: alice, qTC: 10001 })),
+          ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_FLUX_CAPACITOR_OPERATION);
+        });
+      });
+      describe("WHEN 10001 AC are used to mint TC and TP", function () {
+        it("THEN fails because max absolute operation was reached", async function () {
+          await expect(
+            opOneBlock(() => mocFunctions.mintTCandTP({ from: alice, qTP: 2350235 })),
+          ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_FLUX_CAPACITOR_OPERATION);
+        });
       });
     });
     describe("WHEN 10000 AC are used to swap TP0 for TC", function () {
-      beforeEach(async () => {
+      before(async () => {
+        await loadFixture(baseSetup);
         await opOneBlock(() => mocFunctions.swapTPforTC({ from: alice, qTP: 2350000 }));
       });
       it("THEN absolute accumulator is 10000 and differential accumulator is -10000", async () => {
@@ -78,15 +103,9 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
         assertPrec(await mocImpl.differentialAccumulator(), -10000);
       });
     });
-    describe("WHEN 10001 AC are used to swap TC for TP0", function () {
-      it("THEN fails because max absolute operation was reached", async function () {
-        await expect(
-          opOneBlock(() => mocFunctions.swapTCforTP({ from: alice, qTC: 10001 })),
-        ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_FLUX_CAPACITOR_OPERATION);
-      });
-    });
     describe("WHEN 10000 AC are used to swap TC for TP0", function () {
-      beforeEach(async function () {
+      before(async function () {
+        await loadFixture(baseSetup);
         await opOneBlock(() => mocFunctions.swapTCforTP({ from: alice, qTC: 10000 }));
       });
       it("THEN absolute and differential accumulators are in 10000", async function () {
@@ -94,15 +113,9 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
         assertPrec(await mocImpl.differentialAccumulator(), 10000);
       });
     });
-    describe("WHEN 10001 AC are used to mint TC and TP", function () {
-      it("THEN fails because max absolute operation was reached", async function () {
-        await expect(
-          opOneBlock(() => mocFunctions.mintTCandTP({ from: alice, qTP: 2350235 })),
-        ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_FLUX_CAPACITOR_OPERATION);
-      });
-    });
     describe("WHEN 10000 AC are used to mint TC and TP", function () {
-      beforeEach(async function () {
+      before(async function () {
+        await loadFixture(baseSetup);
         await opOneBlock(() => mocFunctions.mintTCandTP({ from: alice, qTP: 2350000 }));
       });
       it("THEN absolute and differential accumulators are in 10000", async function () {
@@ -110,17 +123,9 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
         assertPrec(await mocImpl.differentialAccumulator(), 10000);
       });
     });
-    describe("WHEN 10001 AC are used to redeem TC and TP0", function () {
-      it("THEN fails because max absolute operation was reached", async function () {
-        await expect(
-          opOneBlock(() =>
-            mocFunctions.redeemTCandTP({ from: alice, qTC: "11766024.902394024462492535", qTP: 2350235 }),
-          ),
-        ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_FLUX_CAPACITOR_OPERATION);
-      });
-    });
     describe("WHEN 10000 AC are used to redeem TC and TP0", function () {
-      beforeEach(async function () {
+      before(async function () {
+        await loadFixture(baseSetup);
         await opOneBlock(() =>
           mocFunctions.redeemTCandTP({ from: alice, qTC: "11764848.417552269235568980", qTP: 2350000 }),
         );
@@ -131,7 +136,8 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
       });
     });
     describe("WHEN maxAbsoluteOpProviders is deprecated", function () {
-      beforeEach(async function () {
+      before(async function () {
+        await loadFixture(baseSetup);
         await mocContracts.maxAbsoluteOpProvider.deprecateDataProvider();
       });
       it("THEN mint TP fails because there is not a max absolute operation provider", async function () {
@@ -142,7 +148,8 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
       });
     });
     describe("WHEN maxOpDiffProviders is deprecated", function () {
-      beforeEach(async function () {
+      before(async function () {
+        await loadFixture(baseSetup);
         await mocContracts.maxOpDiffProvider.deprecateDataProvider();
       });
       it("THEN mint TP fails because there is not a max operation difference provider", async function () {
@@ -153,54 +160,58 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
       });
     });
     describe("WHEN 6000 AC are used to mint TP0", function () {
-      beforeEach(async function () {
+      async function mintTP0Setup() {
+        await loadFixture(baseSetup);
         await opOneBlock(() => mocFunctions.mintTP({ from: alice, qTP: 1410000 }));
         lastOperationBlockNumber = await time.latestBlock();
-      });
-      it("THEN absolute and differential accumulators are in 6000", async function () {
-        assertPrec(await mocImpl.absoluteAccumulator(), 6000);
-        assertPrec(await mocImpl.differentialAccumulator(), 6000);
-      });
-      it("THEN last operation block is update", async function () {
-        expect(await mocImpl.lastOperationBlockNumber()).to.be.equal(lastOperationBlockNumber);
-      });
-      it("THEN there are 4002 AC allowed to mint TP and 2500 AC allowed to redeem TP", async function () {
-        assertPrec(await mocImpl.maxQACToMintTP(), "4002.083333333333332000");
-        assertPrec(await mocImpl.maxQACToRedeemTP(), 2500);
-      });
-      describe("WHEN 4003 AC are used to mint TP0", function () {
-        it("THEN fails because max absolute operation was reached", async function () {
-          await expect(
-            opOneBlock(() => mocFunctions.mintTP({ from: alice, qTP: 940705 })),
-          ).to.be.revertedWithCustomError(mocImpl, ERRORS.MAX_FLUX_CAPACITOR_REACHED);
+      }
+      finalFixturedDescribe(mintTP0Setup, "(Assertions)", async function () {
+        it("THEN absolute and differential accumulators are in 6000", async function () {
+          assertPrec(await mocImpl.absoluteAccumulator(), 6000);
+          assertPrec(await mocImpl.differentialAccumulator(), 6000);
         });
-      });
-      describe("WHEN 4003 AC are used to mint TP1", function () {
-        it("THEN fails because max absolute operation was reached", async function () {
-          await expect(
-            opOneBlock(() => mocFunctions.mintTP({ i: TP_1, from: alice, qTP: 21015.75 })),
-          ).to.be.revertedWithCustomError(mocImpl, ERRORS.MAX_FLUX_CAPACITOR_REACHED);
+        it("THEN last operation block is update", async function () {
+          expect(await mocImpl.lastOperationBlockNumber()).to.be.equal(lastOperationBlockNumber);
         });
-      });
-      describe("WHEN 2501 AC are redeemed from TP0", function () {
-        it("THEN fails because max operational difference was reached", async function () {
-          // 2501 AC / 0.95(5% fees) * 235 pACtp = 618668
-          await expect(
-            opOneBlock(() => mocFunctions.redeemTP({ from: alice, qTP: 618668 })),
-          ).to.be.revertedWithCustomError(mocImpl, ERRORS.MAX_FLUX_CAPACITOR_REACHED);
+        it("THEN there are 4002 AC allowed to mint TP and 2500 AC allowed to redeem TP", async function () {
+          assertPrec(await mocImpl.maxQACToMintTP(), "4002.083333333333332000");
+          assertPrec(await mocImpl.maxQACToRedeemTP(), 2500);
         });
-      });
-      describe("WHEN 2501 AC are redeemed from TP1", function () {
-        it("THEN fails because max operational difference was reached", async function () {
-          // 2501 AC / 0.95(5% fees) * 5.25 pACtp = 13821
-          await expect(
-            opOneBlock(() => mocFunctions.redeemTP({ i: TP_1, from: alice, qTP: 13821 })),
-          ).to.be.revertedWithCustomError(mocImpl, ERRORS.MAX_FLUX_CAPACITOR_REACHED);
+        describe("WHEN 4003 AC are used to mint TP0", function () {
+          it("THEN fails because max absolute operation was reached", async function () {
+            await expect(
+              opOneBlock(() => mocFunctions.mintTP({ from: alice, qTP: 940705 })),
+            ).to.be.revertedWithCustomError(mocImpl, ERRORS.MAX_FLUX_CAPACITOR_REACHED);
+          });
+        });
+        describe("WHEN 4003 AC are used to mint TP1", function () {
+          it("THEN fails because max absolute operation was reached", async function () {
+            await expect(
+              opOneBlock(() => mocFunctions.mintTP({ i: TP_1, from: alice, qTP: 21015.75 })),
+            ).to.be.revertedWithCustomError(mocImpl, ERRORS.MAX_FLUX_CAPACITOR_REACHED);
+          });
+        });
+        describe("WHEN 2501 AC are redeemed from TP0", function () {
+          it("THEN fails because max operational difference was reached", async function () {
+            // 2501 AC / 0.95(5% fees) * 235 pACtp = 618668
+            await expect(
+              opOneBlock(() => mocFunctions.redeemTP({ from: alice, qTP: 618668 })),
+            ).to.be.revertedWithCustomError(mocImpl, ERRORS.MAX_FLUX_CAPACITOR_REACHED);
+          });
+        });
+        describe("WHEN 2501 AC are redeemed from TP1", function () {
+          it("THEN fails because max operational difference was reached", async function () {
+            // 2501 AC / 0.95(5% fees) * 5.25 pACtp = 13821
+            await expect(
+              opOneBlock(() => mocFunctions.redeemTP({ i: TP_1, from: alice, qTP: 13821 })),
+            ).to.be.revertedWithCustomError(mocImpl, ERRORS.MAX_FLUX_CAPACITOR_REACHED);
+          });
         });
       });
       describe("AND maxAbsoluteOpProviders is set to 2000 AC, below actual accumulators value", function () {
-        beforeEach(async function () {
-          await await mocContracts.maxAbsoluteOpProvider.poke(pEth(2000));
+        before(async function () {
+          await loadFixture(mintTP0Setup);
+          await mocContracts.maxAbsoluteOpProvider.poke(pEth(2000));
         });
         it("THEN there are 0 AC allowed to mint or redeem TP", async function () {
           assertPrec(await mocImpl.maxQACToMintTP(), 0);
@@ -208,27 +219,32 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
         });
       });
       describe("AND 288 block are mined, 10% of decay factor", function () {
-        beforeEach(async function () {
+        async function mine10PercentDecaySetup() {
+          await loadFixture(mintTP0Setup);
           await mine(287);
-        });
+        }
         describe("WHEN 2000 AC are redeemed from TP0", function () {
-          beforeEach(async function () {
+          async function redeemedTP0Setup() {
+            await loadFixture(mine10PercentDecaySetup);
             // 2000 AC / 0.95(5% fees) * 235 pACtp = 494736.84
             await opOneBlock(() => mocFunctions.redeemTP({ from: alice, qTP: "494736.842105263157894700" }));
-          });
-          it("THEN absolute accumulator is 7400 and differential accumulator is 3400", async function () {
-            // absolute = (6000 * 0.9) + 2000
-            // differential = (6000 * 0.9) - 2000
-            assertPrec(await mocImpl.absoluteAccumulator(), 7400);
-            assertPrec(await mocImpl.differentialAccumulator(), 3400);
-          });
-          it("THEN there are 2602 AC allowed to mint TP and 500 AC allowed to redeem TP", async function () {
-            assertPrec(await mocImpl.maxQACToMintTP(), "2602.569444444444442800");
-            assertPrec(await mocImpl.maxQACToRedeemTP(), "500.694444444444444000");
+          }
+          finalFixturedDescribe(redeemedTP0Setup, "(Assertions)", async function () {
+            it("THEN absolute accumulator is 7400 and differential accumulator is 3400", async function () {
+              // absolute = (6000 * 0.9) + 2000
+              // differential = (6000 * 0.9) - 2000
+              assertPrec(await mocImpl.absoluteAccumulator(), 7400);
+              assertPrec(await mocImpl.differentialAccumulator(), 3400);
+            });
+            it("THEN there are 2602 AC allowed to mint TP and 500 AC allowed to redeem TP", async function () {
+              assertPrec(await mocImpl.maxQACToMintTP(), "2602.569444444444442800");
+              assertPrec(await mocImpl.maxQACToRedeemTP(), "500.694444444444444000");
+            });
           });
           describe("AND maxOpDiffProviders is set to 2000 AC, below actual accumulators value", function () {
-            beforeEach(async function () {
-              await await mocContracts.maxOpDiffProvider.poke(pEth(2000));
+            before(async function () {
+              await loadFixture(redeemedTP0Setup);
+              await mocContracts.maxOpDiffProvider.poke(pEth(2000));
             });
             it("THEN there are 0 AC allowed to mint or redeem TP", async function () {
               assertPrec(await mocImpl.maxQACToMintTP(), 0);
@@ -238,15 +254,19 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
         });
       });
       describe("AND 2880 block are mined, 100% of decay factor", function () {
-        beforeEach(async function () {
+        async function mine100PercentDecaySetup() {
+          await loadFixture(mintTP0Setup);
           await mine(2880);
-        });
-        it("THEN absolute and differential accumulators were reset", async function () {
-          assertPrec(await mocImpl.maxQACToMintTP(), 10000);
-          assertPrec(await mocImpl.maxQACToRedeemTP(), 10000);
+        }
+        finalFixturedDescribe(mine100PercentDecaySetup, "(Assertions)", async function () {
+          it("THEN absolute and differential accumulators were reset", async function () {
+            assertPrec(await mocImpl.maxQACToMintTP(), 10000);
+            assertPrec(await mocImpl.maxQACToRedeemTP(), 10000);
+          });
         });
         describe("WHEN 2000 AC are redeemed from TP0", function () {
-          beforeEach(async function () {
+          before(async function () {
+            await loadFixture(mine100PercentDecaySetup);
             // 2000 AC / 0.95(5% fees) * 235 pACtp = 494736.84
             await opOneBlock(() => mocFunctions.redeemTP({ from: alice, qTP: "494736.842105263157894700" }));
           });
@@ -260,7 +280,8 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
           });
         });
         describe("WHEN 3000 AC are redeemed from TP1", function () {
-          beforeEach(async function () {
+          before(async function () {
+            await loadFixture(mine100PercentDecaySetup);
             // 3000 AC / 0.95(5% fees) * 5.25 pACtp = 16578.94
             await opOneBlock(() => mocFunctions.redeemTP({ i: TP_1, from: alice, qTP: "16578.947368421052631578" }));
           });

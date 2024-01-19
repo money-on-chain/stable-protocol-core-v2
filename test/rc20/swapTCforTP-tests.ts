@@ -19,8 +19,8 @@ timedDescribe("Feature: MocCARC20 swap TC for TP", function () {
       const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, false);
       const mocContracts = await fixtureDeploy();
       const mocFunctions = await mocFunctionsRC20(mocContracts);
-      return {mocFunctions, mocContracts};
-    };
+      return { mocFunctions, mocContracts };
+    }
     swapTCforTPQueueBehavior(setup);
   });
 });

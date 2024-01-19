@@ -36,18 +36,17 @@ const swapTCforTPQueueBehavior = function (setup: BaseSetupFunction) {
   describe("Feature: swap Collateral Token for Pegged Token", function () {
     async function baseSetup() {
       ({ mocFunctions, mocContracts } = await loadFixture(setup));
-      mocFunctions = mocFunctions;
       ({ mocImpl, mocQueue } = mocContracts);
       ({ alice, bob, deployer: executor } = await getNamedAccounts());
       assertACResult = mocFunctions.assertACResult(-swapTCforTPExecFee);
-    };
+    }
     describe("GIVEN Alice has 20 TC", function () {
       let queueTx: ContractTransaction;
       async function aliceHasTCSetup() {
-          await loadFixture(baseSetup);
-          await mocFunctions.mintTCandTP({ from: bob, qTP: 1000 });
+        await loadFixture(baseSetup);
+        await mocFunctions.mintTCandTP({ from: bob, qTP: 1000 });
         await mocFunctions.mintTC({ from: alice, qTC: 100 });
-      };
+      }
       describe("WHEN she registers an Operation to swap 12 TC paying max 10 AC", function () {
         async function registerSwapTCSetup() {
           await loadFixture(aliceHasTCSetup);
@@ -55,7 +54,7 @@ const swapTCforTPQueueBehavior = function (setup: BaseSetupFunction) {
           prevTCBalance = await mocFunctions.tcBalanceOf(alice);
           prevACBalance = await mocFunctions.acBalanceOf(alice);
           queueTx = await mocFunctions.swapTCforTP({ from: alice, qTC: 12, qACmax: 10, execute: false });
-        };
+        }
         finalFixturedDescribe(registerSwapTCSetup, "(Assertions)", function () {
           it("THEN an operation queued event is emitted", async function () {
             await expect(queueTx)
@@ -75,8 +74,8 @@ const swapTCforTPQueueBehavior = function (setup: BaseSetupFunction) {
         describe("WHEN the operation is executed", function () {
           let executorBalanceBefore: Balance;
           before(async function () {
-          await loadFixture(registerSwapTCSetup);
-          executorBalanceBefore = await ethersGetBalance(executor);
+            await loadFixture(registerSwapTCSetup);
+            executorBalanceBefore = await ethersGetBalance(executor);
             await mocFunctions.executeQueue();
           });
           it("THEN Alice TC balance doesn't change", async function () {
@@ -100,7 +99,7 @@ const swapTCforTPQueueBehavior = function (setup: BaseSetupFunction) {
           async function revaluedTPSetup() {
             await loadFixture(registerSwapTCSetup);
             await mocFunctions.pokePrice(TP_0, "0.00000001");
-          };
+          }
           describe("AND execution is evaluated", function () {
             before(async function () {
               await loadFixture(revaluedTPSetup);
@@ -125,7 +124,7 @@ const swapTCforTPQueueBehavior = function (setup: BaseSetupFunction) {
           prevTCBalance = await mocFunctions.tcBalanceOf(alice);
           prevACBalance = await mocFunctions.acBalanceOf(alice);
           queueTx = await mocFunctions.swapTCforTP({ from: alice, qTC: 12, qACmax: 0.01, execute: false });
-        };
+        }
         describe("AND execution is evaluated", function () {
           before(async function () {
             await loadFixture(registerSwaptTCSetup);
@@ -149,7 +148,7 @@ const swapTCforTPQueueBehavior = function (setup: BaseSetupFunction) {
           prevTCBalance = await mocFunctions.tcBalanceOf(alice);
           prevACBalance = await mocFunctions.acBalanceOf(alice);
           queueTx = await mocFunctions.swapTCforTP({ from: alice, qTC: 1, qTPmin: 10000, execute: false });
-        };
+        }
         describe("AND execution is evaluated", function () {
           before(async function () {
             await loadFixture(swapTCForTPOpSetup);

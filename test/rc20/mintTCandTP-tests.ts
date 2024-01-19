@@ -14,13 +14,13 @@ timedDescribe("Feature: MocCARC20 mint TC and TP", function () {
     }
     mintTCandTPBehavior(setup);
   });
-  describe.only("GIVEN a MocCARC20 implementation deployed behind MocQueue", function () {
-    async function setup () {
+  describe("GIVEN a MocCARC20 implementation deployed behind MocQueue", function () {
+    async function setup() {
       const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, false);
       const mocContracts = await fixtureDeploy();
       const mocFunctions = await mocFunctionsRC20(mocContracts);
       return { mocContracts, mocFunctions };
-    };
+    }
     mintTCandTPQueueBehavior(setup);
   });
 });

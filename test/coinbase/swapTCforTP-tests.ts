@@ -42,20 +42,21 @@ timedDescribe("Feature: MocCoinbase swap TC for TP", function () {
         mocPeggedTokens: [tp],
       } = mocContracts);
       return { mocContracts, mocFunctions };
-    };
+    }
     swapTCforTPQueueBehavior(setup);
 
     describe("AND a non payable contract", () => {
       let nonPayable: NonPayableMock;
       let operId: OperId;
       const qACSent = pEth(100);
-      beforeEach(async () => {
+      async function nonPayableSetup() {
         await loadFixture(setup);
         const factory = await ethers.getContractFactory("NonPayableMock");
         nonPayable = await factory.deploy();
-      });
+      }
       describe("WHEN it registers a swapTCforTP operation with exceeded amount of coinbase", () => {
-        beforeEach(async () => {
+        async function registerSwapTCForTPSetup() {
+          await loadFixture(nonPayableSetup);
           // mint TC to non payable contract
           await mocFunctions.mintTC({ from: deployer, to: nonPayable.address, qTC: 1000 });
           // non payable contract sends TC approval to Moc
@@ -68,12 +69,13 @@ timedDescribe("Feature: MocCoinbase swap TC for TP", function () {
           await nonPayable.forward(mocImpl.address, data, {
             value: (await mocQueue.execFee(OperType.swapTCforTP)).add(qACSent),
           });
-        });
+        }
         describe("AND execution is evaluated", () => {
           let execTx: ContractTransaction;
           let prevTCBalance: Balance;
           let prevACBalance: Balance;
-          beforeEach(async () => {
+          before(async function () {
+            await loadFixture(registerSwapTCForTPSetup);
             prevTCBalance = await mocFunctions.tcBalanceOf(nonPayable.address);
             prevACBalance = await mocFunctions.assetBalanceOf(deployer);
             execTx = await mocQueue.execute(feeRecipient);

@@ -49,13 +49,13 @@ timedDescribe("Feature: MocCARC20 Flux capacitor", function () {
 
       await mocContracts.maxAbsoluteOpProvider.poke(pEth(10000));
       await mocContracts.maxOpDiffProvider.poke(pEth(5000));
-    };
+    }
     describe("WHEN an user registers a mint TP operation, exceeding the max flux capacitor parameter", function () {
       async function mintTPSetup() {
         await loadFixture(setup);
         operId = await mocQueue.operIdCount();
         await mocFunctions.mintTP({ from: alice, qTP: 2350235, qACmax: 100000, execute: false });
-      };
+      }
       describe("AND execution is evaluated", function () {
         before(async function () {
           await loadFixture(mintTPSetup);
@@ -78,7 +78,7 @@ timedDescribe("Feature: MocCARC20 Flux capacitor", function () {
         await loadFixture(setup);
         operId = await mocQueue.operIdCount();
         await mocFunctions.redeemTP({ from: alice, qTP: 2473931, execute: false });
-      };
+      }
       describe("AND execution is evaluated", function () {
         before(async function () {
           await loadFixture(redeemTPSetup);
@@ -100,7 +100,7 @@ timedDescribe("Feature: MocCARC20 Flux capacitor", function () {
         await loadFixture(setup);
         operId = await mocQueue.operIdCount();
         await mocFunctions.swapTCforTP({ from: alice, qTC: 10001, qACmax: 100000, execute: false });
-      };
+      }
       describe("AND execution is evaluated", function () {
         before(async function () {
           await loadFixture(registerSwapTCToTPSetup);
@@ -124,11 +124,11 @@ timedDescribe("Feature: MocCARC20 Flux capacitor", function () {
         await loadFixture(setup);
         operId = await mocQueue.operIdCount();
         await mocFunctions.swapTPforTC({ from: alice, qTP: 2350235, qACmax: 100000, execute: false });
-      };
+      }
       describe("AND execution is evaluated", function () {
         before(async function () {
-        await loadFixture(registerSwapTPForTCSetup);
-        
+          await loadFixture(registerSwapTPForTCSetup);
+
           prevTPBalance = await mocFunctions.tpBalanceOf(TP_0, alice);
           prevACBalance = await mocFunctions.acBalanceOf(alice);
           execTx = await mocFunctions.executeQueue();
@@ -149,7 +149,7 @@ timedDescribe("Feature: MocCARC20 Flux capacitor", function () {
         await loadFixture(setup);
         operId = await mocQueue.operIdCount();
         await mocFunctions.redeemTCandTP({ from: alice, qTC: 10000001, qTP: 2350235, execute: false });
-      };
+      }
       describe("AND execution is evaluated", function () {
         before(async function () {
           await loadFixture(registerRedeemTCAndTPSetup);
@@ -173,7 +173,7 @@ timedDescribe("Feature: MocCARC20 Flux capacitor", function () {
         await loadFixture(setup);
         operId = await mocQueue.operIdCount();
         await mocFunctions.mintTCandTP({ from: alice, qTP: 2350235, qACmax: 100000, execute: false });
-      };
+      }
       describe("AND execution is evaluated", function () {
         before(async function () {
           await loadFixture(registerMintTCAndTPSetup);
