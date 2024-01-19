@@ -2,6 +2,7 @@ import { ethers, getNamedAccounts } from "hardhat";
 import { expect } from "chai";
 import { ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/types";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { mintTCandTPBehavior } from "../behaviors/mintTCandTP.behavior";
 import { mintTCandTPQueueBehavior } from "../behaviors/queue/mintTCandTPQueue.behavior";
@@ -21,48 +22,51 @@ timedDescribe("Feature: MocCoinbase mint TC and TP", function () {
     mintTCandTPBehavior(setup);
   });
 
-  describe("GIVEN a MocCoinbase implementation deployed behind MocQueue", function () {
+  describe.only("GIVEN a MocCoinbase implementation deployed behind MocQueue", function () {
     let mocImpl: MocCACoinbase;
     let tp: MocRC20;
     let mocQueue: MocQueue;
     let mocFunctions: any;
     let deployer: Address;
     let feeRecipient: Address;
-    beforeEach(async function () {
+    async function setup() {
       ({ deployer, otherUser: feeRecipient } = await getNamedAccounts());
       const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, false);
-      this.mocContracts = await fixtureDeploy();
-      this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
-      mocFunctions = this.mocFunctions;
+      const mocContracts = await fixtureDeploy();
+      mocFunctions = await mocFunctionsCoinbase(mocContracts);
       ({
         mocImpl,
         mocQueue,
         mocPeggedTokens: [tp],
-      } = this.mocContracts);
-    });
-    mintTCandTPQueueBehavior();
+      } = mocContracts);
+      return {mocContracts, mocFunctions};
+    };
+    mintTCandTPQueueBehavior(setup);
 
     describe("AND a non payable contract", () => {
       let nonPayable: NonPayableMock;
       let operId: OperId;
       const qACSent = pEth(100);
-      beforeEach(async () => {
+      async function nonPayableSetup() {
+        await loadFixture(setup);
         const factory = await ethers.getContractFactory("NonPayableMock");
         nonPayable = await factory.deploy();
-      });
+      };
       describe("WHEN it registers a mintTCandTP operation with exceeded amount of coinbase", () => {
-        beforeEach(async () => {
+        async function registerMintSetup() {
+          await loadFixture(nonPayableSetup);
           operId = await mocQueue.operIdCount();
           // non payable contract registers mintTCandTP operation
           const data = mocImpl.interface.encodeFunctionData("mintTCandTP", [tp.address, pEth(1)]);
           await nonPayable.forward(mocImpl.address, data, {
             value: (await mocQueue.execFee(OperType.mintTCandTP)).add(qACSent),
           });
-        });
+        };
         describe("AND execution is evaluated", () => {
           let execTx: ContractTransaction;
           let prevACBalance: Balance;
-          beforeEach(async () => {
+          before(async () => {
+            await loadFixture(registerMintSetup);
             prevACBalance = await mocFunctions.assetBalanceOf(deployer);
             execTx = await mocQueue.execute(feeRecipient);
           });

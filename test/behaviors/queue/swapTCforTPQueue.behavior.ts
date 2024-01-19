@@ -2,6 +2,7 @@ import hre, { getNamedAccounts } from "hardhat";
 import { ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { assertPrec } from "../../helpers/assertHelper";
 import {
   Balance,
@@ -10,10 +11,13 @@ import {
   ethersGetBalance,
   OperId,
   OperType,
+  BaseSetupFunction,
+  finalFixturedDescribe,
 } from "../../helpers/utils";
 import { MocCACoinbase, MocCARC20, MocQueue } from "../../../typechain";
 
-const swapTCforTPQueueBehavior = function () {
+const swapTCforTPQueueBehavior = function (setup: BaseSetupFunction) {
+  let mocContracts: any;
   let mocFunctions: any;
   let mocImpl: MocCACoinbase | MocCARC20;
   let mocQueue: MocQueue;
@@ -30,43 +34,49 @@ const swapTCforTPQueueBehavior = function () {
     execFeeParams: { swapTCforTPExecFee },
   } = getNetworkDeployParams(hre).queueParams;
   describe("Feature: swap Collateral Token for Pegged Token", function () {
-    beforeEach(async function () {
-      mocFunctions = this.mocFunctions;
-      ({ mocImpl, mocQueue } = this.mocContracts);
+    async function baseSetup() {
+      ({ mocFunctions, mocContracts } = await loadFixture(setup));
+      mocFunctions = mocFunctions;
+      ({ mocImpl, mocQueue } = mocContracts);
       ({ alice, bob, deployer: executor } = await getNamedAccounts());
       assertACResult = mocFunctions.assertACResult(-swapTCforTPExecFee);
-    });
+    };
     describe("GIVEN Alice has 20 TC", function () {
       let queueTx: ContractTransaction;
-      beforeEach(async function () {
-        await mocFunctions.mintTCandTP({ from: bob, qTP: 1000 });
+      async function aliceHasTCSetup() {
+          await loadFixture(baseSetup);
+          await mocFunctions.mintTCandTP({ from: bob, qTP: 1000 });
         await mocFunctions.mintTC({ from: alice, qTC: 100 });
-      });
+      };
       describe("WHEN she registers an Operation to swap 12 TC paying max 10 AC", function () {
-        beforeEach(async function () {
+        async function registerSwapTCSetup() {
+          await loadFixture(aliceHasTCSetup);
           operId = await mocQueue.operIdCount();
           prevTCBalance = await mocFunctions.tcBalanceOf(alice);
           prevACBalance = await mocFunctions.acBalanceOf(alice);
           queueTx = await mocFunctions.swapTCforTP({ from: alice, qTC: 12, qACmax: 10, execute: false });
-        });
-        it("THEN an operation queued event is emitted", async function () {
-          await expect(queueTx)
-            .to.emit(mocQueue, "OperationQueued")
-            .withArgs(mocImpl.address, operId, OperType.swapTCforTP);
-        });
-        it("THEN Alice TC balance decreases by 12, as her funds are locked", async function () {
-          assertPrec(await mocFunctions.tcBalanceOf(alice), 88);
-        });
-        it("THEN Bucket balance increases by 12, as the funds are now locked there", async function () {
-          assertPrec(await mocFunctions.tcBalanceOf(mocImpl.address), 12);
-        });
-        it("THEN AC balance locked is 10 AC", async function () {
-          assertPrec(await mocImpl.qACLockedInPending(), 10);
+        };
+        finalFixturedDescribe(registerSwapTCSetup, "(Assertions)", function () {
+          it("THEN an operation queued event is emitted", async function () {
+            await expect(queueTx)
+              .to.emit(mocQueue, "OperationQueued")
+              .withArgs(mocImpl.address, operId, OperType.swapTCforTP);
+          });
+          it("THEN Alice TC balance decreases by 12, as her funds are locked", async function () {
+            assertPrec(await mocFunctions.tcBalanceOf(alice), 88);
+          });
+          it("THEN Bucket balance increases by 12, as the funds are now locked there", async function () {
+            assertPrec(await mocFunctions.tcBalanceOf(mocImpl.address), 12);
+          });
+          it("THEN AC balance locked is 10 AC", async function () {
+            assertPrec(await mocImpl.qACLockedInPending(), 10);
+          });
         });
         describe("WHEN the operation is executed", function () {
           let executorBalanceBefore: Balance;
-          beforeEach(async function () {
-            executorBalanceBefore = await ethersGetBalance(executor);
+          before(async function () {
+          await loadFixture(registerSwapTCSetup);
+          executorBalanceBefore = await ethersGetBalance(executor);
             await mocFunctions.executeQueue();
           });
           it("THEN Alice TC balance doesn't change", async function () {
@@ -87,11 +97,13 @@ const swapTCforTPQueueBehavior = function () {
         });
         describe("AND Pegged Token has been revaluated leaving the protocol below coverage", function () {
           // this test is to check that tx doesn't fail because underflow doing totalACAvailable - lckAC
-          beforeEach(async function () {
+          async function revaluedTPSetup() {
+            await loadFixture(registerSwapTCSetup);
             await mocFunctions.pokePrice(TP_0, "0.00000001");
-          });
+          };
           describe("AND execution is evaluated", function () {
-            beforeEach(async function () {
+            before(async function () {
+              await loadFixture(revaluedTPSetup);
               execTx = await mocFunctions.executeQueue();
             });
             it("THEN Operations fails with Low Coverage, and Operation Error event is emitted", async function () {
@@ -107,14 +119,16 @@ const swapTCforTPQueueBehavior = function () {
         });
       });
       describe("WHEN she registers an Operation to swap 12 TC with only 0.01 AC", function () {
-        beforeEach(async function () {
+        async function registerSwaptTCSetup() {
+          await loadFixture(aliceHasTCSetup);
           operId = await mocQueue.operIdCount();
           prevTCBalance = await mocFunctions.tcBalanceOf(alice);
           prevACBalance = await mocFunctions.acBalanceOf(alice);
           queueTx = await mocFunctions.swapTCforTP({ from: alice, qTC: 12, qACmax: 0.01, execute: false });
-        });
+        };
         describe("AND execution is evaluated", function () {
-          beforeEach(async function () {
+          before(async function () {
+            await loadFixture(registerSwaptTCSetup);
             execTx = await mocFunctions.executeQueue();
           });
           it("THEN Operations fails with Insufficient qac sent, and Operation Error event is emitted", async function () {
@@ -129,14 +143,16 @@ const swapTCforTPQueueBehavior = function () {
         });
       });
       describe("WHEN she registers an Operation to swap 1 TC expecting at least 10000 TPs", function () {
-        beforeEach(async function () {
+        async function swapTCForTPOpSetup() {
+          await loadFixture(aliceHasTCSetup);
           operId = await mocQueue.operIdCount();
           prevTCBalance = await mocFunctions.tcBalanceOf(alice);
           prevACBalance = await mocFunctions.acBalanceOf(alice);
           queueTx = await mocFunctions.swapTCforTP({ from: alice, qTC: 1, qTPmin: 10000, execute: false });
-        });
+        };
         describe("AND execution is evaluated", function () {
-          beforeEach(async function () {
+          before(async function () {
+            await loadFixture(swapTCForTPOpSetup);
             execTx = await mocFunctions.executeQueue();
           });
           it("THEN Operations fails with qTP below minimum required, and Operation Error event is emitted", async function () {

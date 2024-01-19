@@ -2,6 +2,7 @@ import { ethers, getNamedAccounts } from "hardhat";
 import { expect } from "chai";
 import { ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/types";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { swapTCforTPQueueBehavior } from "../behaviors/queue/swapTCforTPQueue.behavior";
 import { swapTCforTPBehavior } from "../behaviors/swapTCforTP.behavior";
@@ -29,26 +30,27 @@ timedDescribe("Feature: MocCoinbase swap TC for TP", function () {
     let mocFunctions: any;
     let deployer: Address;
     let feeRecipient: Address;
-    beforeEach(async function () {
+    async function setup() {
       ({ deployer, otherUser: feeRecipient } = await getNamedAccounts());
       const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, false);
-      this.mocContracts = await fixtureDeploy();
-      this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
-      mocFunctions = this.mocFunctions;
+      const mocContracts = await fixtureDeploy();
+      mocFunctions = await mocFunctionsCoinbase(mocContracts);
       ({
         mocImpl,
         mocQueue,
         mocCollateralToken,
         mocPeggedTokens: [tp],
-      } = this.mocContracts);
-    });
-    swapTCforTPQueueBehavior();
+      } = mocContracts);
+      return { mocContracts, mocFunctions };
+    };
+    swapTCforTPQueueBehavior(setup);
 
     describe("AND a non payable contract", () => {
       let nonPayable: NonPayableMock;
       let operId: OperId;
       const qACSent = pEth(100);
       beforeEach(async () => {
+        await loadFixture(setup);
         const factory = await ethers.getContractFactory("NonPayableMock");
         nonPayable = await factory.deploy();
       });
