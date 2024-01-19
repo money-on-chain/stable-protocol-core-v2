@@ -2,6 +2,7 @@ import { ethers, getNamedAccounts } from "hardhat";
 import { expect } from "chai";
 import { ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/types";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { swapTPforTPBehavior } from "../behaviors/swapTPforTP.behavior";
 import { swapTPforTPQueueBehavior } from "../behaviors/queue/swapTPforTPQueue.behavior";
@@ -43,7 +44,7 @@ timedDescribe("Feature: MocCoinbase swap TP for TP", function () {
       const qACSent = pEth(100);
       beforeEach(async () => {
         let mocContracts;
-        ({ mocContracts, mocFunctions } = await setup());
+        ({ mocContracts, mocFunctions } = await loadFixture(setup));
         ({
           mocImpl,
           mocQueue,

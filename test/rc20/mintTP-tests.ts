@@ -6,12 +6,13 @@ import { fixtureDeployedMocRC20 } from "./fixture";
 
 timedDescribe("Feature: MocCARC20 mint TP", function () {
   describe("GIVEN a MocCARC20 implementation deployed", function () {
-    beforeEach(async function () {
+    const setup = async function () {
       const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, true);
-      this.mocContracts = await fixtureDeploy();
-      this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
-    });
-    mintTPBehavior();
+      const mocContracts = await fixtureDeploy();
+      const mocFunctions = await mocFunctionsRC20(mocContracts);
+      return { mocContracts, mocFunctions };
+    };
+    mintTPBehavior(setup);
   });
 
   describe("GIVEN a MocCARC20 implementation deployed behind MocQueue", function () {

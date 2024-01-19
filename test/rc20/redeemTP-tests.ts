@@ -6,18 +6,20 @@ import { fixtureDeployedMocRC20 } from "./fixture";
 
 timedDescribe("Feature: MocCARC20 redeem TP", function () {
   describe("GIVEN a MocCARC20 implementation deployed with mocQueueMock", function () {
-    beforeEach(async function () {
+    async function setup() {
       const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, true);
-      this.mocContracts = await fixtureDeploy();
-      this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
-    });
-    redeemTPBehavior();
+      const mocContracts = await fixtureDeploy();
+      const mocFunctions = await mocFunctionsRC20(mocContracts);
+      return { mocContracts, mocFunctions };
+    }
+    redeemTPBehavior(setup);
   });
   describe("GIVEN a MocCARC20 implementation deployed behind MocQueue", function () {
     beforeEach(async function () {
       const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, false);
-      this.mocContracts = await fixtureDeploy();
-      this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
+      const mocContracts = await fixtureDeploy();
+      const mocFunctions = await mocFunctionsRC20(mocContracts);
+      return { mocContracts, mocFunctions };
     });
     redeemTPQueueBehavior();
   });

@@ -2,12 +2,21 @@ import hre, { getNamedAccounts, ethers } from "hardhat";
 import { BigNumber, ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
-import { beforeEach } from "mocha";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { assertPrec } from "../helpers/assertHelper";
-import { Balance, ERRORS, pEth, CONSTANTS, expectEventFor, getNetworkDeployParams } from "../helpers/utils";
+import {
+  Balance,
+  ERRORS,
+  pEth,
+  CONSTANTS,
+  expectEventFor,
+  getNetworkDeployParams,
+  finalFixturedDescribe,
+  BaseSetupFunction,
+} from "../helpers/utils";
 import { MocCACoinbase, MocCARC20 } from "../../typechain";
 
-const redeemTCandTPBehavior = function () {
+const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
   let mocContracts: any;
   let mocFunctions: any;
   let mocImpl: MocCACoinbase | MocCARC20;
@@ -40,22 +49,22 @@ const redeemTCandTPBehavior = function () {
   let tx: ContractTransaction;
 
   describe("Feature: joint Redeem TC and TP operation", function () {
-    beforeEach(async function () {
-      mocContracts = this.mocContracts;
-      mocFunctions = this.mocFunctions;
+    async function baseSetup() {
+      ({ mocContracts, mocFunctions } = await loadFixture(setup));
       ({ mocImpl } = mocContracts);
       ({ alice, bob, vendor } = await getNamedAccounts());
       expectEvent = expectEventFor(mocContracts, "TCandTPRedeemed");
       assertACResult = mocFunctions.assertACResult(-redeemTCandTPExecFee);
       tps = mocContracts.mocPeggedTokens.map((it: any) => it.address);
-    });
+    }
 
     describe("GIVEN alice has 3000 TC, 23500 TP 0", function () {
-      beforeEach(async function () {
+      async function collateralizedProtocolSetup() {
+        await loadFixture(baseSetup);
         await mocFunctions.mintTC({ from: alice, qTC: 3000 });
         await mocFunctions.mintTP({ from: alice, qTP: 23500 });
-      });
-      describe("WHEN alice tries to redeem 0 TP", function () {
+      }
+      finalFixturedDescribe(collateralizedProtocolSetup, "WHEN alice tries to redeem 0 TP", function () {
         it("THEN tx reverts because the amount of TP is invalid", async function () {
           await expect(mocFunctions.redeemTCandTP({ from: alice, qTC: 100, qTP: 0 })).to.be.revertedWithCustomError(
             mocImpl,
@@ -63,7 +72,7 @@ const redeemTCandTPBehavior = function () {
           );
         });
       });
-      describe("WHEN alice tries to redeem 0 TC", function () {
+      finalFixturedDescribe(collateralizedProtocolSetup, "WHEN alice tries to redeem 0 TC", function () {
         it("THEN tx reverts because the amount of TC is too low and out of precision", async function () {
           await expect(mocFunctions.redeemTCandTP({ from: alice, qTC: 0, qTP: 23500 })).to.be.revertedWithCustomError(
             mocImpl,
@@ -71,38 +80,54 @@ const redeemTCandTPBehavior = function () {
           );
         });
       });
-      describe("WHEN alice tries to redeem 100 TC and 23500 TP to the zero address", function () {
-        it("THEN tx reverts because recipient is the zero address", async function () {
-          await expect(mocFunctions.redeemTCandTP({ from: alice, to: CONSTANTS.ZERO_ADDRESS, qTC: 100, qTP: 23500 })).to
-            .be.reverted;
-        });
-      });
-      describe("WHEN alice tries to redeem 3001 TC and 2350000 TP", function () {
-        it("THEN tx reverts because alice doesn't have that much TC and TP", async function () {
-          await expect(mocFunctions.redeemTCandTP({ from: alice, qTC: 3001, qTP: 2350000 })).to.be.reverted;
-        });
-      });
-      describe("WHEN alice redeems 100 TC and 723500 TP expecting 98.17 Asset", function () {
-        it("THEN tx reverts because Asset received is below the minimum required", async function () {
-          await expect(
-            mocFunctions.redeemTCandTP({ from: alice, qTC: 100, qTP: 23500, qACmin: 98.17 }),
-          ).to.be.revertedWithCustomError(mocImpl, ERRORS.QAC_BELOW_MINIMUM);
-        });
-      });
-      describe("WHEN alice redeems 1000 TC and 783.33 TP (less amount of TP)", function () {
-        /*
+      finalFixturedDescribe(
+        collateralizedProtocolSetup,
+        "WHEN alice tries to redeem 100 TC and 23500 TP to the zero address",
+        function () {
+          it("THEN tx reverts because recipient is the zero address", async function () {
+            await expect(mocFunctions.redeemTCandTP({ from: alice, to: CONSTANTS.ZERO_ADDRESS, qTC: 100, qTP: 23500 }))
+              .to.be.reverted;
+          });
+        },
+      );
+      finalFixturedDescribe(
+        collateralizedProtocolSetup,
+        "WHEN alice tries to redeem 3001 TC and 2350000 TP",
+        function () {
+          it("THEN tx reverts because alice doesn't have that much TC and TP", async function () {
+            await expect(mocFunctions.redeemTCandTP({ from: alice, qTC: 3001, qTP: 2350000 })).to.be.reverted;
+          });
+        },
+      );
+      finalFixturedDescribe(
+        collateralizedProtocolSetup,
+        "WHEN alice redeems 100 TC and 723500 TP expecting 98.17 Asset",
+        function () {
+          it("THEN tx reverts because Asset received is below the minimum required", async function () {
+            await expect(
+              mocFunctions.redeemTCandTP({ from: alice, qTC: 100, qTP: 23500, qACmin: 98.17 }),
+            ).to.be.revertedWithCustomError(mocImpl, ERRORS.QAC_BELOW_MINIMUM);
+          });
+        },
+      );
+      finalFixturedDescribe(
+        collateralizedProtocolSetup,
+        "WHEN alice redeems 1000 TC and 783.33 TP (less amount of TP)",
+        function () {
+          /*
         nAC = 3100
         lckAC = 100
         coverage = 31
         pTCac = 1
         => to redeem 100 TC we need 783.3 TP
         */
-        it("THEN tx reverts because sent insufficient amount of TP", async function () {
-          await expect(
-            mocFunctions.redeemTCandTP({ from: alice, qTC: 1000, qTP: "783.333333333333333334" }),
-          ).to.be.revertedWithCustomError(mocImpl, ERRORS.INSUFFICIENT_QTP_SENT);
-        });
-      });
+          it("THEN tx reverts because sent insufficient amount of TP", async function () {
+            await expect(
+              mocFunctions.redeemTCandTP({ from: alice, qTC: 1000, qTP: "783.333333333333333334" }),
+            ).to.be.revertedWithCustomError(mocImpl, ERRORS.INSUFFICIENT_QTP_SENT);
+          });
+        },
+      );
       describe("WHEN alice redeems 100 TC and 783.33 TP (exactly amount of TP)", function () {
         /*
             nAC = 3100
@@ -112,7 +137,8 @@ const redeemTCandTPBehavior = function () {
             => to redeem 100 TC we use 783.3 TP
             => AC redeemed = 100 AC - 8% + 3.33AC - 8% = 95.066
         */
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(collateralizedProtocolSetup);
           [
             coverageBefore,
             tcPriceBefore,
@@ -220,7 +246,8 @@ const redeemTCandTPBehavior = function () {
             => to redeem 100 TC we use 783.3 TP
             => AC redeemed = 100 AC - 8% + 3.33AC - 8% = 95.066
         */
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(collateralizedProtocolSetup);
           [coverageBefore, tcPriceBefore, tcLeverageBefore, bobPrevACBalance] = await Promise.all([
             mocImpl.getCglb(),
             mocImpl.getPTCac(),
@@ -272,7 +299,8 @@ const redeemTCandTPBehavior = function () {
       describe("WHEN alice redeems 100 TC and 783.33 TP via vendor", function () {
         let alicePrevACBalance: Balance;
         let vendorPrevACBalance: Balance;
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(collateralizedProtocolSetup);
           alicePrevACBalance = await mocFunctions.assetBalanceOf(alice);
           vendorPrevACBalance = await mocFunctions.acBalanceOf(vendor);
           tx = await mocFunctions.redeemTCandTP({ from: alice, qTC: 100, qTP: 23500, vendor });
@@ -314,7 +342,8 @@ const redeemTCandTPBehavior = function () {
         });
       });
       describe("WHEN alice redeems 100 TC and 783.33 TP to bob via vendor", function () {
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(collateralizedProtocolSetup);
           tx = await mocFunctions.redeemTCandTP({ from: alice, to: bob, qTC: 100, qTP: 23500, vendor });
         });
         it("THEN a TCandTPRedeemed event is emitted", async function () {
@@ -344,9 +373,10 @@ const redeemTCandTPBehavior = function () {
         });
       });
       describe("AND TP 0 revalues to 10 making TC price to drop and protocol to be in low coverage", function () {
-        beforeEach(async function () {
+        async function TP0RevaluesSetup() {
+          await loadFixture(collateralizedProtocolSetup);
           await mocFunctions.pokePrice(TP_0, 10);
-        });
+        }
         describe("WHEN alice redeems 100 TC and 23500 TP (more amount of TP)", function () {
           /*
             nAC = 3100
@@ -356,7 +386,8 @@ const redeemTCandTPBehavior = function () {
             => to redeem 100 TC we use 783.33 TP
             => AC redeemed = 25 AC - 8% + 78.33AC - 8% = 95.066
           */
-          beforeEach(async function () {
+          before(async function () {
+            await loadFixture(TP0RevaluesSetup);
             [coverageBefore, tcPriceBefore, tcLeverageBefore] = await Promise.all([
               mocImpl.getCglb(),
               mocImpl.getPTCac(),
@@ -401,9 +432,10 @@ const redeemTCandTPBehavior = function () {
         });
       });
       describe("AND TP 0 devaluates to 470 making TC price to rise", function () {
-        beforeEach(async function () {
+        async function TP0DevaluatesSetup() {
+          await loadFixture(collateralizedProtocolSetup);
           await mocFunctions.pokePrice(TP_0, 470);
-        });
+        }
         describe("WHEN alice redeems 100 TC and 23500 TP (more amount of TP)", function () {
           /*
             nAC = 3100
@@ -414,7 +446,8 @@ const redeemTCandTPBehavior = function () {
             => to redeem 100 TC we use 1175 TP
             => AC redeemed = 100.66 AC - 8% + 2.5AC - 8% = 94.91
           */
-          beforeEach(async function () {
+          before(async function () {
+            await loadFixture(TP0DevaluatesSetup);
             [coverageBefore, tcPriceBefore, tcLeverageBefore] = await Promise.all([
               mocImpl.getCglb(),
               mocImpl.getPTCac(),
@@ -460,7 +493,8 @@ const redeemTCandTPBehavior = function () {
       });
       describe("AND Pegged Token has been revaluated making lckAC bigger than total AC in the protocol", function () {
         // this test is to check that tx doesn't fail because underflow doing totalACAvailable - lckAC
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(collateralizedProtocolSetup);
           await mocFunctions.pokePrice(TP_0, "0.00000001");
         });
         it("THEN tx reverts because coverage is below the protected threshold", async function () {
@@ -475,7 +509,9 @@ const redeemTCandTPBehavior = function () {
         let alicePrevFeeTokenBalance: Balance;
         let mocFeeFlowPrevACBalance: Balance;
         let mocFeeFlowPrevFeeTokenBalance: Balance;
-        beforeEach(async function () {
+        async function aliceHasTokenFeeSetup() {
+          await loadFixture(collateralizedProtocolSetup);
+
           // mint FeeToken to alice
           await mocContracts.feeToken.mint(alice, pEth(50));
           await mocContracts.feeToken.connect(await ethers.getSigner(alice)).approve(mocImpl.address, pEth(50));
@@ -484,10 +520,11 @@ const redeemTCandTPBehavior = function () {
           alicePrevFeeTokenBalance = await mocContracts.feeToken.balanceOf(alice);
           mocFeeFlowPrevACBalance = await mocFunctions.acBalanceOf(mocFeeFlowAddress);
           mocFeeFlowPrevFeeTokenBalance = await mocContracts.feeToken.balanceOf(mocFeeFlowAddress);
-        });
+        }
         describe("WHEN alice redeems 100 TC and 783.33 TP", function () {
           let alicePrevACBalance: Balance;
-          beforeEach(async function () {
+          before(async function () {
+            await loadFixture(aliceHasTokenFeeSetup);
             alicePrevACBalance = await mocFunctions.assetBalanceOf(alice);
             tx = await mocFunctions.redeemTCandTP({ from: alice, qTC: 100, qTP: 23500 });
           });
@@ -538,7 +575,8 @@ const redeemTCandTPBehavior = function () {
         });
         describe("WHEN alice redeems 100 TC and 783.33 TP to bob", function () {
           let bobPrevACBalance: Balance;
-          beforeEach(async function () {
+          before(async function () {
+            await loadFixture(aliceHasTokenFeeSetup);
             bobPrevACBalance = await mocFunctions.assetBalanceOf(bob);
             tx = await mocFunctions.redeemTCandTP({ from: alice, to: bob, qTC: 100, qTP: 23500 });
           });
@@ -589,7 +627,8 @@ const redeemTCandTPBehavior = function () {
         });
       });
       describe("WHEN alice redeems all", function () {
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(collateralizedProtocolSetup);
           await mocFunctions.redeemTCandTP({ from: alice, qTC: 3000, qTP: 23500 });
         });
         it("THEN coverage is max uint256", async function () {
@@ -600,16 +639,18 @@ const redeemTCandTPBehavior = function () {
         });
       });
       describe("AND alice has TP 1 and TP 4", function () {
-        beforeEach(async function () {
+        async function aliceHasTP1AndTP4Setup() {
+          await loadFixture(collateralizedProtocolSetup);
           await mocFunctions.mintTP({ i: TP_1, from: alice, qTP: 2500 });
           await mocFunctions.mintTP({ i: TP_4, from: alice, qTP: 1000 });
           // nAC = 3766.66
           // lckAC = 766.66
           // coverage = 4.913043478260869565
           // ctargemaCA = 4.863579003610006783
-        });
+        }
         describe("WHEN alice redeems 100 TC using TP 4, which ctarg is bigger than ctargemaCA", function () {
-          beforeEach(async function () {
+          before(async function () {
+            await loadFixture(aliceHasTP1AndTP4Setup);
             // assert coverage is above ctargemaCA before the operation
             expect(await mocImpl.getCglb()).to.be.greaterThanOrEqual(await mocImpl.calcCtargemaCA());
             tx = await mocFunctions.redeemTCandTP({ i: TP_4, from: alice, qTC: 100, qTP: 1000 });
@@ -646,7 +687,8 @@ const redeemTCandTPBehavior = function () {
           });
         });
         describe("WHEN alice redeems 1000 TC using TP 1, which ctarg is lower than ctargemaCA", function () {
-          beforeEach(async function () {
+          before(async function () {
+            await loadFixture(aliceHasTP1AndTP4Setup);
             // assert coverage is above ctargemaCA before the operation
             expect(await mocImpl.getCglb()).to.be.greaterThanOrEqual(await mocImpl.calcCtargemaCA());
             tx = await mocFunctions.redeemTCandTP({ i: TP_1, from: alice, qTC: 1000, qTP: 2500 });

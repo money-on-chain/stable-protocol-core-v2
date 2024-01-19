@@ -4,10 +4,18 @@ import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { assertPrec } from "../helpers/assertHelper";
-import { Balance, CONSTANTS, ERRORS, expectEventFor, pEth, getNetworkDeployParams } from "../helpers/utils";
+import {
+  Balance,
+  CONSTANTS,
+  ERRORS,
+  expectEventFor,
+  pEth,
+  getNetworkDeployParams,
+  BaseSetupFunction,
+} from "../helpers/utils";
 import { MocCACoinbase, MocCARC20, MocRC20 } from "../../typechain";
 
-const swapTPforTPBehavior = function (setup: Function) {
+const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
   let mocContracts: any;
   let mocFunctions: any;
   let mocImpl: MocCACoinbase | MocCARC20;
@@ -39,7 +47,7 @@ const swapTPforTPBehavior = function (setup: Function) {
 
   describe("Feature: swap Pegged Token for another Pegged Token", function () {
     async function fixture() {
-      ({ mocContracts, mocFunctions } = await setup());
+      ({ mocContracts, mocFunctions } = await loadFixture(setup));
       ({ mocImpl, feeToken } = mocContracts);
       ({ deployer, alice, bob, vendor } = await getNamedAccounts());
       // add collateral

@@ -3,10 +3,10 @@ import { time, mine, loadFixture } from "@nomicfoundation/hardhat-network-helper
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
 import { assertPrec } from "../helpers/assertHelper";
-import { ERRORS, pEth } from "../helpers/utils";
+import { BaseSetupFunction, ERRORS, pEth } from "../helpers/utils";
 import { MocCACoinbase, MocCARC20 } from "../../typechain";
 
-const fluxCapacitorBehavior = function (setup: Function) {
+const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
   let mocContracts: any;
   let mocFunctions: any;
   let mocImpl: MocCACoinbase | MocCARC20;
@@ -26,7 +26,7 @@ const fluxCapacitorBehavior = function (setup: Function) {
     return tx;
   };
   const fixture = async () => {
-    ({ mocContracts, mocFunctions } = await setup());
+    ({ mocContracts, mocFunctions } = await loadFixture(setup));
     ({ mocImpl } = mocContracts);
     ({ alice } = await getNamedAccounts());
 

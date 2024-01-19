@@ -4,7 +4,7 @@ import { expect } from "chai";
 import { ContractTransaction, BigNumberish } from "ethers";
 import { BigNumber } from "@ethersproject/bignumber";
 import { Address } from "hardhat-deploy/types";
-import { mineUpTo } from "@nomicfoundation/hardhat-network-helpers";
+import { loadFixture, mineUpTo } from "@nomicfoundation/hardhat-network-helpers";
 import {
   ERC20Mock,
   MocCore,
@@ -24,6 +24,8 @@ import { IGovernor } from "../../typechain/contracts/interfaces/IGovernor";
 import { IGovernor__factory } from "../../typechain/factories/contracts/interfaces/IGovernor__factory";
 import GovernorCompiled from "../governance/aeropagusImports/Governor.json";
 import { BURNER_ROLE, CONSTANTS, EXECUTOR_ROLE, MINTER_ROLE } from "../../scripts/utils";
+import { MoCRC20Contracts } from "../rc20/fixture";
+import { MoCCoinbaseContracts } from "../coinbase/fixture";
 import { getNetworkDeployParams, getGovernorAddresses } from "./utils";
 
 export * from "../../scripts/utils";
@@ -544,3 +546,70 @@ export function timedDescribe(name: string, tests: Function): void {
     });
   });
 }
+
+type SetupFunction = () => Promise<unknown>;
+
+export function finalDescribe(setup: SetupFunction, name: string, tests: Function) {
+  describe(name, async function () {
+    before(setup);
+    tests();
+  });
+}
+
+export function finalFixturedDescribe(setup: SetupFunction, name: string, tests: Function) {
+  const setupFixture = () => {
+    return loadFixture(setup);
+  };
+  finalDescribe(setupFixture, name, tests);
+}
+
+export function describeEspecial(beforeEachComponent: SetupFunction, name: string, tests: Function) {
+  function setuppedDescribe(name2: string, tests2: Function) {
+    describe(name2, function () {
+      before(beforeEachComponent);
+      tests2();
+    });
+  }
+  function setuppedIt(name2: string, assertion: Function) {
+    it(name2, async function () {
+      await beforeEachComponent();
+      assertion();
+    });
+  }
+
+  describe(name, async function () {
+    before(setup);
+    tests(setuppedDescribe, setuppedIt);
+  });
+}
+
+export type BaseSetupFunction = () => Promise<{ mocContracts: MoCContracts; mocFunctions: MoCFunctions }>;
+
+export type MoCContracts = MoCRC20Contracts | MoCCoinbaseContracts;
+
+export type MoCFunctions = {
+  mintTC: Function;
+  mintTP: Function;
+  mintTCandTP: Function;
+  swapTPforTP: Function;
+  swapTCforTP: Function;
+  swapTPforTC: Function;
+  assetBalanceOf: Function;
+  assertACResult: Function;
+  acBalanceOf: Function;
+  refreshACBalance: Function;
+
+  redeemTC: Function;
+  redeemTP: Function;
+  redeemTCandTP: Function;
+  liqRedeemTP: Function;
+  tcBalanceOf: Function;
+  tpBalanceOf: Function;
+  tcTransfer: Function;
+  tpTransfer: Function;
+  coinbaseTransfer: Function;
+  tTransfer: Function;
+  pokePrice: Function;
+  executeQueue: Function;
+  execWrap: Function;
+};

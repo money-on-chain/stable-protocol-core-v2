@@ -11,10 +11,11 @@ import {
   ethersGetBalance,
   OperId,
   OperType,
+  BaseSetupFunction,
 } from "../../helpers/utils";
 import { MocCACoinbase, MocCARC20, MocQueue } from "../../../typechain";
 
-const swapTPforTPQueueBehavior = function (setup: Function) {
+const swapTPforTPQueueBehavior = function (setup: BaseSetupFunction) {
   let mocFunctions: any;
   let mocImpl: MocCACoinbase | MocCARC20;
   let mocQueue: MocQueue;
@@ -33,7 +34,7 @@ const swapTPforTPQueueBehavior = function (setup: Function) {
   describe("Feature: swap Pegged Token for another Pegged Token", function () {
     async function fixture() {
       let mocContracts;
-      ({ mocFunctions, mocContracts } = await setup());
+      ({ mocFunctions, mocContracts } = await loadFixture(setup));
       ({ mocImpl, mocQueue } = mocContracts);
       ({ alice, bob, deployer: executor } = await getNamedAccounts());
       assertACResult = mocFunctions.assertACResult(-swapTPforTPExecFee);
