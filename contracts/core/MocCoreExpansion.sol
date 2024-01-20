@@ -183,7 +183,7 @@ contract MocCoreExpansion is MocCommons {
      *  and global coverage are not modified.
      *  Reverts if qAC sent are insufficient.
      * @param params_ mint TC and TP function parameters
-     * @param cglb_ current global coverage [PREC]
+     * @param combinedCglb_ current combined coverage [PREC]
      * @dev
      *      i_ Pegged Token index
      *      qTP_ amount of Pegged Token to mint
@@ -198,7 +198,7 @@ contract MocCoreExpansion is MocCommons {
      */
     function mintTCandTPto(
         MintTCandTPParams memory params_,
-        uint256 cglb_
+        uint256 combinedCglb_
     )
         external
         payable
@@ -213,7 +213,7 @@ contract MocCoreExpansion is MocCommons {
         // evaluates that the system is not below the liquidation threshold
         // one of the reasons is to prevent it from failing due to underflow because the lckAC > totalACavailable
         (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
-        _evalCoverage(cglb_, liqThrld);
+        _evalCoverage(combinedCglb_, liqThrld);
         (qTCtoMint, qACNeededtoMint, qACtoMintTP) = _calcQACforMintTCandTP(
             params_.qTP,
             pACtp,
@@ -245,8 +245,8 @@ contract MocCoreExpansion is MocCommons {
      *  and global coverage are not modified.
      *  Reverts if qTP sent are insufficient.
      * @param params_ redeem TC and TP function parameters
-     * @param cglb_ current global coverage [PREC]
-     * @param ctargemaCA_ target coverage adjusted by Ema [PREC]
+     * @param combinedCglb_ current combined coverage [PREC]
+     * @param combinedCtargemaCA_ combined target coverage adjusted by Ema [PREC]
      * @dev
      *      i_ Pegged Token index
      *      qTC_ amount of Collateral Token to redeem
@@ -262,8 +262,8 @@ contract MocCoreExpansion is MocCommons {
      */
     function redeemTCandTPto(
         RedeemTCandTPParams memory params_,
-        uint256 cglb_,
-        uint256 ctargemaCA_
+        uint256 combinedCglb_,
+        uint256 combinedCtargemaCA_
     )
         external
         payable
@@ -276,11 +276,13 @@ contract MocCoreExpansion is MocCommons {
         // evaluates that the system is not below the liquidation threshold
         // one of the reasons is to prevent it from failing due to underflow because the lckAC > totalACavailable
         (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
-        _evalCoverage(cglb_, liqThrld);
+        _evalCoverage(combinedCglb_, liqThrld);
+        uint256 localCglb = _getCglb(lckAC, nACgain);
+        // ctargemaCA and ctargemaTP never should be less than ONE
         // [PREC]
         uint256 redeemProportion = Math.min(
-            _getCglb(lckAC, nACgain),
-            Math.min(Math.min(cglb_, ctargemaCA_), _getCtargemaTP(i, pACtp))
+            localCglb,
+            Math.min(Math.min(combinedCglb_, combinedCtargemaCA_), _getCtargemaTP(i, pACtp))
         );
         // calculate how many TP are needed to redeem TC and not compromise the coverage
         // [N] = [N] * [PREC] * [PREC] / [PREC] * ([PREC] - [PREC])
@@ -314,7 +316,7 @@ contract MocCoreExpansion is MocCommons {
      *  received Pegged Token is greater than the Pegged Token sent
      * @dev This function is called by MocCore contract using it's context with delegate call
      * @param params_ swap TP for TP function parameters
-     * @param cglb_ current global coverage [PREC]
+     * @param combinedCglb_ current combined coverage [PREC]
      * @param tpAvailableToMint_ amount of Pegged Token available to mint [N]
      * @dev
      *      iFrom_ owned Pegged Token index
@@ -337,7 +339,7 @@ contract MocCoreExpansion is MocCommons {
      */
     function swapTPforTPto(
         SwapTPforTPParams memory params_,
-        uint256 cglb_,
+        uint256 combinedCglb_,
         uint256 tpAvailableToMint_
     )
         external
@@ -364,7 +366,7 @@ contract MocCoreExpansion is MocCommons {
             (uint256 ctargemaCA, ) = _updateEmasAndCalcCtargemaCA();
             // evaluates whether or not the system coverage is healthy enough to mint TP
             // given the target coverage adjusted by the moving average, reverts if it's not
-            _evalCoverage(cglb_, ctargemaCA);
+            _evalCoverage(combinedCglb_, ctargemaCA);
             // evaluates if there are enough TP available to mint, reverts if it's not
             _evalTPavailableToMint(qTPtoMint, tpAvailableToMint_);
         }
@@ -383,7 +385,7 @@ contract MocCoreExpansion is MocCommons {
      * @notice swap Pegged Token to Collateral Token
      * @dev This function is called by MocCore contract using it's context with delegate call
      * @param params_ swap TP for TC function parameters
-     * @param cglb_ current global coverage [PREC]
+     * @param combinedCglb_ current combined coverage [PREC]
      * @dev
      *      i_ Pegged Token index
      *      qTP_ amount Pegged Token to swap
@@ -404,7 +406,7 @@ contract MocCoreExpansion is MocCommons {
      */
     function swapTPforTCto(
         SwapTPforTCParams memory params_,
-        uint256 cglb_
+        uint256 combinedCglb_
     )
         external
         payable
@@ -416,7 +418,7 @@ contract MocCoreExpansion is MocCommons {
         _updateTPtracking(i, pACtp);
         // evaluates whether or not the system coverage is healthy enough to mint TC, reverts if it's not
         (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
-        _evalCoverage(cglb_, protThrld);
+        _evalCoverage(combinedCglb_, protThrld);
         // calculate how many total qAC are redeemed TP
         // [N] = [N] * [PREC] / [PREC]
         uint256 qACtotalToRedeem = _divPrec(params_.qTP, pACtp);
@@ -444,7 +446,7 @@ contract MocCoreExpansion is MocCommons {
      * @notice swap Collateral Token to Pegged Token
      * @dev This function is called by MocCore contract using it's context with delegate call
      * @param params_ swap TC for TP function parameters
-     * @param cglb_ current global coverage [PREC]
+     * @param combinedCglb_ current combined coverage [PREC]
      * @param tcAvailableToRedeem_ amount of Collateral Token available to redeem [N]
      * @param tpAvailableToMint_ amount of Pegged Token available to mint [N]
      * @dev
@@ -466,7 +468,7 @@ contract MocCoreExpansion is MocCommons {
      */
     function swapTCforTPto(
         SwapTCforTPParams memory params_,
-        uint256 cglb_,
+        uint256 combinedCglb_,
         uint256 tcAvailableToRedeem_,
         uint256 tpAvailableToMint_
     )
@@ -481,7 +483,7 @@ contract MocCoreExpansion is MocCommons {
         // evaluates whether or not the system coverage is healthy enough to redeem TC
         // given the target coverage adjusted by the moving average, reverts if it's not
         (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
-        _evalCoverage(cglb_, ctargemaCA);
+        _evalCoverage(combinedCglb_, ctargemaCA);
         // evaluates if there are enough Collateral Tokens available to redeem, reverts if there are not
         _evalTCAvailableToRedeem(params_.qTC, tcAvailableToRedeem_);
         // calculate how many total qAC are redeemed

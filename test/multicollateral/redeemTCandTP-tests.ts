@@ -422,7 +422,7 @@ describe("Feature: multicollateral joint redeem TC and TP operation", function (
           mocFunctions[1].mintTP({ tp: tps[1].address, from: alice, qTP: 52.5 }),
         ]);
       });
-      describe("WHEN TPs prices fall on bucket 0 making combined coverage goes below the target", function () {
+      describe("WHEN TPs prices fall on bucket 0 making combined coverage go below the target", function () {
         beforeEach(async function () {
           await buckets[0].priceProviders[tps[0].address].poke(pEth(100));
           await buckets[0].priceProviders[tps[1].address].poke(pEth(4));
