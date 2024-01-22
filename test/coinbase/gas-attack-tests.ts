@@ -2,12 +2,11 @@ import hre, { ethers, getNamedAccounts } from "hardhat";
 import { ContractTransaction } from "ethers";
 import { expect } from "chai";
 import { Address } from "hardhat-deploy/types";
-import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { FallbackMock, MocCACoinbase, MocQueue, MocRC20 } from "../../typechain";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
-import { ERROR_SELECTOR, OperId, OperType, pEth, timedDescribe } from "../helpers/utils";
+import { ERROR_SELECTOR, OperId, OperType, pEth, timedDescribe, tpParams } from "../helpers/utils";
 import { getNetworkDeployParams } from "../../scripts/utils";
-import { fixtureDeployedMocCoinbaseDefaultWithoutQueue } from "./fixture";
+import { fixtureDeployedMocCoinbase } from "./fixture";
 
 const { transferMaxGas } = getNetworkDeployParams(hre).coreParams;
 const emitEventGasCost = 1100;
@@ -23,7 +22,8 @@ timedDescribe("Feature: MocCoinbase gas attack", function () {
     let normalGasUsed: any;
     beforeEach(async () => {
       ({ deployer } = await getNamedAccounts());
-      const mocContracts = await loadFixture(fixtureDeployedMocCoinbaseDefaultWithoutQueue);
+      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, false);
+      const mocContracts = await fixtureDeploy();
       mocFunctions = await mocFunctionsCoinbase(mocContracts);
       ({ mocImpl, mocQueue, mocCollateralToken } = mocContracts);
     });

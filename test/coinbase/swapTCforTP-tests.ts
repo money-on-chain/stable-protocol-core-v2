@@ -6,15 +6,16 @@ import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { swapTCforTPQueueBehavior } from "../behaviors/queue/swapTCforTPQueue.behavior";
 import { swapTCforTPBehavior } from "../behaviors/swapTCforTP.behavior";
-import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, timedDescribe } from "../helpers/utils";
+import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, timedDescribe, tpParams } from "../helpers/utils";
 import { MocCACoinbase, MocQueue, MocRC20, NonPayableMock } from "../../typechain";
 import { assertPrec } from "../helpers/assertHelper";
-import { fixtureDeployedMocCoinbaseDefaultWithoutQueue, fixtureDeployedMocCoinbaseDefaultWithQueue } from "./fixture";
+import { fixtureDeployedMocCoinbase } from "./fixture";
 
 timedDescribe("Feature: MocCoinbase swap TC for TP", function () {
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock", function () {
     async function setup() {
-      const mocContracts = await loadFixture(fixtureDeployedMocCoinbaseDefaultWithQueue);
+      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, true);
+      const mocContracts = await fixtureDeploy();
       const mocFunctions = await mocFunctionsCoinbase(mocContracts);
       return { mocContracts, mocFunctions };
     }
@@ -31,7 +32,8 @@ timedDescribe("Feature: MocCoinbase swap TC for TP", function () {
     let feeRecipient: Address;
     async function setup() {
       ({ deployer, otherUser: feeRecipient } = await getNamedAccounts());
-      const mocContracts = await loadFixture(fixtureDeployedMocCoinbaseDefaultWithoutQueue);
+      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, false);
+      const mocContracts = await fixtureDeploy();
       mocFunctions = await mocFunctionsCoinbase(mocContracts);
       ({
         mocImpl,

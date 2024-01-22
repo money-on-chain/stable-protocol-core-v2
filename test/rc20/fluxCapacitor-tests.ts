@@ -5,16 +5,17 @@ import { Address } from "hardhat-deploy/types";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { fluxCapacitorBehavior } from "../behaviors/fluxCapacitor.behavior";
-import { Balance, ERROR_SELECTOR, pEth, timedDescribe } from "../helpers/utils";
+import { Balance, ERROR_SELECTOR, pEth, timedDescribe, tpParams } from "../helpers/utils";
 import { MocCARC20, MocQueue } from "../../typechain";
 import { assertPrec } from "../helpers/assertHelper";
-import { fixturedDeployedMocRC20DefaultWithQueue, fixturedDeployedMocRC20DefaultWithoutQueue } from "./fixture";
+import { fixtureDeployedMocRC20 } from "./fixture";
 
 timedDescribe("Feature: MocCARC20 Flux capacitor", function () {
   describe("GIVEN a MocCARC20 implementation deployed with mocQueueMock", function () {
     let mocQueue: MocQueue;
     const setup = async () => {
-      const mocContracts = await loadFixture(fixturedDeployedMocRC20DefaultWithQueue);
+      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, true);
+      const mocContracts = await fixtureDeploy();
       const mocFunctions = await mocFunctionsRC20(mocContracts);
       ({ mocQueue } = mocContracts);
       // on flux capacitor tests all the operations happens in the same block, we need waiting blocks on 0
@@ -37,7 +38,8 @@ timedDescribe("Feature: MocCARC20 Flux capacitor", function () {
     const TP_0 = 0;
     async function setup() {
       ({ alice } = await getNamedAccounts());
-      const mocContracts = await loadFixture(fixturedDeployedMocRC20DefaultWithoutQueue);
+      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, false);
+      const mocContracts = await fixtureDeploy();
       mocFunctions = await mocFunctionsRC20(mocContracts);
       ({ mocImpl, mocQueue } = mocContracts);
       // add collateral

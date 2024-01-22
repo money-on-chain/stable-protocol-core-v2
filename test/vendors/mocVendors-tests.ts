@@ -2,11 +2,10 @@ import { getNamedAccounts, ethers } from "hardhat";
 import { ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { expect } from "chai";
-import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
-import { pEth, timedDescribe } from "../helpers/utils";
+import { pEth, timedDescribe, tpParams } from "../helpers/utils";
 import { MocVendors } from "../../typechain";
 import { assertPrec } from "../helpers/assertHelper";
-import { fixturedDeployedMocRC20DefaultWithoutQueue } from "../rc20/fixture";
+import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 
 let mocVendors: MocVendors;
 let vendor: Address;
@@ -16,7 +15,8 @@ let tx: ContractTransaction;
 timedDescribe("Feature: MocCARC20 vendors", function () {
   describe("GIVEN a MocCARC20 implementation deployed", function () {
     before(async function () {
-      ({ mocVendors } = await loadFixture(fixturedDeployedMocRC20DefaultWithoutQueue));
+      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams);
+      ({ mocVendors } = await fixtureDeploy());
       ({ otherUser: vendorsGuardian, vendor } = await getNamedAccounts());
 
       await mocVendors.setVendorsGuardianAddress(vendorsGuardian);

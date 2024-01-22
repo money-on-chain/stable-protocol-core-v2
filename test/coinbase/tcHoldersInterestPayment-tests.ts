@@ -1,13 +1,13 @@
-import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { tcHoldersInterestPaymentBehavior } from "../behaviors/tcHoldersInterestPayment.behavior";
-import { timedDescribe } from "../helpers/utils";
-import { fixtureDeployedMocCoinbaseDefaultWithQueue } from "./fixture";
+import { timedDescribe, tpParams } from "../helpers/utils";
+import { fixtureDeployedMocCoinbase } from "./fixture";
 
 timedDescribe("Feature: MocCoinbase TC holders interest payment", function () {
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock", function () {
     before(async function () {
-      this.mocContracts = await loadFixture(fixtureDeployedMocCoinbaseDefaultWithQueue);
+      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, true);
+      this.mocContracts = await fixtureDeploy();
       this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
     });
     tcHoldersInterestPaymentBehavior();

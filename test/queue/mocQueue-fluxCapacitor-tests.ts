@@ -1,12 +1,12 @@
 import { expect } from "chai";
 import { getNamedAccounts } from "hardhat";
-import { mine, loadFixture } from "@nomicfoundation/hardhat-network-helpers";
+import { mine } from "@nomicfoundation/hardhat-network-helpers";
 import { ContractTransaction, BigNumber } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
-import { pEth, timedDescribe } from "../helpers/utils";
+import { pEth, timedDescribe, tpParams } from "../helpers/utils";
 import { MocQueue } from "../../typechain";
-import { fixturedDeployedMocRC20DefaultWithoutQueue } from "../rc20/fixture";
+import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 
 timedDescribe("Feature: MocQueue flux capacitor", function () {
   let mocFunctions: any;
@@ -18,7 +18,8 @@ timedDescribe("Feature: MocQueue flux capacitor", function () {
     let bob: Address;
     beforeEach(async function () {
       ({ deployer: executor, alice, bob } = await getNamedAccounts());
-      const mocContracts = await loadFixture(fixturedDeployedMocRC20DefaultWithoutQueue);
+      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, false);
+      const mocContracts = await fixtureDeploy();
 
       ({ mocQueue } = mocContracts);
       mocFunctions = await mocFunctionsRC20(mocContracts);

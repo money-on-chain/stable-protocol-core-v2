@@ -2,7 +2,6 @@ import { expect } from "chai";
 import hre, { getNamedAccounts, ethers } from "hardhat";
 import { ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/types";
-import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import {
   Balance,
@@ -13,11 +12,12 @@ import {
   OperId,
   OperType,
   ethersGetBalance,
+  tpParams,
   getNetworkDeployParams,
   timedDescribe,
 } from "../helpers/utils";
 import { MocCARC20, MocQueue, NonPayableMock } from "../../typechain";
-import { fixturedDeployedMocRC20DefaultWithoutQueue } from "../rc20/fixture";
+import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 
 timedDescribe("Feature: MocQueue with a MocCARC20 bucket", function () {
   const vendor = CONSTANTS.ZERO_ADDRESS;
@@ -38,7 +38,8 @@ timedDescribe("Feature: MocQueue with a MocCARC20 bucket", function () {
     let commonParams: { sender: Address; recipient: Address; vendor: Address };
     beforeEach(async function () {
       ({ deployer, alice, bob } = await getNamedAccounts());
-      const mocContracts = await loadFixture(fixturedDeployedMocRC20DefaultWithoutQueue);
+      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, false);
+      const mocContracts = await fixtureDeploy();
       mocFunctions = await mocFunctionsRC20(mocContracts);
 
       ({

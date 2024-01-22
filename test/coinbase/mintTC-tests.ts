@@ -2,19 +2,19 @@ import { ethers, getNamedAccounts } from "hardhat";
 import { ContractTransaction } from "ethers";
 import { expect } from "chai";
 import { Address } from "hardhat-deploy/types";
-import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { MocCACoinbase, MocQueue, NonPayableMock } from "../../typechain";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { mintTCBehavior } from "../behaviors/mintTC.behavior";
 import { mintTCQueueBehavior } from "../behaviors/queue/mintTCQueue.behavior";
-import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, timedDescribe } from "../helpers/utils";
+import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, timedDescribe, tpParams } from "../helpers/utils";
 import { assertPrec } from "../helpers/assertHelper";
-import { fixtureDeployedMocCoinbaseDefaultWithoutQueue, fixtureDeployedMocCoinbaseDefaultWithQueue } from "./fixture";
+import { fixtureDeployedMocCoinbase } from "./fixture";
 
 timedDescribe("Feature: MocCoinbase mint TC", function () {
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock", function () {
     beforeEach(async function () {
-      this.mocContracts = await loadFixture(fixtureDeployedMocCoinbaseDefaultWithQueue);
+      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, true);
+      this.mocContracts = await fixtureDeploy();
       this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
     });
     mintTCBehavior();
@@ -28,7 +28,8 @@ timedDescribe("Feature: MocCoinbase mint TC", function () {
     let feeRecipient: Address;
     beforeEach(async function () {
       ({ deployer, otherUser: feeRecipient } = await getNamedAccounts());
-      this.mocContracts = await loadFixture(fixtureDeployedMocCoinbaseDefaultWithoutQueue);
+      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, false);
+      this.mocContracts = await fixtureDeploy();
       this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
       mocFunctions = this.mocFunctions;
       ({ mocImpl, mocQueue } = this.mocContracts);

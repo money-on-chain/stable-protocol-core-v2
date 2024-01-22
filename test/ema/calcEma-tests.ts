@@ -48,7 +48,8 @@ timedDescribe("Feature: Ema Calculation", function () {
 
   beforeEach(async function () {
     ({ deployer, alice, bob } = await getNamedAccounts());
-    mocContracts = await fixtureDeployedMocCoinbase(peggedAmount, tpParams, true);
+    const fixtureDeploy = fixtureDeployedMocCoinbase(peggedAmount, tpParams, true);
+    mocContracts = await fixtureDeploy();
     mocFunctions = await mocFunctionsCoinbase(mocContracts);
     ({ mocImpl, priceProviders } = mocContracts);
   });

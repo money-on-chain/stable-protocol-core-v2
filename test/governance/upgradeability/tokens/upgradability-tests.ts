@@ -1,11 +1,10 @@
 import { expect } from "chai";
 import { deployments, ethers, getNamedAccounts } from "hardhat";
 import { Contract } from "ethers";
-import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 
 import { MocCACoinbase, MocQueue, MocRC20, MocTcMock, MocTcMock__factory } from "../../../../typechain";
-import { fixtureDeployedMocCoinbaseDefaultWithQueue } from "../../../coinbase/fixture";
-import { deployAeropagusGovernor, ERRORS, timedDescribe } from "../../../helpers/utils";
+import { fixtureDeployedMocCoinbase } from "../../../coinbase/fixture";
+import { deployAeropagusGovernor, ERRORS, timedDescribe, tpParams } from "../../../helpers/utils";
 
 timedDescribe("Feature: MocRC20 Upgradeability UUPS", () => {
   let mocTCProxy: MocRC20;
@@ -19,11 +18,8 @@ timedDescribe("Feature: MocRC20 Upgradeability UUPS", () => {
 
   before(async () => {
     const { deployer } = await getNamedAccounts();
-    ({
-      mocCollateralToken: mocTCProxy,
-      mocImpl,
-      mocQueue,
-    } = await loadFixture(fixtureDeployedMocCoinbaseDefaultWithQueue));
+    const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, true);
+    ({ mocCollateralToken: mocTCProxy, mocImpl, mocQueue } = await fixtureDeploy());
 
     // set a real governor
     governor = await deployAeropagusGovernor(deployer);
