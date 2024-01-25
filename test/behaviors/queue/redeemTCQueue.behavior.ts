@@ -44,13 +44,14 @@ const redeemTCQueueBehavior = function (setup: BaseSetupFunction) {
         await mocFunctions.mintTC({ from: alice, qTC: 20 });
       }
       describe("WHEN alice registers a redeems 20 TC Operation, expecting at least 21 AC", function () {
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(aliceHasTCSetup);
           operId = await mocQueue.operIdCount();
           prevTCBalance = await mocFunctions.tcBalanceOf(alice);
           await mocFunctions.redeemTC({ from: alice, qTC: 20, qACmin: 21, execute: false });
         });
         describe("AND execution is evaluated", function () {
-          beforeEach(async function () {
+          before(async function () {
             execTx = await mocFunctions.executeQueue();
           });
           it("THEN Operations fails with qAC below min expected, and Operation Error event is emitted", async function () {

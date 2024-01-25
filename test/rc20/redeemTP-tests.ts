@@ -17,9 +17,8 @@ timedDescribe("Feature: MocCARC20 redeem TP", function () {
   describe("GIVEN a MocCARC20 implementation deployed behind MocQueue", function () {
     beforeEach(async function () {
       const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, false);
-      const mocContracts = await fixtureDeploy();
-      const mocFunctions = await mocFunctionsRC20(mocContracts);
-      return { mocContracts, mocFunctions };
+      this.mocContracts = await fixtureDeploy();
+      this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
     });
     redeemTPQueueBehavior();
   });
