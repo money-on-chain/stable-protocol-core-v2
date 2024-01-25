@@ -63,83 +63,89 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
         await loadFixture(baseSetup);
         await mocFunctions.mintTP({ from: alice, qTP: 23500 });
       }
-      finalFixturedDescribe(aliceHasTP0Setup, "(Assertions)", function () {
-        describe("WHEN alice tries to swap TP 0 for TP 0", function () {
-          it("THEN tx reverts because invalid value", async function () {
-            await expect(
-              mocFunctions.swapTPforTP({ iFrom: TP_0, iTo: TP_0, from: alice, qTP: 23500 }),
-            ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_VALUE);
-          });
+      finalFixturedDescribe(aliceHasTP0Setup, "WHEN alice tries to swap TP 0 for TP 0", function () {
+        it("THEN tx reverts because invalid value", async function () {
+          await expect(
+            mocFunctions.swapTPforTP({ iFrom: TP_0, iTo: TP_0, from: alice, qTP: 23500 }),
+          ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_VALUE);
         });
-        describe("WHEN alice tries to swap using a non-existent TP", function () {
-          it("THEN tx reverts", async function () {
-            const fakeTP = mocContracts.mocCollateralToken;
-            await expect(
-              mocFunctions.swapTPforTP({ tpFrom: fakeTP, iTo: TP_0, from: deployer, qTP: 100 }),
-            ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_ADDRESS);
-          });
+      });
+      finalFixturedDescribe(aliceHasTP0Setup, "WHEN alice tries to swap using a non-existent TP", function () {
+        it("THEN tx reverts", async function () {
+          const fakeTP = mocContracts.mocCollateralToken;
+          await expect(
+            mocFunctions.swapTPforTP({ tpFrom: fakeTP, iTo: TP_0, from: deployer, qTP: 100 }),
+          ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_ADDRESS);
         });
-        describe("WHEN alice tries to swap TP 0 for a non-existent TP", function () {
-          it("THEN tx reverts", async function () {
-            const fakeTP = mocContracts.mocCollateralToken;
-            await expect(
-              mocFunctions.swapTPforTP({ iFrom: TP_0, tpTo: fakeTP, from: alice, qTP: 100 }),
-            ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_ADDRESS);
-          });
+      });
+      finalFixturedDescribe(aliceHasTP0Setup, "WHEN alice tries to swap TP 0 for a non-existent TP", function () {
+        it("THEN tx reverts", async function () {
+          const fakeTP = mocContracts.mocCollateralToken;
+          await expect(
+            mocFunctions.swapTPforTP({ iFrom: TP_0, tpTo: fakeTP, from: alice, qTP: 100 }),
+          ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_ADDRESS);
         });
-        describe("WHEN alice tries to swap 0 TP 0", function () {
-          it("THEN tx reverts because the amount of TP is too low and out of precision", async function () {
-            await expect(
-              mocFunctions.swapTPforTP({ iFrom: TP_0, iTo: TP_1, from: alice, qTP: 0 }),
-            ).to.be.revertedWithCustomError(mocImpl, ERRORS.QTP_BELOW_MINIMUM);
-          });
+      });
+      finalFixturedDescribe(aliceHasTP0Setup, "WHEN alice tries to swap 0 TP 0", function () {
+        it("THEN tx reverts because the amount of TP is too low and out of precision", async function () {
+          await expect(
+            mocFunctions.swapTPforTP({ iFrom: TP_0, iTo: TP_1, from: alice, qTP: 0 }),
+          ).to.be.revertedWithCustomError(mocImpl, ERRORS.QTP_BELOW_MINIMUM);
         });
-        describe("WHEN alice tries to swap 1 TP 0 to the zero address", function () {
-          it("THEN tx reverts because recipient is the zero address", async function () {
-            await expect(
-              mocFunctions.swapTPforTP({ iFrom: TP_0, iTo: TP_1, from: alice, to: CONSTANTS.ZERO_ADDRESS, qTP: 23500 }),
-            ).to.be.revertedWith("ERC20: mint to the zero address");
-          });
+      });
+      finalFixturedDescribe(aliceHasTP0Setup, "WHEN alice tries to swap 1 TP 0 to the zero address", function () {
+        it("THEN tx reverts because recipient is the zero address", async function () {
+          await expect(
+            mocFunctions.swapTPforTP({ iFrom: TP_0, iTo: TP_1, from: alice, to: CONSTANTS.ZERO_ADDRESS, qTP: 23500 }),
+          ).to.be.revertedWith("ERC20: mint to the zero address");
         });
-        describe("WHEN alice tries to swap 1 wei TP 0", function () {
-          it("THEN tx reverts because the amount of TP is too low and out of precision", async function () {
-            await expect(
-              mocFunctions.swapTPforTP({ iFrom: TP_0, iTo: TP_1, from: alice, qTP: 1, applyPrecision: false }),
-            ).to.be.revertedWithCustomError(mocImpl, ERRORS.QTP_BELOW_MINIMUM);
-          });
+      });
+      finalFixturedDescribe(aliceHasTP0Setup, "WHEN alice tries to swap 1 wei TP 0", function () {
+        it("THEN tx reverts because the amount of TP is too low and out of precision", async function () {
+          await expect(
+            mocFunctions.swapTPforTP({ iFrom: TP_0, iTo: TP_1, from: alice, qTP: 1, applyPrecision: false }),
+          ).to.be.revertedWithCustomError(mocImpl, ERRORS.QTP_BELOW_MINIMUM);
         });
-        describe("WHEN alice tries to swap 23501 TP 0", function () {
-          it("THEN tx reverts because she has not balance", async function () {
-            await expect(
-              mocFunctions.swapTPforTP({ iFrom: TP_0, iTo: TP_1, from: alice, qTP: 23501 }),
-            ).to.be.revertedWith(ERRORS.ERC20_TRANF_EXCEEDS_BALANCE);
-          });
+      });
+      finalFixturedDescribe(aliceHasTP0Setup, "WHEN alice tries to swap 23501 TP 0", function () {
+        it("THEN tx reverts because she has not balance", async function () {
+          await expect(
+            mocFunctions.swapTPforTP({ iFrom: TP_0, iTo: TP_1, from: alice, qTP: 23501 }),
+          ).to.be.revertedWith(ERRORS.ERC20_TRANF_EXCEEDS_BALANCE);
         });
-        describe("WHEN alice swap 23500 TP 0 sending 0.99 Asset for fees", function () {
-          it("THEN tx reverts because Asset received is below the minimum required", async function () {
-            await expect(
-              mocFunctions.swapTPforTP({
-                iFrom: TP_0,
-                iTo: TP_1,
-                from: alice,
-                qTP: 23500,
-                qACmax: "0.999999999999999999",
-              }),
-            ).to.be.revertedWithCustomError(mocImpl, ERRORS.INSUFFICIENT_QAC_SENT);
-          });
+      });
+      finalFixturedDescribe(aliceHasTP0Setup, "WHEN alice swap 23500 TP 0 sending 0.99 Asset for fees", function () {
+        it("THEN tx reverts because Asset received is below the minimum required", async function () {
+          await expect(
+            mocFunctions.swapTPforTP({
+              iFrom: TP_0,
+              iTo: TP_1,
+              from: alice,
+              qTP: 23500,
+              qACmax: "0.999999999999999999",
+            }),
+          ).to.be.revertedWithCustomError(mocImpl, ERRORS.INSUFFICIENT_QAC_SENT);
         });
-        describe("WHEN alice swap 23500 TP 0 expecting receive 526 TP 1 as minimum", function () {
+      });
+      finalFixturedDescribe(
+        aliceHasTP0Setup,
+        "WHEN alice swap 23500 TP 0 expecting receive 526 TP 1 as minimum",
+        function () {
           /*
-              23500 TP 0 = 100 AC
-              100 AC = 525 TP 1
-            */
+            23500 TP 0 = 100 AC
+            100 AC = 525 TP 1
+          */
           it("THEN tx reverts because Asset received is below the minimum required", async function () {
             await expect(
               mocFunctions.swapTPforTP({ iFrom: TP_0, iTo: TP_1, from: alice, qTP: 23500, qTPmin: 526 }),
             ).to.be.revertedWithCustomError(mocImpl, ERRORS.QTP_BELOW_MINIMUM);
           });
-        });
-        describe("WHEN alice tries to swap 23500 TP 0 for 525 TP 1 via vendor without sending the AC for the markup", function () {
+        },
+      );
+      finalFixturedDescribe(
+        aliceHasTP0Setup,
+        "WHEN alice tries to swap 23500 TP 0 for 525 TP 1 via vendor without sending the AC for the markup",
+        function () {
           it("THEN tx reverts because AC received is below the minimum required", async function () {
             // qACmax = 1% for qACfee of 100AC
             await expect(
@@ -154,8 +160,8 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
               }),
             ).to.be.revertedWithCustomError(mocImpl, ERRORS.INSUFFICIENT_QAC_SENT);
           });
-        });
-      });
+        },
+      );
 
       describe("AND TP 0 price provider is deprecated", function () {
         before(async function () {
