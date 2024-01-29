@@ -872,12 +872,12 @@ abstract contract MocCore is MocCommons {
      * @dev because it is a view function we are not calculating the new ema,
      *  since we are using the last ema calculation, this may differ a little from the real amount
      *  of TC available to redeem. Consider it an approximation.
-     * @return tcAvailableToRedeemSigned [N]
+     * @return tcAvailableToRedeem [N]
      */
-    function getTCAvailableToRedeem() external view returns (int256 tcAvailableToRedeemSigned) {
+    function getTCAvailableToRedeem() external view returns (uint256 tcAvailableToRedeem) {
         (uint256 ctargemaCA, uint256[] memory pACtps) = _calcCtargemaCA();
         (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
-        return _getTCAvailableToRedeemSigned(ctargemaCA, lckAC, nACgain);
+        return _getTCAvailableToRedeem(ctargemaCA, lckAC, nACgain);
     }
 
     /**

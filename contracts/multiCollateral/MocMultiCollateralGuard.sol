@@ -158,7 +158,7 @@ contract MocMultiCollateralGuard is MocUpgradable {
         uint256[] memory normalizationFactors_
     ) public view returns (uint256 realTCAvailableToRedeem) {
         MocOperations[] memory bucketsArray = buckets;
-        int256 localTCAvailableToRedeemSigned;
+        uint256 localTCAvailableToRedeem;
         int256 lckACemaAdjustedSigned;
         uint256 pTCacNormalized;
         // TODO: in an bulk execution scenario, only one bucket at a time would change. Optimize caching values
@@ -167,16 +167,17 @@ contract MocMultiCollateralGuard is MocUpgradable {
             // [PREC]² = [PREC] * [PREC]
             lckACemaAdjustedSigned += bucket.getLckACemaAdjusted() * int256(normalizationFactors_[j]);
             if (bucket == bucket_) {
-                localTCAvailableToRedeemSigned = bucket.getTCAvailableToRedeem();
+                localTCAvailableToRedeem = bucket.getTCAvailableToRedeem();
+                if (localTCAvailableToRedeem == 0) return 0;
                 // [PREC]² = [PREC] * [PREC]
                 pTCacNormalized = bucket.getPTCac() * normalizationFactors_[j];
             }
         }
-        if (lckACemaAdjustedSigned <= 0 || localTCAvailableToRedeemSigned <= 0) return 0;
+        if (lckACemaAdjustedSigned <= 0) return 0;
         // [N] = [PREC]² / [PREC]²
         realTCAvailableToRedeem = uint256(lckACemaAdjustedSigned) / pTCacNormalized;
         // [N]
-        return Math.min(realTCAvailableToRedeem, uint256(localTCAvailableToRedeemSigned));
+        return Math.min(realTCAvailableToRedeem, localTCAvailableToRedeem);
     }
 
     /**
