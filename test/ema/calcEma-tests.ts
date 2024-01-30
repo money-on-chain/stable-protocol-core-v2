@@ -89,37 +89,37 @@ describe("Feature: Ema Calculation", function () {
       describe("WHEN updateEma is invoked", function () {
         it("THEN new Ema values are assigned", async function () {
           const tx = await mocImpl.updateEmas();
-          await assertUpdatedEmas(tx);
+          assertUpdatedEmas(tx);
         });
       });
       describe("WHEN redeemTC is invoked", function () {
         it("THEN new Ema values are assigned as it's triggered by calcCtagema operation", async function () {
           const tx = await mocFunctions.redeemTC({ from: alice, qTC: 2 });
-          await assertUpdatedEmas(tx);
+          assertUpdatedEmas(tx);
         });
       });
       describe("WHEN mintTP is invoked", function () {
         it("THEN new Ema values are assigned as it's triggered by calcCtagema operation", async function () {
           const tx = await mocFunctions.mintTP({ from: bob, qTP: 1 });
-          await assertUpdatedEmas(tx);
+          assertUpdatedEmas(tx);
         });
       });
       describe("WHEN redeemTCandTP is invoked", function () {
         it("THEN new Ema values are assigned as it's triggered by calcCtagema operation", async function () {
           const tx = await mocFunctions.redeemTCandTP({ from: alice, qTC: 0.1, qTP: 1 });
-          await assertUpdatedEmas(tx);
+          assertUpdatedEmas(tx);
         });
       });
       describe("WHEN swapTCforTP is invoked", function () {
         it("THEN new Ema values are assigned as it's triggered by calcCtagema operation", async function () {
           const tx = await mocFunctions.swapTCforTP({ from: alice, qTC: 1 });
-          await assertUpdatedEmas(tx);
+          assertUpdatedEmas(tx);
         });
       });
       describe("WHEN swapTPforTP is invoked (ctargemaTP TPto > TPfrom)", function () {
         it("THEN new Ema values are assigned as it's triggered by calcCtagema operation", async function () {
           const tx = await mocFunctions.swapTPforTP({ from: alice, iFrom: 3, iTo: 0, qTP: 0.1 });
-          await assertUpdatedEmas(tx);
+          assertUpdatedEmas(tx);
         });
       });
     });
