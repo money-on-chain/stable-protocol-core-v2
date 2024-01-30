@@ -577,9 +577,9 @@ abstract contract MocOperations is MocCore {
      */
     function execMintTC(
         MintTCParams calldata params_,
-        uint256 cglb_
+        uint256 combinedCglb_
     ) external onlyMocQueue returns (uint256 qACtotalNeeded, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs) {
-        return _mintTCto(params_, cglb_);
+        return _mintTCto(params_, combinedCglb_);
     }
 
     /**
@@ -588,10 +588,10 @@ abstract contract MocOperations is MocCore {
      */
     function execRedeemTC(
         RedeemTCParams calldata params_,
-        uint256 cglb_,
+        uint256 combinedCglb_,
         uint256 tcAvailableToRedeem_
     ) external onlyMocQueue returns (uint256 qACtoRedeem, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs) {
-        return _redeemTCto(params_, cglb_, tcAvailableToRedeem_);
+        return _redeemTCto(params_, combinedCglb_, tcAvailableToRedeem_);
     }
 
     /**
@@ -600,10 +600,10 @@ abstract contract MocOperations is MocCore {
      */
     function execMintTP(
         MintTPParams calldata params_,
-        uint256 cglb_,
+        uint256 combinedCglb_,
         uint256 tpAvailableToMint_
     ) external onlyMocQueue returns (uint256 qACtotalNeeded, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs) {
-        return _mintTPto(params_, cglb_, tpAvailableToMint_);
+        return _mintTPto(params_, combinedCglb_, tpAvailableToMint_);
     }
 
     /**
@@ -612,9 +612,9 @@ abstract contract MocOperations is MocCore {
      */
     function execRedeemTP(
         RedeemTPParams calldata params_,
-        uint256 cglb_
+        uint256 combinedCglb_
     ) external onlyMocQueue returns (uint256 qACtoRedeem, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs) {
-        return _redeemTPto(params_, cglb_);
+        return _redeemTPto(params_, combinedCglb_);
     }
 
     /**
@@ -623,13 +623,13 @@ abstract contract MocOperations is MocCore {
      */
     function execMintTCandTP(
         MintTCandTPParams calldata params_,
-        uint256 cglb_
+        uint256 combinedCglb_
     )
         external
         onlyMocQueue
         returns (uint256 qACtotalNeeded, uint256 qTCMinted, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        return _mintTCandTPto(params_, cglb_);
+        return _mintTCandTPto(params_, combinedCglb_);
     }
 
     /**
@@ -638,13 +638,18 @@ abstract contract MocOperations is MocCore {
      */
     function execRedeemTCandTP(
         RedeemTCandTPParams calldata params_,
-        uint256 cglb_
+        uint256 combinedCglb_,
+        uint256 combinedCtargemaCA_
     )
         external
         onlyMocQueue
         returns (uint256 qACtoRedeem, uint256 qTPRedeemed, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        (qACtoRedeem, qTPRedeemed, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCandTPto(params_, cglb_);
+        (qACtoRedeem, qTPRedeemed, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCandTPto(
+            params_,
+            combinedCglb_,
+            combinedCtargemaCA_
+        );
         // return the unused locked TPs
         unchecked {
             uint256 qTPDif = params_.qTP - qTPRedeemed;
@@ -658,7 +663,7 @@ abstract contract MocOperations is MocCore {
      */
     function execSwapTCforTP(
         SwapTCforTPParams calldata params_,
-        uint256 cglb_,
+        uint256 combinedCglb_,
         uint256 tcAvailableToRedeem_,
         uint256 tpAvailableToMint_
     )
@@ -666,7 +671,7 @@ abstract contract MocOperations is MocCore {
         onlyMocQueue
         returns (uint256 qACSurcharges, uint256 qTPMinted, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        return _swapTCforTPto(params_, cglb_, tcAvailableToRedeem_, tpAvailableToMint_);
+        return _swapTCforTPto(params_, combinedCglb_, tcAvailableToRedeem_, tpAvailableToMint_);
     }
 
     /**
@@ -675,13 +680,13 @@ abstract contract MocOperations is MocCore {
      */
     function execSwapTPforTC(
         SwapTPforTCParams calldata params_,
-        uint256 cglb_
+        uint256 combinedCglb_
     )
         external
         onlyMocQueue
         returns (uint256 qACSurcharges, uint256 qTCMinted, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        return _swapTPforTCto(params_, cglb_);
+        return _swapTPforTCto(params_, combinedCglb_);
     }
 
     /**
@@ -690,14 +695,14 @@ abstract contract MocOperations is MocCore {
      */
     function execSwapTPforTP(
         SwapTPforTPParams calldata params_,
-        uint256 cglb_,
+        uint256 combinedCglb_,
         uint256 tpAvailableToMint_
     )
         external
         onlyMocQueue
         returns (uint256 qACSurcharges, uint256 qTPMinted, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        return _swapTPforTPto(params_, cglb_, tpAvailableToMint_);
+        return _swapTPforTPto(params_, combinedCglb_, tpAvailableToMint_);
     }
 
     /**

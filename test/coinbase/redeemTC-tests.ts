@@ -1,4 +1,4 @@
-import { ethers } from "hardhat";
+import { ethers, getNamedAccounts } from "hardhat";
 import { ContractTransaction } from "ethers";
 import { expect } from "chai";
 import { Address } from "hardhat-deploy/types";
@@ -29,6 +29,7 @@ timedDescribe("Feature: MocCoinbase redeem TC", function () {
     let mocFunctions: any;
     let deployer: Address;
     async function setup() {
+      ({ deployer } = await getNamedAccounts());
       const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, false);
       const mocContracts = await fixtureDeploy();
       mocFunctions = await mocFunctionsCoinbase(mocContracts);

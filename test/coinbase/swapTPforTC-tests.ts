@@ -44,7 +44,7 @@ timedDescribe("Feature: MocCoinbase swap TP for TC", function () {
       return { mocContracts, mocFunctions };
     }
     swapTPforTCQueueBehavior(setup);
-    describe.skip("AND a non payable contract", () => {
+    describe("AND a non payable contract", () => {
       let nonPayable: NonPayableMock;
       let operId: OperId;
       const qACSent = pEth(100);

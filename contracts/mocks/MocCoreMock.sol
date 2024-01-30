@@ -278,7 +278,11 @@ contract MocCoreMock is MocCore {
         // we need to mint the same amount before
         IMocRC20(tp_).mint(address(this), qTP_);
         tcToken.mint(address(this), qTC_);
-        (qACtoRedeem, qTPtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCandTPto(params, this.getCglb());
+        (qACtoRedeem, qTPtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCandTPto(
+            params,
+            this.getCglb(),
+            this.calcCtargemaCA()
+        );
         IMocRC20(tp_).burn(address(this), qTP_ - qTPtoRedeem);
         IMocRC20(tp_).burn(msg.sender, qTPtoRedeem);
         tcToken.burn(msg.sender, qTC_);

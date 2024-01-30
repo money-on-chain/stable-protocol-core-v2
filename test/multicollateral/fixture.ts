@@ -205,3 +205,18 @@ const bucket2TPsToAddCase1 = [
 export function fixtureCase1() {
   return fixtureDeployedMulticollateral(3, tpParams, 1, [bucket1TPsToAddCase1, bucket2TPsToAddCase1]);
 }
+
+const bucket1TPsToAddCase2 = [
+  {
+    index: 0,
+    params: { ...tpParams[0], ctarg: pEth(2) },
+  },
+  {
+    index: 1,
+    params: { ...tpParams[1], ctarg: pEth(8) },
+  },
+];
+
+export function fixtureCase2() {
+  return fixtureDeployedMulticollateral(2, tpParams, 0, [bucket1TPsToAddCase2]);
+}
