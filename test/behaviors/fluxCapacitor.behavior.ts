@@ -44,6 +44,9 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
     await mocContracts.maxOpDiffProvider.poke(pEth(5000));
   }
   describe("Feature: flux capacitor", function () {
+    after(async function () {
+      await network.provider.send("evm_setAutomine", [true]);
+    });
     finalFixturedDescribe(baseSetup, "WHEN 10001 AC are used to mint TC and TP", function () {
       describe("WHEN 10001 AC are used to mint TP0", function () {
         it("THEN fails because max absolute operation was reached", async function () {
