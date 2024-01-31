@@ -337,4 +337,130 @@ describe("Feature: multicollateral swap Pegged Token for another Pegged Token", 
       });
     });
   });
+
+  describe("SCENARIO: bucket 0 below combined coverage and bucket 1 above it", function () {
+    describe("GIVEN 2 Moc implementations deployed with TCs and TPs ", function () {
+      let tpBalanceBefore: Balance;
+      let combCoverageBefore: Balance;
+      beforeEach(async function () {
+        const bucket1TPsToAdd = [
+          {
+            index: 0,
+            params: { ...tpParams[0], ctarg: pEth(2) },
+          },
+          {
+            index: 1,
+            params: { ...tpParams[1], ctarg: pEth(8) },
+          },
+        ];
+
+        ({ alice } = await getNamedAccounts());
+        const fixtureDeploy = fixtureDeployedMulticollateral(2, tpParams, 0, [bucket1TPsToAdd]);
+        const mocContracts = await fixtureDeploy();
+        ({ mocBucketContracts: buckets, mocPeggedTokens: tps, mocMultiCollateralGuard } = mocContracts);
+        mocFunctions[0] = await mocFunctionsRC20(buckets[0]);
+        mocFunctions[1] = await mocFunctionsCoinbase(buckets[1]);
+
+        // add collateral
+        await Promise.all([
+          mocFunctions[0].mintTC({ from: alice, qTC: 1000 }),
+          mocFunctions[1].mintTC({ from: alice, qTC: 1000 }),
+        ]);
+
+        // add TPs
+        await Promise.all([
+          mocFunctions[0].mintTP({ tp: tps[0].address, from: alice, qTP: 47000 }),
+          mocFunctions[1].mintTP({ tp: tps[0].address, from: alice, qTP: 23500 }),
+          mocFunctions[0].mintTP({ tp: tps[1].address, from: alice, qTP: 52.5 }),
+          mocFunctions[1].mintTP({ tp: tps[1].address, from: alice, qTP: 52.5 }),
+        ]);
+
+        tpBalanceBefore = await tps[0].balanceOf(alice);
+      });
+      describe("WHEN TPs prices fall on bucket 0 making combined coverage go below the target", function () {
+        beforeEach(async function () {
+          await buckets[0].priceProviders[tps[0].address].poke(pEth(100));
+          await buckets[0].priceProviders[tps[1].address].poke(pEth(4));
+          // verify that coverage is below the bucket0 target and is not operable
+          expect(await mocMultiCollateralGuard.getCombinedCglb()).to.be.lessThan(
+            await buckets[0].mocImpl.calcCtargemaCA(),
+          );
+        });
+        describe("AND a swapTPforTP operation is done on bucket 0 for 47000 TP0 to TP1", function () {
+          beforeEach(async function () {
+            await mocFunctions[0].swapTPforTP({ tpFrom: tps[0], tpTo: tps[1], from: alice, qTP: 47000 });
+            // verify that operation succeeds
+            expect(tpBalanceBefore).to.be.gt(await tps[0].balanceOf(alice));
+          });
+          it("THEN combined coverage is still above combined ctargema", async function () {
+            expect(await mocMultiCollateralGuard.getCombinedCglb()).to.be.greaterThanOrEqual(
+              await mocMultiCollateralGuard.getCombinedCtargemaCA(),
+            );
+          });
+        });
+        describe("AND a swapTPforTP operation is done on bucket 1 for 23500 TP0 to TP1", function () {
+          beforeEach(async function () {
+            await mocFunctions[1].swapTPforTP({ tpFrom: tps[0], tpTo: tps[1], from: alice, qTP: 23500 });
+          });
+          it("THEN operation fails because low coverage", async function () {
+            expect(tpBalanceBefore).to.be.equal(await tps[0].balanceOf(alice));
+          });
+        });
+        describe("AND a swapTPforTP operation is done on bucket 0 for 52.5 TP1 to TP0", function () {
+          beforeEach(async function () {
+            tpBalanceBefore = await tps[1].balanceOf(alice);
+            await mocFunctions[0].swapTPforTP({ tpFrom: tps[1], tpTo: tps[0], from: alice, qTP: 52.5 });
+          });
+          it("THEN operation fails because low coverage", async function () {
+            expect(tpBalanceBefore).to.be.equal(await tps[1].balanceOf(alice));
+          });
+        });
+        describe("AND a swapTPforTP operation is done on bucket 1 for 52.5 TP1 to TP0", function () {
+          beforeEach(async function () {
+            tpBalanceBefore = await tps[1].balanceOf(alice);
+            await mocFunctions[1].swapTPforTP({ tpFrom: tps[1], tpTo: tps[0], from: alice, qTP: 52.5 });
+            // verify that operation succeeds
+            expect(tpBalanceBefore).to.be.gt(await tps[1].balanceOf(alice));
+          });
+          it("THEN combined coverage is still above combined ctargema", async function () {
+            expect(await mocMultiCollateralGuard.getCombinedCglb()).to.be.greaterThanOrEqual(
+              await mocMultiCollateralGuard.getCombinedCtargemaCA(),
+            );
+          });
+        });
+        describe("WHEN TP0 price falls on bucket 1 making combined coverage below the target", function () {
+          beforeEach(async function () {
+            await buckets[1].priceProviders[tps[0].address].poke(pEth(50));
+            // verify that coverage is below the target and is not operable
+            expect(await mocMultiCollateralGuard.getCombinedCglb()).to.be.lessThan(
+              await mocMultiCollateralGuard.getCombinedCtargemaCA(),
+            );
+          });
+          describe("AND a swapTPforTP operation is done on bucket 0 for 47000 TP0 for TP1", function () {
+            beforeEach(async function () {
+              combCoverageBefore = await mocMultiCollateralGuard.getCombinedCglb();
+              await mocFunctions[0].swapTPforTP({ tpFrom: tps[0], tpTo: tps[1], from: alice, qTP: 47000 });
+              // verify that operation succeeds
+              expect(tpBalanceBefore).to.be.gt(await tps[0].balanceOf(alice));
+            });
+            it("THEN combined coverage didn't change", async function () {
+              expect(combCoverageBefore).to.be.equal(await mocMultiCollateralGuard.getCombinedCglb());
+            });
+          });
+          describe("AND a swapTPforTP operation is done on bucket 1 for 52.5 TP1 to TP0", function () {
+            beforeEach(async function () {
+              tpBalanceBefore = await tps[1].balanceOf(alice);
+              combCoverageBefore = await mocMultiCollateralGuard.getCombinedCglb();
+              await mocFunctions[1].swapTPforTP({ tpFrom: tps[1], tpTo: tps[0], from: alice, qTP: 52.5 });
+              // verify that operation succeeds
+              expect(tpBalanceBefore).to.be.gt(await tps[1].balanceOf(alice));
+            });
+            it("THEN combined coverage didn't change", async function () {
+              expect(combCoverageBefore).to.be.equal(await mocMultiCollateralGuard.getCombinedCglb());
+            });
+          });
+        });
+      });
+    });
+  });
 });

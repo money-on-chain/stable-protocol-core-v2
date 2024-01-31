@@ -420,6 +420,8 @@ describe("Feature: multicollateral joint redeem TC and TP operation", function (
           mocFunctions[0].mintTP({ tp: tps[1].address, from: alice, qTP: 52.5 }),
           mocFunctions[1].mintTP({ tp: tps[1].address, from: alice, qTP: 52.5 }),
         ]);
+
+        tpBalanceBefore = await tps[0].balanceOf(alice);
       });
       describe("WHEN TPs prices fall on bucket 0 making combined coverage go below the target", function () {
         beforeEach(async function () {
@@ -432,7 +434,6 @@ describe("Feature: multicollateral joint redeem TC and TP operation", function (
         });
         describe("AND a redeemTCandTP operation is done on bucket 0 for max amount of TP0 (redeem at local cglb)", function () {
           beforeEach(async function () {
-            tpBalanceBefore = await tps[0].balanceOf(alice);
             await mocFunctions[0].redeemTCandTP({ tp: tps[0], from: alice, qTC: "513.993717658473479776", qTP: 47000 });
             // verify that operation succeeds
             expect(tpBalanceBefore).to.be.gt(await tps[0].balanceOf(alice));
@@ -445,7 +446,6 @@ describe("Feature: multicollateral joint redeem TC and TP operation", function (
         });
         describe("AND a redeemTCandTP operation is done on bucket 1 for max amount of TP0(redeem at ctargemaTP)", function () {
           beforeEach(async function () {
-            tpBalanceBefore = await tps[0].balanceOf(alice);
             await mocFunctions[1].redeemTCandTP({ tp: tps[0], from: alice, qTC: "121.656291265798905800", qTP: 23500 });
             // verify that operation succeeds
             expect(tpBalanceBefore).to.be.gt(await tps[0].balanceOf(alice));
@@ -472,10 +472,13 @@ describe("Feature: multicollateral joint redeem TC and TP operation", function (
         describe("WHEN TP0 price falls on bucket 1 making combined coverage below the target", function () {
           beforeEach(async function () {
             await buckets[1].priceProviders[tps[0].address].poke(pEth(50));
+            // verify that coverage is below the target and is not operable
+            expect(await mocMultiCollateralGuard.getCombinedCglb()).to.be.lessThan(
+              await mocMultiCollateralGuard.getCombinedCtargemaCA(),
+            );
           });
           describe("AND a redeemTCandTP operation is done on bucket 0 for max amount of TP0(redeem at comb cglb)", function () {
             beforeEach(async function () {
-              tpBalanceBefore = await tps[0].balanceOf(alice);
               combCoverageBefore = await mocMultiCollateralGuard.getCombinedCglb();
               await mocFunctions[0].redeemTCandTP({
                 tp: tps[0],
@@ -492,7 +495,6 @@ describe("Feature: multicollateral joint redeem TC and TP operation", function (
           });
           describe("AND a redeemTCandTP operation is done on bucket 1 for max amount of TP0(redeem at ctargemaTP)", function () {
             beforeEach(async function () {
-              tpBalanceBefore = await tps[0].balanceOf(alice);
               combCoverageBefore = await mocMultiCollateralGuard.getCombinedCglb();
               await mocFunctions[1].redeemTCandTP({ tp: tps[0], from: alice, qTC: 296.1, qTP: 23500 });
               // verify that operation succeeds
