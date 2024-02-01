@@ -335,8 +335,6 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                     // qFeeToken: 383.3 (0.8% * 50%)
                     // qACVendorMarkup: 0
                     // qFeeTokenVendorMarkup: 383.3 * 10%
-                    console.log((await executionTxs[2].wait()).events);
-
                     const args = [
                       tps[0].address,
                       charlie,
