@@ -1,11 +1,11 @@
 import { expect } from "chai";
 import { BigNumberish, ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/types";
-import { ERRORS, deployPeggedToken, deployPriceProvider, pEth, tpParamsDefault } from "../helpers/utils";
+import { ERRORS, deployPeggedToken, deployPriceProvider, pEth, timedDescribe, tpParamsDefault } from "../helpers/utils";
 import { MocCARC20, MocRC20, PriceProviderMock } from "../../typechain";
 import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 
-describe("Feature: MocCARC20 add Pegged Token", function () {
+timedDescribe("Feature: MocCARC20 add Pegged Token", function () {
   let mocImpl: MocCARC20;
   let mocPeggedToken: MocRC20;
   let priceProvider: PriceProviderMock;

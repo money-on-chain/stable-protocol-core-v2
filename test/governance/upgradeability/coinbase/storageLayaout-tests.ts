@@ -1,9 +1,9 @@
 import { ethers, upgrades } from "hardhat";
 import { Contract } from "ethers";
-import { tpParams } from "../../../helpers/utils";
+import { timedDescribe, tpParams } from "../../../helpers/utils";
 import { fixtureDeployedMocCoinbase } from "../../../coinbase/fixture";
 
-describe("Feature: Check MocCoinbase storage layout compatibility using openzeppelin hardhat upgrade ", () => {
+timedDescribe("Feature: Check MocCoinbase storage layout compatibility using openzeppelin hardhat upgrade ", () => {
   let mocProxy: Contract;
   describe("GIVEN a Moc Proxy is deployed", () => {
     before(async () => {

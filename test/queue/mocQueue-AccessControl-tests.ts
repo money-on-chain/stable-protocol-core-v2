@@ -2,10 +2,10 @@ import { ethers, getNamedAccounts } from "hardhat";
 import { expect } from "chai";
 import { Address } from "hardhat-deploy/types";
 import { GovernorMock, GovernorMock__factory, MocQueue } from "../../typechain";
-import { DEFAULT_ADMIN_ROLE, ERRORS, MINTER_ROLE } from "../helpers/utils";
+import { DEFAULT_ADMIN_ROLE, ERRORS, MINTER_ROLE, timedDescribe } from "../helpers/utils";
 import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 
-describe("Feature: Moc Queue Role Access restrictions", () => {
+timedDescribe("Feature: Moc Queue Role Access restrictions", () => {
   let mocQueue: MocQueue;
   let governorMock: GovernorMock;
   let otherUser: Address;

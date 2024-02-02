@@ -1,14 +1,15 @@
 import { expect } from "chai";
 import { getNamedAccounts } from "hardhat";
 import { Address } from "hardhat-deploy/types";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { MocMultiCollateralGuard, MocRC20 } from "../../typechain";
 import { assertPrec } from "../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
-import { ERROR_SELECTOR, pEth, tpParams } from "../helpers/utils";
+import { ERROR_SELECTOR, pEth, timedDescribe, tpParams } from "../helpers/utils";
 import { fixtureDeployedMulticollateral } from "./fixture";
 
-describe("Feature: multicollateral real TC available to redeem", function () {
+timedDescribe("Feature: multicollateral real TC available to redeem", function () {
   let mocFunctions = new Array<any>(2);
   let bucket0: any;
   let bucket1: any;
@@ -33,10 +34,12 @@ describe("Feature: multicollateral real TC available to redeem", function () {
       );
 
   describe("GIVEN 2 Moc implementations deployed with TP0 added on both buckets", function () {
+    async function fixture() {
+      return fixtureDeployedMulticollateral(1, tpParams);
+    }
     beforeEach(async function () {
       ({ deployer } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMulticollateral(1, tpParams);
-      const mocContracts = await fixtureDeploy();
+      const mocContracts = await loadFixture(fixture);
       ({
         mocBucketContracts: [bucket0, bucket1],
         mocMultiCollateralGuard,

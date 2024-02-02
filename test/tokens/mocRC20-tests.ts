@@ -3,9 +3,16 @@ import { expect } from "chai";
 import { SignerWithAddress } from "@nomiclabs/hardhat-ethers/signers";
 import { Address } from "hardhat-deploy/types";
 import { MocTC } from "../../typechain";
-import { BURNER_ROLE, DEFAULT_ADMIN_ROLE, MINTER_ROLE, PAUSER_ROLE, deployAndInitTC } from "../helpers/utils";
+import {
+  BURNER_ROLE,
+  DEFAULT_ADMIN_ROLE,
+  MINTER_ROLE,
+  PAUSER_ROLE,
+  deployAndInitTC,
+  timedDescribe,
+} from "../helpers/utils";
 
-describe("Feature: Moc Tokens Role Access restrictions", () => {
+timedDescribe("Feature: Moc Tokens Role Access restrictions", () => {
   let token: MocTC;
   let deployer: Address, alice: Address, roleAdmin: Address;
   let aliceSigner: SignerWithAddress;

@@ -1,8 +1,9 @@
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { shouldBehaveLikeLiquidable } from "../behaviors/liquidation.behavior";
+import { timedDescribe } from "../helpers/utils";
 import { fixtureDeployedMocCoinbase } from "./fixture";
 
-describe("Feature: MocCoinbase Liquidation", function () {
+timedDescribe("Feature: MocCoinbase Liquidation", function () {
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock and two Pegs", function () {
     beforeEach(async function () {
       const fixtureDeploy = fixtureDeployedMocCoinbase(2);

@@ -2,11 +2,21 @@ import hre, { getNamedAccounts, ethers } from "hardhat";
 import { ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { assertPrec } from "../helpers/assertHelper";
-import { Balance, CONSTANTS, ERRORS, expectEventFor, pEth, getNetworkDeployParams } from "../helpers/utils";
+import {
+  Balance,
+  CONSTANTS,
+  ERRORS,
+  expectEventFor,
+  pEth,
+  getNetworkDeployParams,
+  finalFixturedDescribe,
+  BaseSetupFunction,
+} from "../helpers/utils";
 import { MocCACoinbase, MocCARC20 } from "../../typechain";
 
-const redeemTPBehavior = function () {
+const redeemTPBehavior = function (setup: BaseSetupFunction) {
   let mocContracts: any;
   let mocFunctions: any;
   let mocImpl: MocCACoinbase | MocCARC20;
@@ -27,24 +37,25 @@ const redeemTPBehavior = function () {
   } = getNetworkDeployParams(hre);
 
   describe("Feature: redeem Pegged Token", function () {
-    beforeEach(async function () {
-      mocContracts = this.mocContracts;
-      mocFunctions = this.mocFunctions;
+    async function baseSetup() {
+      ({ mocContracts, mocFunctions } = await loadFixture(setup));
       ({ mocImpl } = mocContracts);
       ({ alice, bob, vendor } = await getNamedAccounts());
       expectEvent = expectEventFor(mocContracts, "TPRedeemed");
       assertACResult = mocFunctions.assertACResult(-tpRedeemExecFee);
       tp0 = mocContracts.mocPeggedTokens[TP_0].address;
-    });
+    }
 
     describe("GIVEN alice has 3000 TC, 23500 TP 0 and 93458 TP 2", function () {
-      beforeEach(async function () {
+      async function aliceHasDifferentTokeensSetup() {
+        await loadFixture(baseSetup);
         await mocFunctions.mintTC({ from: alice, qTC: 3000 });
         await mocFunctions.mintTP({ i: TP_0, from: alice, qTP: 23500 });
         await mocFunctions.mintTP({ i: TP_2, from: alice, qTP: 93458 });
-      });
+      }
       describe("AND TP price provider is deprecated", function () {
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(aliceHasDifferentTokeensSetup);
           await mocContracts.priceProviders[TP_0].deprecatePriceProvider();
         });
         describe("WHEN alice tries to redeem 23500 TP", function () {
@@ -56,7 +67,7 @@ const redeemTPBehavior = function () {
           });
         });
       });
-      describe("WHEN alice tries to redeem a non-existent TP", function () {
+      finalFixturedDescribe(aliceHasDifferentTokeensSetup, "WHEN alice tries to redeem a non-existent TP", function () {
         it("THEN tx reverts with invalid address", async function () {
           const fakeTP = mocContracts.mocCollateralToken;
           await expect(mocFunctions.redeemTP({ tp: fakeTP, from: alice, qTP: 100 })).to.be.revertedWithCustomError(
@@ -65,7 +76,7 @@ const redeemTPBehavior = function () {
           );
         });
       });
-      describe("WHEN alice tries to redeem 0 TP", function () {
+      finalFixturedDescribe(aliceHasDifferentTokeensSetup, "WHEN alice tries to redeem 0 TP", function () {
         it("THEN tx reverts because the amount of TP is too low and out of precision", async function () {
           await expect(mocFunctions.redeemTP({ from: alice, qTP: 0 })).to.be.revertedWithCustomError(
             mocImpl,
@@ -73,25 +84,30 @@ const redeemTPBehavior = function () {
           );
         });
       });
-      describe("WHEN alice tries to redeem 1 TP to the zero address", function () {
-        it("THEN tx reverts because recipient is the zero address", async function () {
-          await expect(mocFunctions.redeemTP({ from: alice, to: CONSTANTS.ZERO_ADDRESS, qTP: 1 })).to.be.reverted;
-        });
-      });
-      describe("WHEN alice tries to redeem 1 wei TP", function () {
+      finalFixturedDescribe(
+        aliceHasDifferentTokeensSetup,
+        "WHEN alice tries to redeem 1 TP to the zero address",
+        function () {
+          it("THEN tx reverts because recipient is the zero address", async function () {
+            await expect(mocFunctions.redeemTP({ from: alice, to: CONSTANTS.ZERO_ADDRESS, qTP: 1 })).to.be.reverted;
+          });
+        },
+      );
+      finalFixturedDescribe(aliceHasDifferentTokeensSetup, "WHEN alice tries to redeem 1 wei TP", function () {
         it("THEN tx reverts because the amount of TP is too low and out of precision", async function () {
           await expect(
             mocFunctions.redeemTP({ from: alice, qTP: 1, applyPrecision: false }),
           ).to.be.revertedWithCustomError(mocImpl, ERRORS.QAC_NEEDED_MUST_BE_GREATER_ZERO);
         });
       });
-      describe("WHEN alice tries to redeem 23501 TP", function () {
+      finalFixturedDescribe(aliceHasDifferentTokeensSetup, "WHEN alice tries to redeem 23501 TP", function () {
         it("THEN tx reverts because there is not enough TP available to redeem", async function () {
           await expect(mocFunctions.redeemTP({ from: alice, qTP: 23501 })).to.be.reverted;
         });
       });
       describe("AND alice transfers 23400 TP to bob", function () {
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(aliceHasDifferentTokeensSetup);
           await mocFunctions.tpTransfer({ from: alice, to: bob, amount: 23400 });
         });
         describe("WHEN alice tries to redeem 101 TP", function () {
@@ -100,14 +116,18 @@ const redeemTPBehavior = function () {
           });
         });
       });
-      describe("WHEN alice redeems 23500 TP expecting 101 Asset", function () {
-        it("THEN tx reverts because Asset received is below the minimum required", async function () {
-          await expect(mocFunctions.redeemTP({ from: alice, qTP: 23500, qACmin: 101 })).to.be.revertedWithCustomError(
-            mocImpl,
-            ERRORS.QAC_BELOW_MINIMUM,
-          );
-        });
-      });
+      finalFixturedDescribe(
+        aliceHasDifferentTokeensSetup,
+        "WHEN alice redeems 23500 TP expecting 101 Asset",
+        function () {
+          it("THEN tx reverts because Asset received is below the minimum required", async function () {
+            await expect(mocFunctions.redeemTP({ from: alice, qTP: 23500, qACmin: 101 })).to.be.revertedWithCustomError(
+              mocImpl,
+              ERRORS.QAC_BELOW_MINIMUM,
+            );
+          });
+        },
+      );
       describe("WHEN alice redeems 23500 TP", function () {
         /*  
         nAC = 3100    
@@ -120,7 +140,8 @@ const redeemTPBehavior = function () {
         let alicePrevACBalance: Balance;
         let mocPrevACBalance: Balance;
         let mocFeeFlowPrevACBalance: Balance;
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(aliceHasDifferentTokeensSetup);
           alicePrevACBalance = await mocFunctions.assetBalanceOf(alice);
           mocPrevACBalance = await mocFunctions.acBalanceOf(mocImpl.address);
           mocFeeFlowPrevACBalance = await mocFunctions.acBalanceOf(mocFeeFlowAddress);
@@ -179,7 +200,8 @@ const redeemTPBehavior = function () {
         let bobPrevACBalance: Balance;
         let mocPrevACBalance: Balance;
         let mocFeeFlowPrevACBalance: Balance;
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(aliceHasDifferentTokeensSetup);
           alicePrevTP0Balance = await mocFunctions.tpBalanceOf(TP_0, alice);
           bobPrevACBalance = await mocFunctions.assetBalanceOf(bob);
           mocPrevACBalance = await mocFunctions.acBalanceOf(mocImpl.address);
@@ -224,7 +246,8 @@ const redeemTPBehavior = function () {
         let alicePrevACBalance: Balance;
         let vendorPrevACBalance: Balance;
         let tx: ContractTransaction;
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(aliceHasDifferentTokeensSetup);
           alicePrevACBalance = await mocFunctions.assetBalanceOf(alice);
           vendorPrevACBalance = await mocFunctions.acBalanceOf(vendor);
           tx = await mocFunctions.redeemTP({ from: alice, qTP: 23500, vendor });
@@ -255,7 +278,8 @@ const redeemTPBehavior = function () {
       });
       describe("WHEN alice redeems 23500 TP to bob via vendor", function () {
         let tx: ContractTransaction;
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(aliceHasDifferentTokeensSetup);
           tx = await mocFunctions.redeemTP({ from: alice, to: bob, qTP: 23500, vendor });
         });
         it("THEN a TPRedeemed event is emitted", async function () {
@@ -280,7 +304,8 @@ const redeemTPBehavior = function () {
         lckAC = 1556.29 + 100
         => coverage = 1.93 
         */
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(aliceHasDifferentTokeensSetup);
           await mocFunctions.pokePrice(TP_0, "15.1");
         });
         it("THEN the coverage is 1.93", async function () {
@@ -305,14 +330,17 @@ const redeemTPBehavior = function () {
           => coverage = 16.9
           => pTCac = 1.002
         */
-        beforeEach(async function () {
+        async function TP0DevaluatedTo300Setup() {
+          await loadFixture(aliceHasDifferentTokeensSetup);
           await mocFunctions.pokePrice(TP_0, 300);
-        });
-        it("THEN the coverage is 16.9", async function () {
-          assertPrec("16.904845814977973568", await mocImpl.getCglb());
-        });
-        it("THEN TC price is 1.002", async function () {
-          assertPrec("1.002888888888888888", await mocImpl.getPTCac());
+        }
+        finalFixturedDescribe(TP0DevaluatedTo300Setup, "(Assertions)", function () {
+          it("THEN the coverage is 16.9", async function () {
+            assertPrec("16.904845814977973568", await mocImpl.getCglb());
+          });
+          it("THEN TC price is 1.002", async function () {
+            assertPrec("1.002888888888888888", await mocImpl.getPTCac());
+          });
         });
         describe("AND 3000 TP 0 are redeemed", function () {
           /*  
@@ -322,21 +350,24 @@ const redeemTPBehavior = function () {
           iou = 21.66
           */
           let tx: ContractTransaction;
-          beforeEach(async function () {
+          async function TP0RedeemedSetup() {
+            await loadFixture(TP0DevaluatedTo300Setup);
             tx = await mocFunctions.redeemTP({ from: alice, qTP: 3000 });
-          });
-          it("THEN a TPRedeemed event is emitted", async function () {
-            // i: 0
-            // sender: alice
-            // receiver: alice
-            // qTP: 3000 TP
-            // qAC: 10 AC - 5% for Moc Fee Flow
-            // qACfee: 5% AC
-            // qFeeToken: 0
-            // qACVendorMarkup: 0
-            // qFeeTokenVendorMarkup: 0
-            const args = [tp0, alice, alice, pEth(3000), pEth(9.5), pEth(10 * 0.05), 0, 0, 0, noVendor];
-            await expectEvent(tx, args);
+          }
+          finalFixturedDescribe(TP0RedeemedSetup, "(Assertions)", function () {
+            it("THEN a TPRedeemed event is emitted", async function () {
+              // i: 0
+              // sender: alice
+              // receiver: alice
+              // qTP: 3000 TP
+              // qAC: 10 AC - 5% for Moc Fee Flow
+              // qACfee: 5% AC
+              // qFeeToken: 0
+              // qACVendorMarkup: 0
+              // qFeeTokenVendorMarkup: 0
+              const args = [tp0, alice, alice, pEth(3000), pEth(9.5), pEth(10 * 0.05), 0, 0, 0, noVendor];
+              await expectEvent(tx, args);
+            });
           });
           describe("AND Pegged Token has been devaluated to 1000", function () {
             /*  
@@ -347,7 +378,8 @@ const redeemTPBehavior = function () {
             => coverage = 20.5
             => pTCac = 1.0092
             */
-            beforeEach(async function () {
+            before(async function () {
+              await loadFixture(TP0RedeemedSetup);
               await mocFunctions.pokePrice(TP_0, 1000);
             });
             it("THEN the coverage is 20.5", async function () {
@@ -366,7 +398,8 @@ const redeemTPBehavior = function () {
             => coverage = 17.14
             => pTCac = 1.00106
             */
-            beforeEach(async function () {
+            before(async function () {
+              await loadFixture(TP0RedeemedSetup);
               await mocFunctions.pokePrice(TP_0, 250);
             });
             it("THEN the coverage is 17.14", async function () {
@@ -388,14 +421,17 @@ const redeemTPBehavior = function () {
           => coverage = 9.55
           => pTCac = 0.955
         */
-        beforeEach(async function () {
+        async function revaluatedTPTo100Setup() {
+          await loadFixture(aliceHasDifferentTokeensSetup);
           await mocFunctions.pokePrice(TP_0, 100);
-        });
-        it("THEN the coverage is 9.55", async function () {
-          assertPrec("9.552238805970149253", await mocImpl.getCglb());
-        });
-        it("THEN TC price is 0.955", async function () {
-          assertPrec(0.955, await mocImpl.getPTCac());
+        }
+        finalFixturedDescribe(revaluatedTPTo100Setup, "(Assertions)", function () {
+          it("THEN the coverage is 9.55", async function () {
+            assertPrec("9.552238805970149253", await mocImpl.getCglb());
+          });
+          it("THEN TC price is 0.955", async function () {
+            assertPrec(0.955, await mocImpl.getPTCac());
+          });
         });
         describe("AND 1000 TP 0 are redeemed", function () {
           /*  
@@ -405,21 +441,24 @@ const redeemTPBehavior = function () {
           iou = -135
           */
           let tx: ContractTransaction;
-          beforeEach(async function () {
+          async function TP0RedeemedSetup() {
+            await loadFixture(revaluatedTPTo100Setup);
             tx = await mocFunctions.redeemTP({ from: alice, qTP: 1000 });
-          });
-          it("THEN a TPRedeemed event is emitted", async function () {
-            // i: 0
-            // sender: alice
-            // receiver: alice
-            // qTP: 1000 TP
-            // qAC: 10 AC - 5% for Moc Fee Flow
-            // qACfee: 5% AC
-            // qFeeToken: 0
-            // qACVendorMarkup: 0
-            // qFeeTokenVendorMarkup: 0
-            const args = [tp0, alice, alice, pEth(1000), pEth(9.5), pEth(10 * 0.05), 0, 0, 0, noVendor];
-            await expectEvent(tx, args);
+          }
+          finalFixturedDescribe(TP0RedeemedSetup, "(Assertions)", function () {
+            it("THEN a TPRedeemed event is emitted", async function () {
+              // i: 0
+              // sender: alice
+              // receiver: alice
+              // qTP: 1000 TP
+              // qAC: 10 AC - 5% for Moc Fee Flow
+              // qACfee: 5% AC
+              // qFeeToken: 0
+              // qACVendorMarkup: 0
+              // qFeeTokenVendorMarkup: 0
+              const args = [tp0, alice, alice, pEth(1000), pEth(9.5), pEth(10 * 0.05), 0, 0, 0, noVendor];
+              await expectEvent(tx, args);
+            });
           });
           describe("AND Pegged Token has been devaluated to 1000", function () {
             /*  
@@ -431,7 +470,8 @@ const redeemTPBehavior = function () {
             => coverage = 20.37
             => pTCac = 1.009
             */
-            beforeEach(async function () {
+            before(async function () {
+              await loadFixture(TP0RedeemedSetup);
               await mocFunctions.pokePrice(TP_0, 1000);
             });
             it("THEN the coverage is 20.37", async function () {
@@ -445,7 +485,8 @@ const redeemTPBehavior = function () {
       });
       describe("AND Pegged Token has been revaluated making lckAC bigger than total AC in the protocol", function () {
         // this test is to check that tx doesn't fail because underflow doing totalACAvailable - lckAC
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(aliceHasDifferentTokeensSetup);
           await mocFunctions.pokePrice(TP_0, "0.00000001");
         });
         it("THEN tx reverts because coverage is below the protected threshold", async function () {
@@ -461,7 +502,8 @@ const redeemTPBehavior = function () {
         let mocFeeFlowPrevACBalance: Balance;
         let mocFeeFlowPrevFeeTokenBalance: Balance;
         let tx: ContractTransaction;
-        beforeEach(async function () {
+        async function aliceHasTokenFeesSetup() {
+          await loadFixture(aliceHasDifferentTokeensSetup);
           // mint FeeToken to alice
           await mocContracts.feeToken.mint(alice, pEth(50));
           await mocContracts.feeToken.connect(await ethers.getSigner(alice)).approve(mocImpl.address, pEth(50));
@@ -470,10 +512,11 @@ const redeemTPBehavior = function () {
           alicePrevFeeTokenBalance = await mocContracts.feeToken.balanceOf(alice);
           mocFeeFlowPrevACBalance = await mocFunctions.acBalanceOf(mocFeeFlowAddress);
           mocFeeFlowPrevFeeTokenBalance = await mocContracts.feeToken.balanceOf(mocFeeFlowAddress);
-        });
+        }
         describe("WHEN alice redeems 23500 TP", function () {
           let alicePrevACBalance: Balance;
-          beforeEach(async function () {
+          before(async function () {
+            await loadFixture(aliceHasTokenFeesSetup);
             alicePrevACBalance = await mocFunctions.assetBalanceOf(alice);
             tx = await mocFunctions.redeemTP({ from: alice, qTP: 23500 });
           });
@@ -512,7 +555,8 @@ const redeemTPBehavior = function () {
         });
         describe("WHEN alice redeems 23500 TP to bob", function () {
           let bobPrevACBalance: Balance;
-          beforeEach(async function () {
+          before(async function () {
+            await loadFixture(aliceHasTokenFeesSetup);
             bobPrevACBalance = await mocFunctions.assetBalanceOf(bob);
             tx = await mocFunctions.redeemTP({ from: alice, to: bob, qTP: 23500 });
           });

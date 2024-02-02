@@ -1,7 +1,8 @@
 import { ethers, upgrades, deployments } from "hardhat";
 import { MocQueue, MocQueue__factory } from "../../../../typechain";
+import { timedDescribe } from "../../../helpers/utils";
 
-describe("Feature: Check MocQueue storage layout compatibility using openzeppelin hardhat upgrade ", () => {
+timedDescribe("Feature: Check MocQueue storage layout compatibility using openzeppelin hardhat upgrade ", () => {
   let mocQueue: MocQueue;
   let mocQueueFactory: any;
   let mocQueueMockFactory: any;

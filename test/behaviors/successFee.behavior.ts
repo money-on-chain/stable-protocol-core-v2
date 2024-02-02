@@ -3,12 +3,19 @@ import { BigNumber } from "@ethersproject/bignumber";
 import { ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
-import { beforeEach } from "mocha";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { assertPrec } from "../helpers/assertHelper";
-import { Balance, pEth, mineUpTo, getNetworkDeployParams } from "../helpers/utils";
+import {
+  Balance,
+  pEth,
+  mineUpTo,
+  getNetworkDeployParams,
+  finalFixturedDescribe,
+  BaseSetupFunction,
+} from "../helpers/utils";
 import { MocCACoinbase, MocCARC20 } from "../../typechain";
 
-const successFeeBehavior = function () {
+const successFeeBehavior = function (setup: BaseSetupFunction) {
   let mocContracts: any;
   let mocFunctions: any;
   let mocImpl: MocCACoinbase | MocCARC20;
@@ -25,9 +32,8 @@ const successFeeBehavior = function () {
   let initializeBeforeBalances: () => Promise<void>;
 
   describe("Feature: success fee distribution", function () {
-    beforeEach(async function () {
-      mocContracts = this.mocContracts;
-      mocFunctions = this.mocFunctions;
+    async function baseSetup() {
+      ({ mocContracts, mocFunctions } = await loadFixture(setup));
       ({ mocImpl } = mocContracts);
       ({ alice } = await getNamedAccounts());
       initializeBeforeBalances = async function () {
@@ -37,19 +43,21 @@ const successFeeBehavior = function () {
           ...[TP_0, TP_1, TP_2].map(i => mocFunctions.tpBalanceOf(i, mocAppreciationBeneficiaryAddress)),
         ]);
       };
-    });
+    }
     describe("GIVEN alice has open positions", function () {
       /*
       nAC = 1000 + 100 + 20 + 10
       lckAC = 130
       */
-      beforeEach(async function () {
+      async function openPositionsSetup() {
+        await loadFixture(baseSetup);
         await mocFunctions.mintTC({ from: alice, qTC: 1000 });
         await Promise.all([23500, 105, 9345.8].map((qTP, i) => mocFunctions.mintTP({ i, from: alice, qTP })));
-      });
+      }
       describe("AND settlement is executed without TP price variations", function () {
         let tx: ContractTransaction;
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(openPositionsSetup);
           await initializeBeforeBalances();
           nextBlockSettlement = await mocImpl.bns();
           await mineUpTo(nextBlockSettlement);
@@ -97,14 +105,17 @@ const successFeeBehavior = function () {
         pTCac = 1130 - 105.02 - 5.66 / 1000 = 1.019
         coverage = 1130 - 5.66 / 105.02 = 10.707
         */
-        beforeEach(async function () {
+        async function TPPricesChangedSetup() {
+          await loadFixture(openPositionsSetup);
           await Promise.all([470, 7.875, 700.935].map((price, i) => mocFunctions.pokePrice(i, price)));
-        });
-        it("THEN TC price is 1.019", async function () {
-          assertPrec("1.019333333333333333", await mocImpl.getPTCac());
-        });
-        it("THEN coverage is 10.707", async function () {
-          assertPrec("10.707936507936507936", await mocImpl.getCglb());
+        }
+        finalFixturedDescribe(TPPricesChangedSetup, "(Assertions)", function () {
+          it("THEN TC price is 1.019", async function () {
+            assertPrec("1.019333333333333333", await mocImpl.getPTCac());
+          });
+          it("THEN coverage is 10.707", async function () {
+            assertPrec("10.707936507936507936", await mocImpl.getCglb());
+          });
         });
         describe("AND settlement is executed having one TP price variations", function () {
           /*
@@ -117,45 +128,48 @@ const successFeeBehavior = function () {
           TP3 Minted to appreciation beneficiary = 0 => remains iuo = -3.33
           */
           let tx: ContractTransaction;
-          beforeEach(async function () {
+          async function settlementExecutedSetup() {
+            await loadFixture(TPPricesChangedSetup);
             nextBlockSettlement = await mocImpl.bns();
             await mineUpTo(nextBlockSettlement);
             tx = await mocImpl.execSettlement();
-          });
-          it("THEN TC price didn't change, it is 1.019", async function () {
-            assertPrec("1.019333333333333333", await mocImpl.getPTCac());
-          });
-          it("THEN coverage didn`t change, it is 10.707", async function () {
-            assertPrec("10.707936507936507936", await mocImpl.getCglb());
-          });
-          it("THEN Moc balance AC decrease 5.66 AC, 10% of mocGain", async function () {
-            const mocActualACBalance = await mocFunctions.acBalanceOf(mocImpl.address);
-            const diff = mocPrevACBalance.sub(mocActualACBalance);
-            assertPrec("5.666666666666666666", diff);
-          });
-          it("THEN Moc appreciation beneficiary TP balance increase 50% for each TP devaluation", async function () {
-            const mocApprecBenefActualTPsBalance = await Promise.all(
-              [TP_0, TP_1, TP_2].map(i => mocFunctions.tpBalanceOf(i, mocAppreciationBeneficiaryAddress)),
-            );
-            [11750, "26.250000000000000001", 0].forEach((increment, i) => {
-              const diff = mocApprecBenefActualTPsBalance[i].sub(mocApprecBenefPrevTPsBalance[i]);
-              assertPrec(increment, diff, `TP index ${i}`);
+          }
+          finalFixturedDescribe(settlementExecutedSetup, "(Assertions)", function () {
+            it("THEN TC price didn't change, it is 1.019", async function () {
+              assertPrec("1.019333333333333333", await mocImpl.getPTCac());
             });
-          });
-          it("THEN Moc Fee Flow AC balance increase 5.66 AC, 10% of mocGain", async function () {
-            const mocFeeFlowActualACBalance = await mocFunctions.acBalanceOf(mocFeeFlowAddress);
-            const diff = mocFeeFlowActualACBalance.sub(mocFeeFlowPrevACBalance);
-            assertPrec("5.666666666666666666", diff);
-          });
-          it("THEN SuccessFeeDistributed event is emitted", async function () {
-            // mocGain: 5.66
-            // tpGain[0]: 11750
-            // tpGain[1]: 26.25
-            // tpGain[2]: 0
-            // tpGain[3]: 0
-            await expect(tx)
-              .to.emit(mocImpl, "SuccessFeeDistributed")
-              .withArgs(pEth("5.666666666666666666"), [pEth(11750), pEth("26.250000000000000001"), 0, 0]);
+            it("THEN coverage didn`t change, it is 10.707", async function () {
+              assertPrec("10.707936507936507936", await mocImpl.getCglb());
+            });
+            it("THEN Moc balance AC decrease 5.66 AC, 10% of mocGain", async function () {
+              const mocActualACBalance = await mocFunctions.acBalanceOf(mocImpl.address);
+              const diff = mocPrevACBalance.sub(mocActualACBalance);
+              assertPrec("5.666666666666666666", diff);
+            });
+            it("THEN Moc appreciation beneficiary TP balance increase 50% for each TP devaluation", async function () {
+              const mocApprecBenefActualTPsBalance = await Promise.all(
+                [TP_0, TP_1, TP_2].map(i => mocFunctions.tpBalanceOf(i, mocAppreciationBeneficiaryAddress)),
+              );
+              [11750, "26.250000000000000001", 0].forEach((increment, i) => {
+                const diff = mocApprecBenefActualTPsBalance[i].sub(mocApprecBenefPrevTPsBalance[i]);
+                assertPrec(increment, diff, `TP index ${i}`);
+              });
+            });
+            it("THEN Moc Fee Flow AC balance increase 5.66 AC, 10% of mocGain", async function () {
+              const mocFeeFlowActualACBalance = await mocFunctions.acBalanceOf(mocFeeFlowAddress);
+              const diff = mocFeeFlowActualACBalance.sub(mocFeeFlowPrevACBalance);
+              assertPrec("5.666666666666666666", diff);
+            });
+            it("THEN SuccessFeeDistributed event is emitted", async function () {
+              // mocGain: 5.66
+              // tpGain[0]: 11750
+              // tpGain[1]: 26.25
+              // tpGain[2]: 0
+              // tpGain[3]: 0
+              await expect(tx)
+                .to.emit(mocImpl, "SuccessFeeDistributed")
+                .withArgs(pEth("5.666666666666666666"), [pEth(11750), pEth("26.250000000000000001"), 0, 0]);
+            });
           });
           describe("AND TPs prices have changed again +50%, -50% and +100% respectively", function () {
             /*
@@ -167,7 +181,8 @@ const successFeeBehavior = function () {
             nACgain = (25 + 0 + (-3.33 + 6.66)) * 0.1 = 2.83
             pTCac = 1124.34 - 104.18 - 2.83 / 1000 = 1.0173
             */
-            beforeEach(async function () {
+            before(async function () {
+              await loadFixture(settlementExecutedSetup);
               await Promise.all([705, "3.9375", 1401.87].map((price, i) => mocFunctions.pokePrice(i, price)));
             });
             it("THEN TC price is 1.0173", async function () {
@@ -186,14 +201,17 @@ const successFeeBehavior = function () {
           pTCac = 1130 - 101.66 - 7 / 1000 = 1.0213
           coverage = 1130 - 7 / 101.66 = 11.04
           */
-          beforeEach(async function () {
+          async function TPPricesChangedAgainSetup() {
+            await loadFixture(TPPricesChangedSetup);
             await Promise.all([705, "3.9375", 1401.87].map((price, i) => mocFunctions.pokePrice(i, price)));
-          });
-          it("THEN TC price is 1.0213", async function () {
-            assertPrec("1.021333333333333333", await mocImpl.getPTCac());
-          });
-          it("THEN coverage is 11.04", async function () {
-            assertPrec("11.045901639344262295", await mocImpl.getCglb());
+          }
+          finalFixturedDescribe(TPPricesChangedAgainSetup, "(Assertions)", function () {
+            it("THEN TC price is 1.0213", async function () {
+              assertPrec("1.021333333333333333", await mocImpl.getPTCac());
+            });
+            it("THEN coverage is 11.04", async function () {
+              assertPrec("11.045901639344262295", await mocImpl.getCglb());
+            });
           });
           describe("AND settlement is executed having two TP price variations", function () {
             /*
@@ -206,7 +224,8 @@ const successFeeBehavior = function () {
             TP3 Minted to appreciation beneficiary = 2336.45
             */
             let tx: ContractTransaction;
-            beforeEach(async function () {
+            before(async function () {
+              await loadFixture(TPPricesChangedAgainSetup);
               nextBlockSettlement = await mocImpl.bns();
               await mineUpTo(nextBlockSettlement);
               tx = await mocImpl.execSettlement();

@@ -3,14 +3,15 @@ import hre, { getNamedAccounts, ethers } from "hardhat";
 import { anyValue } from "@nomicfoundation/hardhat-chai-matchers/withArgs";
 import { ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/types";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { assertPrec } from "../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
-import { Balance, CONSTANTS, getNetworkDeployParams, pEth, tpParams } from "../helpers/utils";
+import { Balance, CONSTANTS, getNetworkDeployParams, pEth, timedDescribe } from "../helpers/utils";
 import { ERC20Mock, MocMultiCollateralGuard } from "../../typechain";
-import { fixtureDeployedMulticollateral } from "./fixture";
+import { fixtureCase1 } from "./fixture";
 
-describe("Feature: multicollateral joint Mint TC and TP operation", function () {
+timedDescribe("Feature: multicollateral joint Mint TC and TP operation", function () {
   let mocFunctions = new Array<any>(3);
   let buckets = new Array<any>(3);
   let tps = new Array<any>(3);
@@ -33,32 +34,10 @@ describe("Feature: multicollateral joint Mint TC and TP operation", function () 
     },
   } = getNetworkDeployParams(hre);
 
-  const bucket1TPsToAdd = [
-    {
-      index: 0,
-      params: { ...tpParams[0], price: tpParams[0].price.div(2) },
-    },
-    {
-      index: 1,
-      params: { ...tpParams[1], price: tpParams[1].price.div(2) },
-    },
-  ];
-  const bucket2TPsToAdd = [
-    {
-      index: 0,
-      params: { ...tpParams[0], price: tpParams[0].price.div(3) },
-    },
-    {
-      index: 2,
-      params: { ...tpParams[2], price: tpParams[2].price.div(3) },
-    },
-  ];
-
   describe("GIVEN 3 Moc implementations", function () {
     before(async function () {
       ({ alice, bob, charlie, vendor } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMulticollateral(3, tpParams, 1, [bucket1TPsToAdd, bucket2TPsToAdd]);
-      const mocContracts = await fixtureDeploy();
+      const mocContracts = await loadFixture(fixtureCase1);
       ({ mocBucketContracts: buckets, mocPeggedTokens: tps, feeToken, mocMultiCollateralGuard } = mocContracts);
       mocFunctions[0] = await mocFunctionsRC20(buckets[0]);
       mocFunctions[1] = await mocFunctionsCoinbase(buckets[1]);

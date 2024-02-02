@@ -6,11 +6,11 @@ import { Address } from "hardhat-deploy/types";
 import { assertPrec } from "../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
-import { Balance, CONSTANTS, getNetworkDeployParams, pEth, tpParams } from "../helpers/utils";
+import { Balance, CONSTANTS, getNetworkDeployParams, pEth, timedDescribe, tpParams } from "../helpers/utils";
 import { ERC20Mock } from "../../typechain";
 import { fixtureDeployedMulticollateral } from "./fixture";
 
-describe("Feature: multicollateral mint Collateral Tokens", function () {
+timedDescribe("Feature: multicollateral mint Collateral Tokens", function () {
   let mocFunctions = new Array<any>(3);
   let buckets = new Array<any>(3);
   let alicePrevACBalance = new Array<Balance>(3);
@@ -32,8 +32,7 @@ describe("Feature: multicollateral mint Collateral Tokens", function () {
   describe("GIVEN 3 Moc implementations deployed with TP0 added on every buckets", function () {
     before(async function () {
       ({ alice, bob, charlie, vendor } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMulticollateral(5, tpParams, 1);
-      const mocContracts = await fixtureDeploy();
+      const mocContracts = await fixtureDeployedMulticollateral(5, tpParams, 1);
       ({ mocBucketContracts: buckets, feeToken } = mocContracts);
       mocFunctions[0] = await mocFunctionsRC20(buckets[0]);
       mocFunctions[1] = await mocFunctionsCoinbase(buckets[1]);

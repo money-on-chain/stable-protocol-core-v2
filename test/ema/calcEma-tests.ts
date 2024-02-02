@@ -4,13 +4,13 @@ import { expect } from "chai";
 import { BigNumber, ContractTransaction } from "ethers";
 import { MocCACoinbase, PriceProviderMock } from "../../typechain";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
-import { mineNBlocks, pEth, getNetworkDeployParams } from "../helpers/utils";
+import { mineNBlocks, pEth, getNetworkDeployParams, timedDescribe } from "../helpers/utils";
 import { assertPrec } from "../helpers/assertHelper";
 import { fixtureDeployedMocCoinbase } from "./../coinbase/fixture";
 
 const { coreParams } = getNetworkDeployParams(hre);
 
-describe("Feature: Ema Calculation", function () {
+timedDescribe("Feature: Ema Calculation", function () {
   let mocContracts: any;
   let mocFunctions: any;
   let mocImpl: MocCACoinbase;

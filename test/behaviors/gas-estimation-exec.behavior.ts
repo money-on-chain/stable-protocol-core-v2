@@ -32,7 +32,8 @@ const gasEstimationExecBehavior = function (tpAmount: number, iterations: number
     gasSummaries[op] = gasData(gasSummaries[op], gasUsedPerOper);
   };
 
-  describe("Feature: queue executing gas estimation per Operation Type", function () {
+  const describeConditional = process.env.GAS_ESTIMATION === "true" ? describe : describe.skip;
+  describeConditional("Feature: queue executing gas estimation per Operation Type", function () {
     beforeEach(async function () {
       mocContracts = this.mocContracts;
       mocFncs = this.mocFunctions;

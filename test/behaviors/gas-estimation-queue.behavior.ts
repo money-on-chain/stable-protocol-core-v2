@@ -31,7 +31,8 @@ const gasEstimationBehavior = function () {
     Object.assign(gasSummaries, { [op]: gasData(gasUsed) });
   };
 
-  describe("Feature: queuing gas estimation", function () {
+  const describeConditional = process.env.GAS_ESTIMATION === "true" ? describe : describe.skip;
+  describeConditional("Feature: queuing gas estimation", function () {
     beforeEach(async function () {
       mocContracts = this.mocContracts;
       mocFunctions = this.mocFunctions;

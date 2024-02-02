@@ -2,22 +2,24 @@ import { ethers, getNamedAccounts } from "hardhat";
 import { expect } from "chai";
 import { ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/types";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { mintTCandTPBehavior } from "../behaviors/mintTCandTP.behavior";
 import { mintTCandTPQueueBehavior } from "../behaviors/queue/mintTCandTPQueue.behavior";
-import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, tpParams } from "../helpers/utils";
+import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, timedDescribe, tpParams } from "../helpers/utils";
 import { MocCACoinbase, MocQueue, MocRC20, NonPayableMock } from "../../typechain";
 import { assertPrec } from "../helpers/assertHelper";
 import { fixtureDeployedMocCoinbase } from "./fixture";
 
-describe("Feature: MocCoinbase mint TC and TP", function () {
+timedDescribe("Feature: MocCoinbase mint TC and TP", function () {
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock", function () {
-    beforeEach(async function () {
+    async function setup() {
       const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, true);
-      this.mocContracts = await fixtureDeploy();
-      this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
-    });
-    mintTCandTPBehavior();
+      const mocContracts = await fixtureDeploy();
+      const mocFunctions = await mocFunctionsCoinbase(mocContracts);
+      return { mocContracts, mocFunctions };
+    }
+    mintTCandTPBehavior(setup);
   });
 
   describe("GIVEN a MocCoinbase implementation deployed behind MocQueue", function () {
@@ -27,41 +29,44 @@ describe("Feature: MocCoinbase mint TC and TP", function () {
     let mocFunctions: any;
     let deployer: Address;
     let feeRecipient: Address;
-    beforeEach(async function () {
+    async function setup() {
       ({ deployer, otherUser: feeRecipient } = await getNamedAccounts());
       const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, false);
-      this.mocContracts = await fixtureDeploy();
-      this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
-      mocFunctions = this.mocFunctions;
+      const mocContracts = await fixtureDeploy();
+      mocFunctions = await mocFunctionsCoinbase(mocContracts);
       ({
         mocImpl,
         mocQueue,
         mocPeggedTokens: [tp],
-      } = this.mocContracts);
-    });
-    mintTCandTPQueueBehavior();
+      } = mocContracts);
+      return { mocContracts, mocFunctions };
+    }
+    mintTCandTPQueueBehavior(setup);
 
     describe("AND a non payable contract", () => {
       let nonPayable: NonPayableMock;
       let operId: OperId;
       const qACSent = pEth(100);
-      beforeEach(async () => {
+      async function nonPayableSetup() {
+        await loadFixture(setup);
         const factory = await ethers.getContractFactory("NonPayableMock");
         nonPayable = await factory.deploy();
-      });
+      }
       describe("WHEN it registers a mintTCandTP operation with exceeded amount of coinbase", () => {
-        beforeEach(async () => {
+        async function registerMintSetup() {
+          await loadFixture(nonPayableSetup);
           operId = await mocQueue.operIdCount();
           // non payable contract registers mintTCandTP operation
           const data = mocImpl.interface.encodeFunctionData("mintTCandTP", [tp.address, pEth(1)]);
           await nonPayable.forward(mocImpl.address, data, {
             value: (await mocQueue.execFee(OperType.mintTCandTP)).add(qACSent),
           });
-        });
+        }
         describe("AND execution is evaluated", () => {
           let execTx: ContractTransaction;
           let prevACBalance: Balance;
-          beforeEach(async () => {
+          before(async () => {
+            await loadFixture(registerMintSetup);
             prevACBalance = await mocFunctions.assetBalanceOf(deployer);
             execTx = await mocQueue.execute(feeRecipient);
           });

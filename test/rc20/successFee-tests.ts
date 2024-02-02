@@ -1,15 +1,16 @@
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { successFeeBehavior } from "../behaviors/successFee.behavior";
-import { tpParams } from "../helpers/utils";
+import { timedDescribe, tpParams } from "../helpers/utils";
 import { fixtureDeployedMocRC20 } from "./fixture";
 
-describe("Feature: MocCR20 success fee distribution", function () {
+timedDescribe("Feature: MocCR20 success fee distribution", function () {
   describe("GIVEN a MocCR20 implementation deployed with mocQueueMock", function () {
-    beforeEach(async function () {
+    async function setup() {
       const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, true);
-      this.mocContracts = await fixtureDeploy();
-      this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
-    });
-    successFeeBehavior();
+      const mocContracts = await fixtureDeploy();
+      const mocFunctions = await mocFunctionsRC20(mocContracts);
+      return { mocContracts, mocFunctions };
+    }
+    successFeeBehavior(setup);
   });
 });
