@@ -2,22 +2,24 @@ import { ethers, getNamedAccounts } from "hardhat";
 import { expect } from "chai";
 import { ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/types";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { swapTCforTPQueueBehavior } from "../behaviors/queue/swapTCforTPQueue.behavior";
 import { swapTCforTPBehavior } from "../behaviors/swapTCforTP.behavior";
-import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, tpParams } from "../helpers/utils";
+import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, timedDescribe, tpParams } from "../helpers/utils";
 import { MocCACoinbase, MocMultiCollateralGuard, MocQueue, MocRC20, NonPayableMock } from "../../typechain";
 import { assertPrec } from "../helpers/assertHelper";
 import { fixtureDeployedMocCoinbase } from "./fixture";
 
-describe("Feature: MocCoinbase swap TC for TP", function () {
+timedDescribe("Feature: MocCoinbase swap TC for TP", function () {
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock", function () {
-    beforeEach(async function () {
+    async function setup() {
       const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, true);
-      this.mocContracts = await fixtureDeploy();
-      this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
-    });
-    swapTCforTPBehavior();
+      const mocContracts = await fixtureDeploy();
+      const mocFunctions = await mocFunctionsCoinbase(mocContracts);
+      return { mocContracts, mocFunctions };
+    }
+    swapTCforTPBehavior(setup);
   });
 
   describe("GIVEN a MocCoinbase implementation deployed behind MocQueue", function () {
@@ -29,32 +31,34 @@ describe("Feature: MocCoinbase swap TC for TP", function () {
     let mocFunctions: any;
     let deployer: Address;
     let feeRecipient: Address;
-    beforeEach(async function () {
+    async function setup() {
       ({ deployer, otherUser: feeRecipient } = await getNamedAccounts());
       const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, false);
-      this.mocContracts = await fixtureDeploy();
-      this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
-      mocFunctions = this.mocFunctions;
+      const mocContracts = await fixtureDeploy();
+      mocFunctions = await mocFunctionsCoinbase(mocContracts);
       ({
         mocImpl,
         mocQueue,
         mocMultiCollateralGuard,
         mocCollateralToken,
         mocPeggedTokens: [tp],
-      } = this.mocContracts);
-    });
-    swapTCforTPQueueBehavior();
+      } = mocContracts);
+      return { mocContracts, mocFunctions };
+    }
+    swapTCforTPQueueBehavior(setup);
 
     describe("AND a non payable contract", () => {
       let nonPayable: NonPayableMock;
       let operId: OperId;
       const qACSent = pEth(100);
-      beforeEach(async () => {
+      async function nonPayableSetup() {
+        await loadFixture(setup);
         const factory = await ethers.getContractFactory("NonPayableMock");
         nonPayable = await factory.deploy();
-      });
+      }
       describe("WHEN it registers a swapTCforTP operation with exceeded amount of coinbase", () => {
-        beforeEach(async () => {
+        async function registerSwapTCForTPSetup() {
+          await loadFixture(nonPayableSetup);
           // mint TC to non payable contract
           await mocFunctions.mintTC({ from: deployer, to: nonPayable.address, qTC: 1000 });
           // non payable contract sends TC approval to Moc
@@ -67,12 +71,13 @@ describe("Feature: MocCoinbase swap TC for TP", function () {
           await nonPayable.forward(mocImpl.address, data, {
             value: (await mocQueue.execFee(OperType.swapTCforTP)).add(qACSent),
           });
-        });
+        }
         describe("AND execution is evaluated", () => {
           let execTx: ContractTransaction;
           let prevTCBalance: Balance;
           let prevACBalance: Balance;
-          beforeEach(async () => {
+          before(async function () {
+            await loadFixture(registerSwapTCForTPSetup);
             prevTCBalance = await mocFunctions.tcBalanceOf(nonPayable.address);
             prevACBalance = await mocFunctions.assetBalanceOf(deployer);
             execTx = await mocMultiCollateralGuard.execute(feeRecipient);

@@ -2,9 +2,9 @@ import { expect } from "chai";
 import hre, { deployments, ethers, getNamedAccounts } from "hardhat";
 import { Contract } from "ethers";
 import { MocQueue, MocQueueMock, MocQueueMock__factory, MocQueue__factory } from "../../../../typechain";
-import { deployAeropagusGovernor, ERRORS, getNetworkDeployParams } from "../../../helpers/utils";
+import { deployAeropagusGovernor, ERRORS, getNetworkDeployParams, timedDescribe } from "../../../helpers/utils";
 
-describe("Feature: MocQueue Upgradeability UUPS", () => {
+timedDescribe("Feature: MocQueue Upgradeability UUPS", () => {
   let mocQueue: MocQueue;
   let mocQueueAsQueueMock: MocQueueMock;
   let mocQueueMockImpl: Contract;

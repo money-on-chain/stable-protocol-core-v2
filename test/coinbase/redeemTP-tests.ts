@@ -6,18 +6,19 @@ import { MocCACoinbase, MocMultiCollateralGuard, MocQueue, MocRC20, NonPayableMo
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { redeemTPBehavior } from "../behaviors/redeemTP.behavior";
 import { redeemTPQueueBehavior } from "../behaviors/queue/redeemTPQueue.behavior";
-import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, tpParams } from "../helpers/utils";
+import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, timedDescribe, tpParams } from "../helpers/utils";
 import { assertPrec } from "../helpers/assertHelper";
 import { fixtureDeployedMocCoinbase } from "./fixture";
 
-describe("Feature: MocCoinbase redeem TP", function () {
+timedDescribe("Feature: MocCoinbase redeem TP", function () {
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock", function () {
-    beforeEach(async function () {
+    async function setup() {
       const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, true);
-      this.mocContracts = await fixtureDeploy();
-      this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
-    });
-    redeemTPBehavior();
+      const mocContracts = await fixtureDeploy();
+      const mocFunctions = await mocFunctionsCoinbase(mocContracts);
+      return { mocContracts, mocFunctions };
+    }
+    redeemTPBehavior(setup);
   });
 
   describe("GIVEN a MocCoinbase implementation deployed behind MocQueue", function () {

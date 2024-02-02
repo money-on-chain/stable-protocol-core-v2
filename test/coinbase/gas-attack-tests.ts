@@ -4,7 +4,7 @@ import { expect } from "chai";
 import { Address } from "hardhat-deploy/types";
 import { FallbackMock, MocCACoinbase, MocQueue, MocRC20 } from "../../typechain";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
-import { ERROR_SELECTOR, OperId, OperType, pEth, tpParams } from "../helpers/utils";
+import { ERROR_SELECTOR, OperId, OperType, pEth, timedDescribe, tpParams } from "../helpers/utils";
 import { getNetworkDeployParams } from "../../scripts/utils";
 import { fixtureDeployedMocCoinbase } from "./fixture";
 
@@ -12,7 +12,7 @@ const { transferMaxGas } = getNetworkDeployParams(hre).coreParams;
 const emitEventGasCost = 1100;
 const maxIterations = Math.trunc(transferMaxGas! / emitEventGasCost) + 1;
 
-describe("Feature: MocCoinbase gas attack", function () {
+timedDescribe("Feature: MocCoinbase gas attack", function () {
   describe("GIVEN a MocCoinbase implementation deployed behind MocQueue", () => {
     let mocImpl: MocCACoinbase;
     let mocCollateralToken: MocRC20;

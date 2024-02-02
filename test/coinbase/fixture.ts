@@ -20,23 +20,20 @@ import {
 } from "../../typechain";
 import { deployAndAddPeggedTokens, pEth, deployMocQueue } from "../helpers/utils";
 
+export type MoCCoinbaseContracts = {
+  mocImpl: MocCACoinbase;
+  mocCollateralToken: MocRC20;
+  mocPeggedTokens: MocRC20[];
+  priceProviders: PriceProviderMock[];
+  feeToken: ERC20Mock;
+  feeTokenPriceProvider: PriceProviderMock;
+  mocQueue: MocQueue;
+  mocMultiCollateralGuard: MocMultiCollateralGuard;
+  maxAbsoluteOpProvider: DataProviderMock;
+  maxOpDiffProvider: DataProviderMock;
+};
 export const fixtureDeployedMocCoinbase = memoizee(
-  (
-    amountPegTokens: number,
-    tpParams?: any,
-    useMockQueue?: boolean,
-  ): (() => Promise<{
-    mocImpl: MocCACoinbase;
-    mocCollateralToken: MocRC20;
-    mocPeggedTokens: MocRC20[];
-    priceProviders: PriceProviderMock[];
-    feeToken: ERC20Mock;
-    feeTokenPriceProvider: PriceProviderMock;
-    mocQueue: MocQueue;
-    mocMultiCollateralGuard: MocMultiCollateralGuard;
-    maxAbsoluteOpProvider: DataProviderMock;
-    maxOpDiffProvider: DataProviderMock;
-  }>) => {
+  (amountPegTokens: number, tpParams?: any, useMockQueue?: boolean): (() => Promise<MoCCoinbaseContracts>) => {
     return deployments.createFixture(async ({ ethers }) => {
       await deployments.fixture();
       const signer = ethers.provider.getSigner();

@@ -4,12 +4,12 @@ import { Address } from "hardhat-deploy/types";
 import { ContractTransaction } from "ethers";
 import { fixtureDeployedMocCoinbase } from "../../coinbase/fixture";
 import { GovernorMock, MocCACoinbase, GovernorMock__factory } from "../../../typechain";
-import { ERRORS, pEth } from "../../helpers/utils";
+import { ERRORS, pEth, timedDescribe } from "../../helpers/utils";
 import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
 
 const fixtureDeploy = fixtureDeployedMocCoinbase(2);
 
-describe("Feature: Verify pausing mechanism and restrictions", () => {
+timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
   let mocContracts: any;
   let mocFunctions: any;
   let mocImpl: MocCACoinbase;

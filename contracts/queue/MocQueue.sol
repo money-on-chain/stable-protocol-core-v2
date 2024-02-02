@@ -676,13 +676,18 @@ contract MocQueue is MocQueueExecFees {
      * @notice Executes redeem TC and TP handling any error
      * @param operId_ operation id
      * @param combinedCglb_ combined coverage of all the buckets
+     * @param combinedCtargemaCA_ combined target coverage of all the buckets
      * @return executed true if the Operations was executed
      *
      * May emit {TCandTPRedeemed, OperationError, UnhandledError} events
      */
-    function _executeRedeemTCandTP(uint256 operId_, uint256 combinedCglb_) internal virtual returns (bool executed) {
+    function _executeRedeemTCandTP(
+        uint256 operId_,
+        uint256 combinedCglb_,
+        uint256 combinedCtargemaCA_
+    ) internal virtual returns (bool executed) {
         MocCore.RedeemTCandTPParams memory params = operationsRedeemTCandTP[operId_];
-        try mocOperations.execRedeemTCandTP(params, combinedCglb_) returns (
+        try mocOperations.execRedeemTCandTP(params, combinedCglb_, combinedCtargemaCA_) returns (
             uint256 _qACRedeemed,
             uint256 _qTPRedeemed,
             uint256,
@@ -891,7 +896,8 @@ contract MocQueue is MocQueueExecFees {
             executed = _executeMintTCandTP(operId_, combinedCglb);
             executionFee = execFee[OperType.mintTCandTP];
         } else if (operInfo.operType == OperType.redeemTCandTP) {
-            executed = _executeRedeemTCandTP(operId_, combinedCglb);
+            uint256 combinedCtargemaCA = mocMultiCollateralGuard.calcCombinedCtargemaCA(normalizationFactors_);
+            executed = _executeRedeemTCandTP(operId_, combinedCglb, combinedCtargemaCA);
             executionFee = execFee[OperType.redeemTCandTP];
         } else if (operInfo.operType == OperType.swapTCforTP) {
             uint256 realTCAvailableToRedeem = mocMultiCollateralGuard.calcRealTCAvailableToRedeem(

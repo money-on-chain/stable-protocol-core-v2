@@ -5,19 +5,20 @@ import { Address } from "hardhat-deploy/types";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { redeemTCandTPBehavior } from "../behaviors/redeemTCandTP.behavior";
 import { redeemTCandTPQueueBehavior } from "../behaviors/queue/redeemTCandTPQueue.behavior";
-import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, tpParams } from "../helpers/utils";
+import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, timedDescribe, tpParams } from "../helpers/utils";
 import { MocCACoinbase, MocMultiCollateralGuard, MocQueue, MocRC20, NonPayableMock } from "../../typechain";
 import { assertPrec } from "../helpers/assertHelper";
 import { fixtureDeployedMocCoinbase } from "./fixture";
 
-describe("Feature: MocCoinbase redeem TC and TP", function () {
+timedDescribe("Feature: MocCoinbase redeem TC and TP", function () {
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock", function () {
-    beforeEach(async function () {
+    async function setup() {
       const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, true);
-      this.mocContracts = await fixtureDeploy();
-      this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
-    });
-    redeemTCandTPBehavior();
+      const mocContracts = await fixtureDeploy();
+      const mocFunctions = await mocFunctionsCoinbase(mocContracts);
+      return { mocContracts, mocFunctions };
+    }
+    redeemTCandTPBehavior(setup);
   });
   describe("GIVEN a MocCoinbase implementation deployed behind MocQueue", function () {
     let mocImpl: MocCACoinbase;
@@ -60,12 +61,12 @@ describe("Feature: MocCoinbase redeem TC and TP", function () {
           let data = mocCollateralToken.interface.encodeFunctionData("approve", [mocImpl.address, pEth(1)]);
           await nonPayable.forward(mocCollateralToken.address, data);
           // non payable contract sends TP approval to Moc
-          data = tp.interface.encodeFunctionData("approve", [mocImpl.address, pEth(1)]);
+          data = tp.interface.encodeFunctionData("approve", [mocImpl.address, pEth(100)]);
           await nonPayable.forward(tp.address, data);
 
           operId = await mocQueue.operIdCount();
           // non payable contract registers redeemTCandTP operation
-          data = mocImpl.interface.encodeFunctionData("redeemTCandTP", [tp.address, pEth(1), pEth(1), 0]);
+          data = mocImpl.interface.encodeFunctionData("redeemTCandTP", [tp.address, pEth(1), pEth(100), 0]);
           await nonPayable.forward(mocImpl.address, data, { value: await mocQueue.execFee(OperType.redeemTCandTP) });
         });
         describe("AND execution is evaluated", () => {
@@ -84,7 +85,7 @@ describe("Feature: MocCoinbase redeem TC and TP", function () {
             assertPrec(prevTCBalance.add(pEth(1)), await mocFunctions.tcBalanceOf(nonPayable.address));
           });
           it("THEN TP is returned", async () => {
-            assertPrec(prevTPBalance.add(pEth(1)), await mocFunctions.tpBalanceOf(0, nonPayable.address));
+            assertPrec(prevTPBalance.add(pEth(100)), await mocFunctions.tpBalanceOf(0, nonPayable.address));
           });
         });
       });

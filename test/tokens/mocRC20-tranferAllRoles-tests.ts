@@ -3,9 +3,17 @@ import { expect } from "chai";
 import { SignerWithAddress } from "@nomiclabs/hardhat-ethers/signers";
 import { Address } from "hardhat-deploy/types";
 import { MocTC } from "../../typechain";
-import { BURNER_ROLE, DEFAULT_ADMIN_ROLE, MINTER_ROLE, PAUSER_ROLE, deployAndInitTC, ERRORS } from "../helpers/utils";
+import {
+  BURNER_ROLE,
+  DEFAULT_ADMIN_ROLE,
+  MINTER_ROLE,
+  PAUSER_ROLE,
+  deployAndInitTC,
+  ERRORS,
+  timedDescribe,
+} from "../helpers/utils";
 
-describe("Feature: Moc Tokens roles can be transferred by transferAllRoles", () => {
+timedDescribe("Feature: Moc Tokens roles can be transferred by transferAllRoles", () => {
   let token: MocTC;
   let deployer: Address, alice: Address, roleAdmin: Address;
   let aliceSigner: SignerWithAddress;

@@ -143,21 +143,34 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
     }
 
     /**
+     * @notice If time, updates the EMA for all the Pegged Token prices for all the buckets.
+     * @param buckets_ buckets array
+     */
+    function _updatesCtargemaCA(MocOperations[] memory buckets_) internal {
+        for (uint256 j = 0; j < buckets_.length; j = unchecked_inc(j)) {
+            buckets_[j].updateEmas();
+        }
+    }
+
+    /**
      * @notice gets all buckets target coverage adjusted by Ema
      *  combinedCtargemaCA = (Σ ctargemaCA(i) * lckACNormalized(i)) / Σ lckACNormalized(i)
+     * @param buckets_ buckets array
+     * @param normalizationFactors_ normalization factors array
      * @return combinedCtargemaCA combined ctargemaCA [PREC]
      */
-    function getCombinedCtargemaCA() external view returns (uint256 combinedCtargemaCA) {
-        MocOperations[] memory bucketsArray = buckets;
-        uint256[] memory normalizationFactors = getNormalizationFactors();
+    function _calcCombinedCtargemaCA(
+        MocOperations[] memory buckets_,
+        uint256[] memory normalizationFactors_
+    ) internal view returns (uint256 combinedCtargemaCA) {
         uint256 num;
         uint256 den;
-        for (uint256 j = 0; j < bucketsArray.length; j = unchecked_inc(j)) {
-            MocOperations bucket = bucketsArray[j];
+        for (uint256 j = 0; j < buckets_.length; j = unchecked_inc(j)) {
+            MocOperations bucket = buckets_[j];
             uint256 bucketLckAC = bucket.getLckAC();
             uint256 ctargemaCA = bucket.calcCtargemaCA();
             // [PREC] = [N] * [PREC]
-            uint256 lckACNormalized = bucketLckAC * normalizationFactors[j];
+            uint256 lckACNormalized = bucketLckAC * normalizationFactors_[j];
             // [PREC]² = [PREC] + [PREC] * [PREC]
             num += ctargemaCA * lckACNormalized;
             // [PREC] = [PREC] + [PREC]
@@ -166,6 +179,30 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
         // [PREC] = [PREC]² / [PREC]
         combinedCtargemaCA = num / den;
         return combinedCtargemaCA;
+    }
+
+    /**
+     * @notice If time, updates the EMAs and calcs all buckets target coverage adjusted by Ema
+     *  combinedCtargemaCA = (Σ ctargemaCA(i) * lckACNormalized(i)) / Σ lckACNormalized(i)
+     * @param normalizationFactors_ normalization factors array
+     * @return combinedCtargemaCA combined ctargemaCA [PREC]
+     */
+    function calcCombinedCtargemaCA(
+        uint256[] memory normalizationFactors_
+    ) external returns (uint256 combinedCtargemaCA) {
+        MocOperations[] memory bucketsArray = buckets;
+        _updatesCtargemaCA(bucketsArray);
+        return _calcCombinedCtargemaCA(bucketsArray, normalizationFactors_);
+    }
+
+    /**
+     * @notice gets all buckets target coverage adjusted by Ema
+     *  combinedCtargemaCA = (Σ ctargemaCA(i) * lckACNormalized(i)) / Σ lckACNormalized(i)
+     * @return combinedCtargemaCA combined ctargemaCA [PREC]
+     */
+
+    function getCombinedCtargemaCA() public view returns (uint256 combinedCtargemaCA) {
+        return _calcCombinedCtargemaCA(buckets, getNormalizationFactors());
     }
 
     /**
@@ -180,7 +217,7 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
         uint256[] memory normalizationFactors_
     ) public view returns (uint256 realTCAvailableToRedeem) {
         MocOperations[] memory bucketsArray = buckets;
-        int256 localTCAvailableToRedeemSigned;
+        uint256 localTCAvailableToRedeem;
         int256 lckACemaAdjustedSigned;
         uint256 pTCacNormalized;
         // TODO: in an bulk execution scenario, only one bucket at a time would change. Optimize caching values
@@ -189,16 +226,17 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
             // [PREC]² = [PREC] * [PREC]
             lckACemaAdjustedSigned += bucket.getLckACemaAdjusted() * int256(normalizationFactors_[j]);
             if (bucket == bucket_) {
-                localTCAvailableToRedeemSigned = bucket.getTCAvailableToRedeem();
+                localTCAvailableToRedeem = bucket.getTCAvailableToRedeem();
+                if (localTCAvailableToRedeem == 0) return 0;
                 // [PREC]² = [PREC] * [PREC]
                 pTCacNormalized = bucket.getPTCac() * normalizationFactors_[j];
             }
         }
-        if (lckACemaAdjustedSigned <= 0 || localTCAvailableToRedeemSigned <= 0) return 0;
+        if (lckACemaAdjustedSigned <= 0) return 0;
         // [N] = [PREC]² / [PREC]²
         realTCAvailableToRedeem = uint256(lckACemaAdjustedSigned) / pTCacNormalized;
         // [N]
-        return Math.min(realTCAvailableToRedeem, uint256(localTCAvailableToRedeemSigned));
+        return Math.min(realTCAvailableToRedeem, localTCAvailableToRedeem);
     }
 
     /**

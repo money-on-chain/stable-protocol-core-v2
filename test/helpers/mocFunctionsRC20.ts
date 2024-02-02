@@ -1,7 +1,7 @@
 // @ts-nocheck
 import hre, { ethers } from "hardhat";
 import { getNetworkDeployParams } from "../../scripts/utils";
-import { pEth } from "./utils";
+import { MoCFunctions, pEth } from "./utils";
 import { mocFunctionsCommons, tBalanceOf } from "./mocFunctionsCommons";
 import { assertPrec } from "./assertHelper";
 
@@ -193,7 +193,7 @@ export const mocFunctionsRC20 = async ({
   mocCollateralToken,
   mocPeggedTokens,
   priceProviders,
-}) => {
+}): Promise<MoCFunctions> => {
   const { execFeeParams: execFee } = getNetworkDeployParams(hre).queueParams;
   const commonFncs = await mocFunctionsCommons({
     mocImpl,

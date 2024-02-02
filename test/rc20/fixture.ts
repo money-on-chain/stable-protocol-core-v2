@@ -22,26 +22,24 @@ import {
 } from "../../typechain";
 import { deployAndAddPeggedTokens, pEth, deployMocQueue } from "../helpers/utils";
 
+export type MoCRC20Contracts = {
+  mocImpl: MocCARC20;
+  mocCollateralToken: MocRC20;
+  mocPeggedTokens: MocRC20[];
+  priceProviders: PriceProviderMock[];
+  collateralAsset: ERC20Mock;
+  mocCoreExpansion: MocCoreExpansion;
+  mocVendors: MocVendors;
+  feeToken: ERC20Mock;
+  feeTokenPriceProvider: PriceProviderMock;
+  mocQueue: MocQueue;
+  mocMultiCollateralGuard: MocMultiCollateralGuard;
+  maxAbsoluteOpProvider: DataProviderMock;
+  maxOpDiffProvider: DataProviderMock;
+};
+
 export const fixtureDeployedMocRC20 = memoizee(
-  (
-    amountPegTokens: number,
-    tpParams?: any,
-    useMockQueue?: boolean,
-  ): (() => Promise<{
-    mocImpl: MocCARC20;
-    mocCollateralToken: MocRC20;
-    mocPeggedTokens: MocRC20[];
-    priceProviders: PriceProviderMock[];
-    collateralAsset: ERC20Mock;
-    mocCoreExpansion: MocCoreExpansion;
-    mocVendors: MocVendors;
-    feeToken: ERC20Mock;
-    feeTokenPriceProvider: PriceProviderMock;
-    mocQueue: MocQueue;
-    mocMultiCollateralGuard: MocMultiCollateralGuard;
-    maxAbsoluteOpProvider: DataProviderMock;
-    maxOpDiffProvider: DataProviderMock;
-  }>) => {
+  (amountPegTokens: number, tpParams?: any, useMockQueue?: boolean): (() => Promise<MoCRC20Contracts>) => {
     return deployments.createFixture(async ({ ethers }) => {
       await deployments.fixture();
       const signer = ethers.provider.getSigner();

@@ -2,10 +2,10 @@ import { ethers, getNamedAccounts } from "hardhat";
 import { expect } from "chai";
 import { Address } from "hardhat-deploy/types";
 import { GovernorMock, GovernorMock__factory, MocMultiCollateralGuard } from "../../typechain";
-import { DEFAULT_ADMIN_ROLE, ERRORS, MINTER_ROLE } from "../helpers/utils";
+import { DEFAULT_ADMIN_ROLE, ERRORS, MINTER_ROLE, timedDescribe } from "../helpers/utils";
 import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 
-describe("Feature: MocMultiCollateralGuard Role Access restrictions", () => {
+timedDescribe("Feature: MocMultiCollateralGuard Role Access restrictions", () => {
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let governorMock: GovernorMock;
   let otherUser: Address;

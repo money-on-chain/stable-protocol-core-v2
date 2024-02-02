@@ -1,9 +1,9 @@
 import { ethers, upgrades } from "hardhat";
 import { Contract } from "ethers";
 import { fixtureDeployedMocRC20 } from "../../../rc20/fixture";
-import { tpParams } from "../../../helpers/utils";
+import { timedDescribe, tpParams } from "../../../helpers/utils";
 
-describe("Feature: Check MocCARC20 storage layout compatibility using openzeppelin hardhat upgrade ", () => {
+timedDescribe("Feature: Check MocCARC20 storage layout compatibility using openzeppelin hardhat upgrade ", () => {
   let mocProxy: Contract;
   describe("GIVEN a MocCARC20 Proxy is deployed", () => {
     before(async () => {

@@ -3,11 +3,11 @@ import { ethers } from "hardhat";
 import { Address } from "hardhat-deploy/types";
 import { fixtureDeployedMocCoinbase } from "../../coinbase/fixture";
 import { GovernorMock, GovernorMock__factory, MocCACoinbase } from "../../../typechain";
-import { ERRORS } from "../../helpers/utils";
+import { ERRORS, timedDescribe } from "../../helpers/utils";
 
 const fixtureDeploy = fixtureDeployedMocCoinbase(1);
 
-describe("Feature: Verify all MocCore config settings are protected by governance", () => {
+timedDescribe("Feature: Verify all MocCore config settings are protected by governance", () => {
   let mocProxy: MocCACoinbase;
   let governorMock: GovernorMock;
   let mockAddress: Address;

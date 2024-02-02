@@ -2,7 +2,7 @@
 import hre, { ethers } from "hardhat";
 import { BigNumber } from "ethers";
 import { getNetworkDeployParams } from "../../scripts/utils";
-import { ethersGetBalance, pEth } from "./utils";
+import { MoCFunctions, ethersGetBalance, pEth } from "./utils";
 import { mocFunctionsCommons } from "./mocFunctionsCommons";
 import { assertPrec } from "./assertHelper";
 
@@ -206,7 +206,7 @@ export const mocFunctionsCoinbase = async ({
   mocCollateralToken,
   mocPeggedTokens,
   priceProviders,
-}) => {
+}): Promise<MoCFunctions> => {
   const { execFeeParams: execFee } = getNetworkDeployParams(hre).queueParams;
   const commonFncs = await mocFunctionsCommons({
     mocImpl,

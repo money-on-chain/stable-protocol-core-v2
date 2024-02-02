@@ -2,11 +2,11 @@ import { ethers, getNamedAccounts } from "hardhat";
 import { expect } from "chai";
 import { Address } from "hardhat-deploy/types";
 import { MocMultiCollateralGuard, ReentrancyAttackerMock } from "../../typechain";
-import { ERRORS, EXECUTOR_ROLE, tpParams } from "../helpers/utils";
+import { ERRORS, EXECUTOR_ROLE, timedDescribe, tpParams } from "../helpers/utils";
 import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 
-describe("Feature: mocMultiCollateralGuard reentrance tests", () => {
+timedDescribe("Feature: mocMultiCollateralGuard reentrance tests", () => {
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let mocContracts: any;
   let mocFunctions: any;

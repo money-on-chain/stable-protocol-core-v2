@@ -18,10 +18,11 @@ import {
   tpParamsDefault,
   deployAeropagusGovernor,
   tpParams,
+  timedDescribe,
 } from "../../helpers/utils";
 import { deployChangerClosure } from "./addPeggedTokenChanger-test";
 
-describe("Feature: Governance protected Pegged Token edition ", () => {
+timedDescribe("Feature: Governance protected Pegged Token edition ", () => {
   let mocProxy: MocCACoinbase;
   let governor: Contract;
   let changeContract: EditPeggedTokenChangerTemplate;

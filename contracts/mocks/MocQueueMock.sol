@@ -69,11 +69,15 @@ contract MocQueueMock is MocQueue, UpgradableMock {
         return true;
     }
 
-    function _executeRedeemTCandTP(uint256 operId_, uint256 combinedCglb_) internal override returns (bool executed) {
+    function _executeRedeemTCandTP(
+        uint256 operId_,
+        uint256 combinedCglb_,
+        uint256 realCtargemaCA_
+    ) internal override returns (bool executed) {
         MocCore.RedeemTCandTPParams memory params = operationsRedeemTCandTP[operId_];
         delete operationsRedeemTCandTP[operId_];
         (uint256 _qACRedeemed, uint256 _qTPRedeemed, , MocCore.FeeCalcs memory _feeCalcs) = mocOperations
-            .execRedeemTCandTP(params, combinedCglb_);
+            .execRedeemTCandTP(params, combinedCglb_, realCtargemaCA_);
         _onDeferredTCandTPRedeemed(operId_, params, _qTPRedeemed, _qACRedeemed, _feeCalcs);
         return true;
     }

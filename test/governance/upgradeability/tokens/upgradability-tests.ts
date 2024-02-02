@@ -11,9 +11,9 @@ import {
   MocTcMock__factory,
 } from "../../../../typechain";
 import { fixtureDeployedMocCoinbase } from "../../../coinbase/fixture";
-import { deployAeropagusGovernor, ERRORS, tpParams } from "../../../helpers/utils";
+import { deployAeropagusGovernor, ERRORS, timedDescribe, tpParams } from "../../../helpers/utils";
 
-describe("Feature: MocRC20 Upgradeability UUPS", () => {
+timedDescribe("Feature: MocRC20 Upgradeability UUPS", () => {
   let mocTCProxy: MocRC20;
   let mocImpl: MocCACoinbase;
   let mocQueue: MocQueue;

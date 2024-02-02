@@ -2,12 +2,21 @@ import hre, { getNamedAccounts, ethers } from "hardhat";
 import { BigNumber, ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
-import { beforeEach } from "mocha";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { assertPrec } from "../helpers/assertHelper";
-import { Balance, ERRORS, pEth, CONSTANTS, expectEventFor, getNetworkDeployParams } from "../helpers/utils";
+import {
+  Balance,
+  ERRORS,
+  pEth,
+  CONSTANTS,
+  expectEventFor,
+  getNetworkDeployParams,
+  finalFixturedDescribe,
+  BaseSetupFunction,
+} from "../helpers/utils";
 import { MocCACoinbase, MocCARC20 } from "../../typechain";
 
-const mintTCandTPBehavior = function () {
+const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
   let mocContracts: any;
   let mocFunctions: any;
   let mocImpl: MocCACoinbase | MocCARC20;
@@ -30,15 +39,14 @@ const mintTCandTPBehavior = function () {
   } = getNetworkDeployParams(hre);
 
   describe("Feature: joint Mint TC and TP operation", function () {
-    beforeEach(async function () {
-      mocContracts = this.mocContracts;
-      mocFunctions = this.mocFunctions;
+    async function baseSetup() {
+      ({ mocContracts, mocFunctions } = await loadFixture(setup));
       ({ mocImpl } = mocContracts);
       ({ alice, bob, vendor } = await getNamedAccounts());
       expectEvent = expectEventFor(mocContracts, "TCandTPMinted");
       assertACResult = mocFunctions.assertACResult(mintTCandTPExecFee);
       tps = mocContracts.mocPeggedTokens.map((it: any) => it.address);
-    });
+    }
     describe("GIVEN the protocol is empty", function () {
       describe("WHEN alice asks for 2350 TP using mintTCandTP", function () {
         /*
@@ -51,7 +59,8 @@ const mintTCandTPBehavior = function () {
           qAC = 45.41 AC + 10 AC + 8% for Moc Fee Flow
           coverage = (0 + 55.41) / 10  
         */
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(baseSetup);
           tx = await mocFunctions.mintTCandTP({ from: alice, qTP: 2350 });
         });
         it("THEN coverage goes to 5.54, ctargemaTP 0 value", async function () {
@@ -86,18 +95,23 @@ const mintTCandTPBehavior = function () {
       });
     });
     describe("GIVEN alice has 3000 TC, 23500 TP 0", function () {
-      beforeEach(async function () {
+      async function aliceHasTCAndTPSetup() {
+        await loadFixture(baseSetup);
         await mocFunctions.mintTC({ from: alice, qTC: 3000 });
         await mocFunctions.mintTP({ from: alice, qTP: 23500 });
-      });
-      describe("WHEN alice sends 59.84(less amount) AC to mint 2350 TP", function () {
-        it("THEN tx reverts because the amount of AC is insufficient", async function () {
-          await expect(
-            mocFunctions.mintTCandTP({ from: alice, qTP: 2350, qACmax: "59.847198641765704575" }),
-          ).to.be.revertedWithCustomError(mocImpl, ERRORS.INSUFFICIENT_QAC_SENT);
-        });
-      });
-      describe("WHEN alice tries to mint 1 wei TP", function () {
+      }
+      finalFixturedDescribe(
+        aliceHasTCAndTPSetup,
+        "WHEN alice sends 59.84(less amount) AC to mint 2350 TP",
+        function () {
+          it("THEN tx reverts because the amount of AC is insufficient", async function () {
+            await expect(
+              mocFunctions.mintTCandTP({ from: alice, qTP: 2350, qACmax: "59.847198641765704575" }),
+            ).to.be.revertedWithCustomError(mocImpl, ERRORS.INSUFFICIENT_QAC_SENT);
+          });
+        },
+      );
+      finalFixturedDescribe(aliceHasTCAndTPSetup, "WHEN alice tries to mint 1 wei TP", function () {
         it("THEN tx reverts because the amount of TP is too low and out of precision", async function () {
           await expect(
             mocFunctions.mintTCandTP({ from: alice, qTP: 1, applyPrecision: false }),
@@ -120,7 +134,8 @@ const mintTCandTPBehavior = function () {
         let alicePrevACBalance: Balance;
         let mocPrevACBalance: Balance;
         let mocFeeFlowPrevACBalance: Balance;
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(aliceHasTCAndTPSetup);
           [
             tcPriceBefore,
             alicePrevTCBalance,
@@ -224,7 +239,8 @@ const mintTCandTPBehavior = function () {
         qAC = 45.4 AC + 10 AC + 8% for Moc Fee Flow
         coverage = (3100 + 54.4) / 110  
         */
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(aliceHasTCAndTPSetup);
           tx = await mocFunctions.mintTCandTP({ from: alice, to: bob, qTP: 2350 });
         });
         it("THEN bob TC balance increase 45.41 TC", async function () {
@@ -262,7 +278,8 @@ const mintTCandTPBehavior = function () {
       describe("WHEN alice mints 45.41 TC and 2350 TP via vendor", function () {
         let alicePrevACBalance: Balance;
         let vendorPrevACBalance: Balance;
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(aliceHasTCAndTPSetup);
           alicePrevACBalance = await mocFunctions.assetBalanceOf(alice);
           vendorPrevACBalance = await mocFunctions.acBalanceOf(vendor);
           tx = await mocFunctions.mintTCandTP({ from: alice, qTP: 2350, vendor });
@@ -303,7 +320,8 @@ const mintTCandTPBehavior = function () {
         });
       });
       describe("WHEN alice mints 45.41 TC and 2350 TP to bob via vendor", function () {
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(aliceHasTCAndTPSetup);
           tx = await mocFunctions.mintTCandTP({ from: alice, to: bob, qTP: 2350, vendor });
         });
         it("THEN a TCandTPMinted event is emitted", async function () {
@@ -332,9 +350,10 @@ const mintTCandTPBehavior = function () {
         });
       });
       describe("AND TP 0 revalues to 10 making TC price to drop and protocol to be in low coverage", function () {
-        beforeEach(async function () {
+        async function TP0RevaluesTo10Setup() {
+          await loadFixture(aliceHasTCAndTPSetup);
           await mocFunctions.pokePrice(TP_0, 10);
-        });
+        }
         describe("WHEN alice mints 23500 TP", function () {
           /*
             nAC = 3100
@@ -346,7 +365,8 @@ const mintTCandTPBehavior = function () {
             qAC = 9400 AC + 2350 AC + 8% for Moc Fee Flow
             coverage = (3100 + 11750) / 4700  
           */
-          beforeEach(async function () {
+          before(async function () {
+            await loadFixture(TP0RevaluesTo10Setup);
             tx = await mocFunctions.mintTCandTP({ from: alice, qTP: 23500 });
           });
           it("THEN coverage increase to 3.15", async function () {
@@ -369,9 +389,10 @@ const mintTCandTPBehavior = function () {
         });
       });
       describe("AND TP 0 devaluates to 470 making TC price to rise", function () {
-        beforeEach(async function () {
+        async function TP0DevaluesTo470Setup() {
+          await loadFixture(aliceHasTCAndTPSetup);
           await mocFunctions.pokePrice(TP_0, 470);
-        });
+        }
         describe("WHEN alice mints 23500 TP", function () {
           /*
             nAC = 3100
@@ -384,7 +405,8 @@ const mintTCandTPBehavior = function () {
             qAC = 504.14 AC + 50 AC + 8% for Moc Fee Flow
             coverage = (3100 + 554.14) / 125  
           */
-          beforeEach(async function () {
+          before(async function () {
+            await loadFixture(TP0DevaluesTo470Setup);
             tx = await mocFunctions.mintTCandTP({ from: alice, qTP: 23500 });
           });
           it("THEN coverage decrease to 29.19", async function () {
@@ -419,7 +441,8 @@ const mintTCandTPBehavior = function () {
       });
       describe("AND Pegged Token has been revaluated making lckAC bigger than total AC in the protocol", function () {
         // this test is to check that tx doesn't fail because underflow doing totalACAvailable - lckAC
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(aliceHasTCAndTPSetup);
           await mocFunctions.pokePrice(TP_0, "0.00000001");
         });
         it("THEN tx reverts because coverage is below the protected threshold", async function () {
@@ -435,7 +458,8 @@ const mintTCandTPBehavior = function () {
         let alicePrevFeeTokenBalance: Balance;
         let mocFeeFlowPrevACBalance: Balance;
         let mocFeeFlowPrevFeeTokenBalance: Balance;
-        beforeEach(async function () {
+        async function aliceHasFeeTokens() {
+          await loadFixture(aliceHasTCAndTPSetup);
           // mint FeeToken to alice
           await mocContracts.feeToken.mint(alice, pEth(50));
           await mocContracts.feeToken.connect(await ethers.getSigner(alice)).approve(mocImpl.address, pEth(50));
@@ -445,9 +469,10 @@ const mintTCandTPBehavior = function () {
           alicePrevFeeTokenBalance = await mocContracts.feeToken.balanceOf(alice);
           mocFeeFlowPrevACBalance = await mocFunctions.acBalanceOf(mocFeeFlowAddress);
           mocFeeFlowPrevFeeTokenBalance = await mocContracts.feeToken.balanceOf(mocFeeFlowAddress);
-        });
+        }
         describe("WHEN alice mints 45.41 TC and 2350 TP", function () {
-          beforeEach(async function () {
+          before(async function () {
+            await loadFixture(aliceHasFeeTokens);
             tx = await mocFunctions.mintTCandTP({ from: alice, qTP: 2350 });
           });
           it("THEN alice AC balance decrease 55.41 Asset", async function () {
@@ -496,7 +521,8 @@ const mintTCandTPBehavior = function () {
           });
         });
         describe("WHEN alice mints 45.41 TC and 2350 TP to bob", function () {
-          beforeEach(async function () {
+          before(async function () {
+            await loadFixture(aliceHasFeeTokens);
             tx = await mocFunctions.mintTCandTP({ from: alice, to: bob, qTP: 2350 });
           });
           it("THEN alice AC balance decrease 55.41 Asset", async function () {
@@ -546,7 +572,8 @@ const mintTCandTPBehavior = function () {
         });
       });
       describe("WHEN alice mints 10000000000000 TP 0, which ctarg is the same than ctargemaCA", function () {
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(aliceHasTCAndTPSetup);
           // assert coverage is above ctargemaCA before the operation
           expect(await mocImpl.getCglb()).to.be.greaterThanOrEqual(await mocImpl.calcCtargemaCA());
           const qACmax = 300000000000;
@@ -585,7 +612,8 @@ const mintTCandTPBehavior = function () {
         });
       });
       describe("WHEN alice mints 100000 TP 4, which ctarg is bigger than ctargemaCA", function () {
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(aliceHasTCAndTPSetup);
           // assert coverage is above ctargemaCA before the operation
           expect(await mocImpl.getCglb()).to.be.greaterThanOrEqual(await mocImpl.calcCtargemaCA());
           tx = await mocFunctions.mintTCandTP({ i: TP_4, from: alice, qTP: 100000 });
@@ -622,7 +650,8 @@ const mintTCandTPBehavior = function () {
         });
       });
       describe("WHEN alice mints 1000000 TP 1, which ctarg is lower than ctargemaCA", function () {
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(aliceHasTCAndTPSetup);
           // assert coverage is above ctargemaCA before the operation
           expect(await mocImpl.getCglb()).to.be.greaterThanOrEqual(await mocImpl.calcCtargemaCA());
           tx = await mocFunctions.mintTCandTP({ i: TP_1, from: alice, qTP: 1000000 });
