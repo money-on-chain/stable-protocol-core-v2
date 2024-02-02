@@ -249,14 +249,12 @@ describe("Feature: MocQueue with a MocCARC20 bucket", function () {
       describe("AND queue is executed", function () {
         beforeEach(async function () {
           execTx = await mocFunctions.executeQueue({ from: executor });
-          //const gasUsed = (await execTx.wait()).gasUsed.toNumber();
-          //console.log("GAS USED ON FULL QUEUE EXEC:", gasUsed);
         });
         it("THEN only max batch size operations are executed", async function () {
           await expect(execTx)
             .to.emit(mocQueue, "OperationExecuted")
             .withArgs(executor, operId.add(maxSize - 1));
-          await expect(await mocQueue.firstOperId()).to.be.equal(operId.add(maxSize));
+          expect(await mocQueue.firstOperId()).to.be.equal(operId.add(maxSize));
         });
         describe("AND if queue is executed again", function () {
           let receiverBalanceBefore: Balance;
@@ -266,11 +264,11 @@ describe("Feature: MocQueue with a MocCARC20 bucket", function () {
           });
           it("THEN the remaining operations are executed", async function () {
             await expect(execTx).to.emit(mocQueue, "OperationExecuted").withArgs(executor, operId.add(maxSize));
-            await expect(await mocQueue.firstOperId()).to.be.equal(operId.add(maxSize + 1));
+            expect(await mocQueue.firstOperId()).to.be.equal(operId.add(maxSize + 1));
           });
           it("THEN execution Fees are delivered to the receiver account", async function () {
             const receiverBalanceAfter = await ethersGetBalance(alice);
-            await expect(receiverBalanceAfter).to.be.equal(execFeeParams.tcMintExecFee.add(receiverBalanceBefore));
+            expect(receiverBalanceAfter).to.be.equal(execFeeParams.tcMintExecFee.add(receiverBalanceBefore));
           });
         });
       });

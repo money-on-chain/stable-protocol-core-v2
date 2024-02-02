@@ -211,7 +211,6 @@ export const deployMocQueue = async (contractName: "MocQueueMock" | "MocQueue"):
     await getGovernorAddresses(hre),
     mocAddresses.pauserAddress,
     queueParams.minOperWaitingBlk,
-    queueParams.maxOperPerBatch,
     queueParams.execFeeParams,
   );
   return mocQueueProxy;

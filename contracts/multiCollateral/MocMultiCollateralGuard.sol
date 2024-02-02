@@ -29,6 +29,10 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
     // bucket index 0 is considered the base bucket and used to calculate the normalization factor
     MocOperations[] public buckets;
 
+    // max amount of Operations that can be executed on a single batch,
+    // gas restricted batch size to guarantee no gas limit failure
+    uint256 public maxOperPerBatch;
+
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
         _disableInitializers();
@@ -36,10 +40,11 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
 
     // ------- Initializer -------
 
-    function initialize(address governor_, address pauser_) external initializer {
+    function initialize(address governor_, address pauser_, uint256 maxOperPerBatch_) external initializer {
         __AccessControl_init();
         __MocUpgradable_init(governor_, pauser_);
         __ReentrancyGuard_init();
+        maxOperPerBatch = maxOperPerBatch_;
     }
 
     // ------- Internal Functions -------
@@ -73,6 +78,13 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
     }
 
     // ------- External Functions -------
+
+    /**
+     * @notice return current amount of Tps
+     */
+    function getBucketAmount() external view returns (uint256) {
+        return buckets.length;
+    }
 
     /**
      * @notice gets all bucket normalization factors
@@ -231,21 +243,36 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
         return Math.min(uint256(realTPAvailableToMintSigned), uint256(localTPAvailableToMintSigned));
     }
 
-    // TODO
-    function execute(address payable executionFeeRecipient) external notPaused nonReentrant onlyRole(EXECUTOR_ROLE) {
+    /**
+     * @notice registered executors can process Operations in the queue
+     * @dev does not revert on Operation failure, throws Process and Error
+     * events according to the Oper type and result
+     * @param executionFeeRecipient_ address who receives all the execution fee
+     */
+    function execute(address payable executionFeeRecipient_) external notPaused nonReentrant onlyRole(EXECUTOR_ROLE) {
+        // TODO: add tests for maxOperToExecute
         uint256[] memory normalizationFactors = getNormalizationFactors();
+        uint256 bucketsIndex;
         uint256 totalExecutionFee;
-        for (uint256 j = 0; j < buckets.length; j = unchecked_inc(j)) {
+        uint256 remainingOperToExecute = maxOperPerBatch;
+        uint256 bucketsLength = buckets.length;
+        while (bucketsIndex < bucketsLength && remainingOperToExecute > 0) {
             // use block.number as bucket index seed not to start always with the same bucket
-            uint256 bucketIndex = (block.number + j) % buckets.length;
-            uint256 executionFee = MocQueue(buckets[bucketIndex].mocQueue()).execute(msg.sender, normalizationFactors);
+            uint256 bucketIndex = (block.number + bucketsIndex) % bucketsLength;
+            (uint256 executionFee, uint256 operExecuted) = MocQueue(buckets[bucketIndex].mocQueue()).execute(
+                msg.sender,
+                normalizationFactors,
+                remainingOperToExecute
+            );
             unchecked {
                 totalExecutionFee += executionFee;
+                remainingOperToExecute -= operExecuted;
+                bucketsIndex += 1;
             }
         }
         if (totalExecutionFee > 0) {
             // solhint-disable-next-line avoid-low-level-calls
-            (bool success, ) = executionFeeRecipient.call{ value: totalExecutionFee }("");
+            (bool success, ) = executionFeeRecipient_.call{ value: totalExecutionFee }("");
             if (!success) revert ExecutionFeePaymentFailed();
         }
     }
@@ -283,6 +310,15 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
         // TODO: don't allow add same bucket twice
         // TODO: buckets added must have all its TPs on base bucket too
         buckets.push(bucket_);
+    }
+
+    /**
+     * @notice sets Moc Queue maximum amount of operations per execution batch
+     * @param maxOperPerBatch_ maximum amount of operations allowed on a batch to avoid going over
+     * the block gas limit
+     */
+    function setMaxOperPerBatch(uint128 maxOperPerBatch_) external onlyAuthorizedChanger {
+        maxOperPerBatch = maxOperPerBatch_;
     }
 
     // @notice used to receive executions fee payment

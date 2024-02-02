@@ -179,11 +179,7 @@ contract MocQueue is MocQueueExecFees {
     mapping(uint256 => OperInfo) public opersInfo;
 
     // min amount of blocks the Operation should wait in the Queue before execution
-    uint128 public minOperWaitingBlk;
-
-    // max amount of Operations that can be executed on a single batch,
-    // gas restricted batch size to guarantee no gas limit failure
-    uint128 public maxOperPerBatch;
+    uint256 public minOperWaitingBlk;
 
     // ------- Modifiers -------
     /// @notice functions with this modifier can be called only by MocMultiCollateralGuard contract
@@ -208,14 +204,12 @@ contract MocQueue is MocQueueExecFees {
     function initialize(
         address governor_,
         address pauser_,
-        uint128 minOperWaitingBlk_,
-        uint128 maxOperPerBatch_,
+        uint256 minOperWaitingBlk_,
         InitializeMocQueueExecFeesParams calldata mocQueueExecFeesParams_
     ) external initializer {
         __MocUpgradable_init(governor_, pauser_);
         __MocQueueExecFees_init(mocQueueExecFeesParams_);
         minOperWaitingBlk = minOperWaitingBlk_;
-        maxOperPerBatch = maxOperPerBatch_;
     }
 
     // ------- Internal Functions -------
@@ -920,27 +914,33 @@ contract MocQueue is MocQueueExecFees {
     // ------- External Functions -------
 
     /**
-     * @notice registered executors can process Operations in the queue
+     * @notice executes operation on a batch, controlled by MocMultiCollateralGuard contract
      * @dev does not revert on Operation failure, throws Process and Error
      * events according to the Oper type and result
+     * @param executor_ executor address
+     * @param normalizationFactors_ array of normalization factors [PREC]
+     * @param maxOperPerBatch_ max amount of operations allowed to be executed
+     * @return totalExecutionFee total amount of execution fee to be sent to the execution fee recipient
+     * @return totalOperExecuted total amount of operations executed
      */
     function execute(
-        address executor,
-        uint256[] calldata normalizationFactor_
-    ) external onlyMocMultiCollateralGuard returns (uint256 totalExecutionFee) {
+        address executor_,
+        uint256[] calldata normalizationFactors_,
+        uint256 maxOperPerBatch_
+    ) external onlyMocMultiCollateralGuard returns (uint256 totalExecutionFee, uint256 totalOperExecuted) {
         uint256 operId = firstOperId;
         uint256 lastOperId;
         uint256 limitBlk;
         unchecked {
-            lastOperId = Math.min(operIdCount, operId + maxOperPerBatch);
+            lastOperId = Math.min(operIdCount, operId + maxOperPerBatch_);
             limitBlk = block.number - minOperWaitingBlk;
         }
 
         // loop through all pending Operations
         while (operId < lastOperId) {
-            (bool executed, uint256 executionFee) = execute(operId, limitBlk, mocOperations, normalizationFactor_);
+            (bool executed, uint256 executionFee) = execute(operId, limitBlk, mocOperations, normalizationFactors_);
             if (executed) {
-                emit OperationExecuted(executor, operId);
+                emit OperationExecuted(executor_, operId);
                 operId = unchecked_inc(operId);
                 unchecked {
                     totalExecutionFee += executionFee;
@@ -948,6 +948,9 @@ contract MocQueue is MocQueueExecFees {
             } else {
                 break;
             }
+        }
+        unchecked {
+            totalOperExecuted = operId - firstOperId;
         }
         // Define new reference to queue beginning
         firstOperId = operId;
@@ -1113,15 +1116,6 @@ contract MocQueue is MocQueueExecFees {
      */
     function setMinOperWaitingBlk(uint128 minOperWaitingBlk_) external onlyAuthorizedChanger {
         minOperWaitingBlk = minOperWaitingBlk_;
-    }
-
-    /**
-     * @notice sets Moc Queue maximum amount of operations per execution batch
-     * @param maxOperPerBatch_ maximum amount of operations allowed on a batch to avoid going over
-     * the block gas limit
-     */
-    function setMaxOperPerBatch(uint128 maxOperPerBatch_) external onlyAuthorizedChanger {
-        maxOperPerBatch = maxOperPerBatch_;
     }
 
     /**

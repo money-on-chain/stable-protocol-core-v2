@@ -98,7 +98,6 @@ export const deployQueue = (artifactBaseName: string) => async (hre: HardhatRunt
       governorAddress,
       mocAddresses.pauserAddress,
       queueParams.minOperWaitingBlk,
-      queueParams.maxOperPerBatch,
       queueParams.execFeeParams,
     ],
   });
@@ -109,7 +108,7 @@ export const deployQueue = (artifactBaseName: string) => async (hre: HardhatRunt
 export const deployMultiCollateralGuard = (artifactBaseName: string) => async (hre: HardhatRuntimeEnvironment) => {
   const { getNamedAccounts } = hre;
   const { deployer } = await getNamedAccounts();
-  const { mocAddresses } = getNetworkDeployParams(hre);
+  const { queueParams, mocAddresses } = getNetworkDeployParams(hre);
   const governorAddress = await getGovernorAddresses(hre);
   const signer = ethers.provider.getSigner();
 
@@ -117,7 +116,7 @@ export const deployMultiCollateralGuard = (artifactBaseName: string) => async (h
     hre,
     artifactBaseName,
     contract: "MocMultiCollateralGuard",
-    initializeArgs: [governorAddress, mocAddresses.pauserAddress],
+    initializeArgs: [governorAddress, mocAddresses.pauserAddress, queueParams.maxOperPerBatch],
   });
 
   if (hre.network.tags.local || hre.network.tags.testnet) {
