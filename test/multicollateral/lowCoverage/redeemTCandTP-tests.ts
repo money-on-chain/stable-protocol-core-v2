@@ -20,8 +20,8 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
       ({ alice } = await getNamedAccounts());
       const mocContracts = await loadFixture(fixtureCase2);
       ({ mocBucketContracts: buckets, mocPeggedTokens: tps, mocMultiCollateralGuard } = mocContracts);
-      mocFunctions[0] = await mocFunctionsRC20(buckets[0]);
-      mocFunctions[1] = await mocFunctionsCoinbase(buckets[1]);
+      mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], mocMultiCollateralGuard });
+      mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], mocMultiCollateralGuard });
     }
     describe("GIVEN 2 Moc implementations deployed with TCs and TPs ", function () {
       let tpBalanceBefore: Balance;
@@ -30,17 +30,19 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
         await loadFixture(baseSetup);
         // add collateral
         await Promise.all([
-          mocFunctions[0].mintTC({ from: alice, qTC: 1000 }),
-          mocFunctions[1].mintTC({ from: alice, qTC: 1000 }),
+          mocFunctions[0].mintTC({ from: alice, qTC: 1000, execute: false }),
+          mocFunctions[1].mintTC({ from: alice, qTC: 1000, execute: false }),
         ]);
 
         // add TPs
         await Promise.all([
-          mocFunctions[0].mintTP({ tp: tps[0].address, from: alice, qTP: 47000 }),
-          mocFunctions[1].mintTP({ tp: tps[0].address, from: alice, qTP: 23500 }),
-          mocFunctions[0].mintTP({ tp: tps[1].address, from: alice, qTP: 52.5 }),
-          mocFunctions[1].mintTP({ tp: tps[1].address, from: alice, qTP: 52.5 }),
+          mocFunctions[0].mintTP({ tp: tps[0].address, from: alice, qTP: 47000, execute: false }),
+          mocFunctions[1].mintTP({ tp: tps[0].address, from: alice, qTP: 23500, execute: false }),
+          mocFunctions[0].mintTP({ tp: tps[1].address, from: alice, qTP: 52.5, execute: false }),
+          mocFunctions[1].mintTP({ tp: tps[1].address, from: alice, qTP: 52.5, execute: false }),
         ]);
+
+        await mocFunctions[0].executeQueue();
       }
       describe("WHEN TPs prices fall on bucket 0 making combined coverage go below the target", function () {
         async function B0TP0RevaluesSetup() {

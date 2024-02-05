@@ -1,7 +1,7 @@
 import { expect } from "chai";
 import hre, { getNamedAccounts, ethers } from "hardhat";
 import { anyValue } from "@nomicfoundation/hardhat-chai-matchers/withArgs";
-import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
+import { mineUpTo, loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { assertPrec } from "../helpers/assertHelper";
@@ -63,7 +63,7 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
         mocFunctions[1].mintTP({ tp: tps[0].address, from: charlie, qTP: 23500, execute: false }), // 200 AC1
         mocFunctions[2].mintTP({ tp: tps[0].address, from: charlie, qTP: 23500, execute: false }), // 300 AC2
       ]);
-      await mocFunctions[0].executeQueue();
+      const initialTx = await mocFunctions[0].executeQueue();
 
       const charlieSigner = await ethers.getSigner(charlie);
       // mint FeeToken to charlie
@@ -93,6 +93,10 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
           mocFunctions[2].redeemTCandTP({ tp: tps[0], from: charlie, qTC: 300, qTP: 23500, vendor, execute: false }), // 300 AC2
         ]);
       };
+
+      // because the amount of TP to redeem depends on all the buckets stats we
+      // force a block number to start queue execution on bucket 0
+      await mineUpTo(initialTx.blockNumber + 12);
     });
     describe("AND alice enqueue: a redeemTCandTP 100 TC0 (100 AC0) operation on bucket 0", function () {
       describe("AND enqueue: a redeemTCandTP 200 TC1 (200 AC1) operation to bob on bucket 1", function () {

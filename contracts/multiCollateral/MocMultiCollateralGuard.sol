@@ -80,7 +80,7 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
     // ------- External Functions -------
 
     /**
-     * @notice return current amount of Tps
+     * @notice return current amount of buckets
      */
     function getBucketAmount() external view returns (uint256) {
         return buckets.length;
@@ -282,9 +282,9 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
     }
 
     /**
-     * @notice registered executors can process Operations in the queue
-     * @dev does not revert on Operation failure, throws Process and Error
-     * events according to the Oper type and result
+     * @notice registered executors can process Operations on every bucket's queue
+     * @dev does not revert on Operation failure, throws events according to
+     * the Oper type and result
      * @param executionFeeRecipient_ address who receives all the execution fee
      */
     function execute(address payable executionFeeRecipient_) external notPaused nonReentrant onlyRole(EXECUTOR_ROLE) {
@@ -351,7 +351,7 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
     }
 
     /**
-     * @notice sets Moc Queue maximum amount of operations per execution batch
+     * @notice sets maximum amount of operations per execution batch
      * @param maxOperPerBatch_ maximum amount of operations allowed on a batch to avoid going over
      * the block gas limit
      */

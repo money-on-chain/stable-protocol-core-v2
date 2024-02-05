@@ -237,7 +237,7 @@ timedDescribe("Feature: MocQueue with a MocCARC20 bucket", function () {
     });
     describe("WHEN if more than max batch size valid operations are queued", function () {
       let execTx: ContractTransaction;
-      const maxSize = 10;
+      const maxSize = 15;
       beforeEach(async function () {
         executor = deployer;
         operId = await mocQueue.operIdCount();

@@ -7,7 +7,7 @@ import { assertPrec } from "../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { Balance, CONSTANTS, getNetworkDeployParams, pEth, timedDescribe, tpParams } from "../helpers/utils";
-import { ERC20Mock } from "../../typechain";
+import { ERC20Mock, MocMultiCollateralGuard } from "../../typechain";
 import { fixtureDeployedMulticollateral } from "./fixture";
 
 timedDescribe("Feature: multicollateral mint Collateral Tokens", function () {
@@ -16,6 +16,7 @@ timedDescribe("Feature: multicollateral mint Collateral Tokens", function () {
   let alicePrevACBalance = new Array<Balance>(3);
   let executionTx: ContractTransaction;
   let feeToken: ERC20Mock;
+  let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let alice: Address;
   let bob: Address;
   let charlie: Address;
@@ -33,10 +34,10 @@ timedDescribe("Feature: multicollateral mint Collateral Tokens", function () {
     before(async function () {
       ({ alice, bob, charlie, vendor } = await getNamedAccounts());
       const mocContracts = await fixtureDeployedMulticollateral(5, tpParams, 1);
-      ({ mocBucketContracts: buckets, feeToken } = mocContracts);
-      mocFunctions[0] = await mocFunctionsRC20(buckets[0]);
-      mocFunctions[1] = await mocFunctionsCoinbase(buckets[1]);
-      mocFunctions[2] = await mocFunctionsRC20(buckets[2]);
+      ({ mocBucketContracts: buckets, feeToken, mocMultiCollateralGuard } = mocContracts);
+      mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], mocMultiCollateralGuard });
+      mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], mocMultiCollateralGuard });
+      mocFunctions[2] = await mocFunctionsRC20({ ...buckets[2], mocMultiCollateralGuard });
       alicePrevACBalance = await Promise.all(mocFunctions.map(mocFunction => mocFunction.acBalanceOf(alice)));
 
       const charlieSigner = await ethers.getSigner(charlie);
