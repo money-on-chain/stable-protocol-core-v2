@@ -1,9 +1,9 @@
 import { expect } from "chai";
 import { ethers, upgrades, getNamedAccounts } from "hardhat";
 import { MocTC, MocTC__factory } from "../../../../typechain";
-import { GAS_LIMIT_PATCH, MINTER_ROLE } from "../../../helpers/utils";
+import { GAS_LIMIT_PATCH, MINTER_ROLE, timedDescribe } from "../../../helpers/utils";
 
-describe("Feature: Check MocTC storage layout compatibility using openzeppelin hardhat upgrade ", () => {
+timedDescribe("Feature: Check MocTC storage layout compatibility using openzeppelin hardhat upgrade ", () => {
   let mocTC: MocTC;
   describe("GIVEN a Moc Collateral Token is deployed", () => {
     before(async () => {

@@ -1,36 +1,31 @@
 import { expect } from "chai";
 import { deployments, ethers } from "hardhat";
 import { Address } from "hardhat-deploy/types";
-import memoizee from "memoizee";
 import { GovernorMock, GovernorMock__factory, MocVendors, MocVendors__factory } from "../../../typechain";
-import { ERRORS } from "../../helpers/utils";
+import { ERRORS, timedDescribe } from "../../helpers/utils";
 
-const fixtureDeploy = memoizee(
-  (): (() => Promise<{
-    mocVendors: MocVendors;
-  }>) => {
-    return deployments.createFixture(async ({ ethers }) => {
-      await deployments.fixture();
-      const signer = ethers.provider.getSigner();
+const fixtureDeploy = async (): Promise<{
+  mocVendors: MocVendors;
+}> => {
+  await deployments.fixture();
+  const signer = ethers.provider.getSigner();
 
-      const deployedMocVendors = await deployments.getOrNull("MocVendorsCARC20Proxy");
-      if (!deployedMocVendors) throw new Error("No MocVendors deployed.");
-      const mocVendors: MocVendors = MocVendors__factory.connect(deployedMocVendors.address, signer);
+  const deployedMocVendors = await deployments.getOrNull("MocVendorsCARC20Proxy");
+  if (!deployedMocVendors) throw new Error("No MocVendors deployed.");
+  const mocVendors: MocVendors = MocVendors__factory.connect(deployedMocVendors.address, signer);
 
-      return {
-        mocVendors,
-      };
-    });
-  },
-);
+  return {
+    mocVendors,
+  };
+};
 
-describe("Feature: Verify all MocVendors config settings are protected by governance", () => {
+timedDescribe("Feature: Verify all MocVendors config settings are protected by governance", () => {
   let governorMock: GovernorMock;
   let mocVendors: MocVendors;
   let mockAddress: Address;
 
   before(async () => {
-    ({ mocVendors } = await fixtureDeploy()());
+    ({ mocVendors } = await fixtureDeploy());
     const governorAddress = await mocVendors.governor();
     governorMock = GovernorMock__factory.connect(governorAddress, ethers.provider.getSigner());
     mockAddress = governorAddress;

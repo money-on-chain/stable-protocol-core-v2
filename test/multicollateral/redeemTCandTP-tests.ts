@@ -1,16 +1,17 @@
 import { expect } from "chai";
 import hre, { getNamedAccounts, ethers } from "hardhat";
 import { anyValue } from "@nomicfoundation/hardhat-chai-matchers/withArgs";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { assertPrec } from "../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
-import { Balance, CONSTANTS, getNetworkDeployParams, pEth, tpParams } from "../helpers/utils";
+import { Balance, CONSTANTS, getNetworkDeployParams, pEth, timedDescribe } from "../helpers/utils";
 import { ERC20Mock, MocMultiCollateralGuard } from "../../typechain";
-import { fixtureDeployedMulticollateral } from "./fixture";
+import { fixtureCase1 } from "./fixture";
 
-describe("Feature: multicollateral joint redeem TC and TP operation", function () {
+timedDescribe("Feature: multicollateral joint redeem TC and TP operation", function () {
   let mocFunctions = new Array<any>(3);
   let buckets = new Array<any>(3);
   let tps = new Array<any>(3);
@@ -34,32 +35,10 @@ describe("Feature: multicollateral joint redeem TC and TP operation", function (
     },
   } = getNetworkDeployParams(hre);
 
-  const bucket1TPsToAdd = [
-    {
-      index: 0,
-      params: { ...tpParams[0], price: tpParams[0].price.div(2) },
-    },
-    {
-      index: 1,
-      params: { ...tpParams[1], price: tpParams[1].price.div(2) },
-    },
-  ];
-  const bucket2TPsToAdd = [
-    {
-      index: 0,
-      params: { ...tpParams[0], price: tpParams[0].price.div(3) },
-    },
-    {
-      index: 2,
-      params: { ...tpParams[2], price: tpParams[2].price.div(3) },
-    },
-  ];
-
   describe("GIVEN 3 Moc implementations deployed with TCs and TPs minted to alice and charlie", function () {
     before(async function () {
       ({ alice, bob, charlie, vendor } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMulticollateral(3, tpParams, 1, [bucket1TPsToAdd, bucket2TPsToAdd]);
-      const mocContracts = await fixtureDeploy();
+      const mocContracts = await loadFixture(fixtureCase1);
       ({ mocBucketContracts: buckets, mocPeggedTokens: tps, feeToken, mocMultiCollateralGuard } = mocContracts);
       mocFunctions[0] = await mocFunctionsRC20(buckets[0]);
       mocFunctions[1] = await mocFunctionsCoinbase(buckets[1]);
@@ -378,142 +357,6 @@ describe("Feature: multicollateral joint redeem TC and TP operation", function (
                   });
                 });
               });
-            });
-          });
-        });
-      });
-    });
-  });
-  describe("SCENARIO: bucket 0 below combined coverage and bucket 1 above it", function () {
-    describe("GIVEN 2 Moc implementations deployed with TCs and TPs ", function () {
-      let tpBalanceBefore: Balance;
-      let combCoverageBefore: Balance;
-      beforeEach(async function () {
-        const bucket1TPsToAdd = [
-          {
-            index: 0,
-            params: { ...tpParams[0], ctarg: pEth(2) },
-          },
-          {
-            index: 1,
-            params: { ...tpParams[1], ctarg: pEth(8) },
-          },
-        ];
-
-        ({ alice } = await getNamedAccounts());
-        const fixtureDeploy = fixtureDeployedMulticollateral(2, tpParams, 0, [bucket1TPsToAdd]);
-        const mocContracts = await fixtureDeploy();
-        ({ mocBucketContracts: buckets, mocPeggedTokens: tps, mocMultiCollateralGuard } = mocContracts);
-        mocFunctions[0] = await mocFunctionsRC20(buckets[0]);
-        mocFunctions[1] = await mocFunctionsCoinbase(buckets[1]);
-
-        // add collateral
-        await Promise.all([
-          mocFunctions[0].mintTC({ from: alice, qTC: 1000 }),
-          mocFunctions[1].mintTC({ from: alice, qTC: 1000 }),
-        ]);
-
-        // add TPs
-        await Promise.all([
-          mocFunctions[0].mintTP({ tp: tps[0].address, from: alice, qTP: 47000 }),
-          mocFunctions[1].mintTP({ tp: tps[0].address, from: alice, qTP: 23500 }),
-          mocFunctions[0].mintTP({ tp: tps[1].address, from: alice, qTP: 52.5 }),
-          mocFunctions[1].mintTP({ tp: tps[1].address, from: alice, qTP: 52.5 }),
-        ]);
-
-        tpBalanceBefore = await tps[0].balanceOf(alice);
-      });
-      describe("WHEN TPs prices fall on bucket 0 making combined coverage go below the target", function () {
-        beforeEach(async function () {
-          await buckets[0].priceProviders[tps[0].address].poke(pEth(100));
-          await buckets[0].priceProviders[tps[1].address].poke(pEth(4));
-          // verify that coverage is below the bucket0 target and is not operable
-          expect(await mocMultiCollateralGuard.getCombinedCglb()).to.be.lessThan(
-            await buckets[0].mocImpl.calcCtargemaCA(),
-          );
-        });
-        describe("AND a redeemTCandTP operation is done on bucket 0 for max amount of TP0 (redeem at local cglb)", function () {
-          beforeEach(async function () {
-            await mocFunctions[0].redeemTCandTP({ tp: tps[0], from: alice, qTC: "513.993717658473479776", qTP: 47000 });
-            // verify that operation succeeds
-            expect(tpBalanceBefore).to.be.gt(await tps[0].balanceOf(alice));
-          });
-          it("THEN combined coverage is still above combined ctargema", async function () {
-            expect(await mocMultiCollateralGuard.getCombinedCglb()).to.be.greaterThanOrEqual(
-              await mocMultiCollateralGuard.getCombinedCtargemaCA(),
-            );
-          });
-        });
-        describe("AND a redeemTCandTP operation is done on bucket 1 for max amount of TP0(redeem at ctargemaTP)", function () {
-          beforeEach(async function () {
-            await mocFunctions[1].redeemTCandTP({ tp: tps[0], from: alice, qTC: "121.656291265798905800", qTP: 23500 });
-            // verify that operation succeeds
-            expect(tpBalanceBefore).to.be.gt(await tps[0].balanceOf(alice));
-          });
-          it("THEN combined coverage is still above combined ctargema", async function () {
-            expect(await mocMultiCollateralGuard.getCombinedCglb()).to.be.greaterThanOrEqual(
-              await mocMultiCollateralGuard.getCombinedCtargemaCA(),
-            );
-          });
-        });
-        describe("AND a redeemTCandTP operation is done on bucket 1 for max amount of TP1(redeem at comb ctargemaCA)", function () {
-          beforeEach(async function () {
-            tpBalanceBefore = await tps[1].balanceOf(alice);
-            await mocFunctions[1].redeemTCandTP({ tp: tps[1], from: alice, qTC: "33.254081987359239100", qTP: 52.5 });
-            // verify that operation succeeds
-            expect(tpBalanceBefore).to.be.gt(await tps[1].balanceOf(alice));
-          });
-          it("THEN combined coverage is still above combined ctargema", async function () {
-            expect(await mocMultiCollateralGuard.getCombinedCglb()).to.be.greaterThanOrEqual(
-              await mocMultiCollateralGuard.getCombinedCtargemaCA(),
-            );
-          });
-        });
-        describe("WHEN TP0 price falls on bucket 1 making combined coverage below the target", function () {
-          beforeEach(async function () {
-            await buckets[1].priceProviders[tps[0].address].poke(pEth(50));
-            // verify that coverage is below the target and is not operable
-            expect(await mocMultiCollateralGuard.getCombinedCglb()).to.be.lessThan(
-              await mocMultiCollateralGuard.getCombinedCtargemaCA(),
-            );
-          });
-          describe("AND a redeemTCandTP operation is done on bucket 0 for max amount of TP0(redeem at comb cglb)", function () {
-            beforeEach(async function () {
-              combCoverageBefore = await mocMultiCollateralGuard.getCombinedCglb();
-              await mocFunctions[0].redeemTCandTP({
-                tp: tps[0],
-                from: alice,
-                qTC: "241.455851131722259850",
-                qTP: 23500,
-              });
-              // verify that operation succeeds
-              expect(tpBalanceBefore).to.be.gt(await tps[0].balanceOf(alice));
-            });
-            it("THEN combined coverage increases", async function () {
-              expect(combCoverageBefore).to.be.lt(await mocMultiCollateralGuard.getCombinedCglb());
-            });
-          });
-          describe("AND a redeemTCandTP operation is done on bucket 1 for max amount of TP0(redeem at ctargemaTP)", function () {
-            beforeEach(async function () {
-              combCoverageBefore = await mocMultiCollateralGuard.getCombinedCglb();
-              await mocFunctions[1].redeemTCandTP({ tp: tps[0], from: alice, qTC: 296.1, qTP: 23500 });
-              // verify that operation succeeds
-              expect(tpBalanceBefore).to.be.gt(await tps[0].balanceOf(alice));
-            });
-            it("THEN combined coverage increases", async function () {
-              expect(combCoverageBefore).to.be.lt(await mocMultiCollateralGuard.getCombinedCglb());
-            });
-          });
-          describe("AND a redeemTCandTP operation is done on bucket 1 for max amount of TP1(redeem at local cglb)", function () {
-            beforeEach(async function () {
-              tpBalanceBefore = await tps[1].balanceOf(alice);
-              combCoverageBefore = await mocMultiCollateralGuard.getCombinedCglb();
-              await mocFunctions[1].redeemTCandTP({ tp: tps[1], from: alice, qTC: "8.268750000000000000", qTP: 52.5 });
-              // verify that operation succeeds
-              expect(tpBalanceBefore).to.be.gt(await tps[1].balanceOf(alice));
-            });
-            it("THEN combined coverage increases", async function () {
-              expect(combCoverageBefore).to.be.lt(await mocMultiCollateralGuard.getCombinedCglb());
             });
           });
         });

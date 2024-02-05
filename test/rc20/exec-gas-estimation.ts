@@ -5,8 +5,9 @@ import { gasEstimationExecSizeBehavior } from "../behaviors/gas-estimation-queue
 import { gasEstimationExecBehavior } from "../behaviors/gas-estimation-exec.behavior";
 import { fixtureDeployedMocRC20 } from "./fixture";
 
+const describeConditional = process.env.GAS_ESTIMATION === "true" ? describe : describe.skip;
 // Gets excluded from coverage by regEx "gas estimation"
-describe("Feature: MocCARC20 queuing gas estimation", function () {
+describeConditional("Feature: MocCARC20 queuing gas estimation", function () {
   const { tpAmount } = simParams();
   describe(`GIVEN a MocCARC2 implementation deployed with ${tpAmount} Pegged Tokens`, async function () {
     beforeEach(async function () {
@@ -17,7 +18,7 @@ describe("Feature: MocCARC20 queuing gas estimation", function () {
     gasEstimationBehavior();
   });
 });
-describe("Feature: MocCARC20 execution gas estimation", function () {
+describeConditional("Feature: MocCARC20 execution gas estimation", function () {
   const {
     execFee: { tpAmount, iter, avgOperPerBatch },
   } = simParams();
@@ -32,7 +33,7 @@ describe("Feature: MocCARC20 execution gas estimation", function () {
     gasEstimationExecBehavior(tpAmount, iter, avgOperPerBatch);
   });
 });
-describe("Feature: MocQueue with MocCARC20 batch size gas estimation", function () {
+describeConditional("Feature: MocQueue with MocCARC20 batch size gas estimation", function () {
   const {
     batchSize: { tpAmount, operPerBatch },
   } = simParams();

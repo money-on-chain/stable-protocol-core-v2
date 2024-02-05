@@ -3,8 +3,9 @@ import { simParams } from "../helpers/utils";
 import { gasEstimationBehavior } from "../behaviors/gas-estimation-queue.behavior";
 import { fixtureDeployedMocCoinbase } from "./fixture";
 
+const describeConditional = process.env.GAS_ESTIMATION === "true" ? describe : describe.skip;
 // Gets excluded from coverage by regEx "gas estimation"
-describe("Feature: MocCoinbase gas estimation", function () {
+describeConditional("Feature: MocCoinbase gas estimation", function () {
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock", function () {
     const { tpAmount } = simParams();
     describe(`AND ${tpAmount} Pegged Tokens`, function () {

@@ -8,9 +8,9 @@ import {
   MocCoinbaseWithExpansionMock__factory,
 } from "../../../../typechain";
 import { fixtureDeployedMocCoinbase } from "../../../coinbase/fixture";
-import { deployAeropagusGovernor, tpParams } from "../../../helpers/utils";
+import { deployAeropagusGovernor, timedDescribe, tpParams } from "../../../helpers/utils";
 
-describe("Feature: MocCoinbase Upgradeability UUPS", () => {
+timedDescribe("Feature: MocCoinbase Upgradeability UUPS", () => {
   let mocProxy: MocCACoinbase;
   let mocProxyAsCoinbaseMock: MocCoinbaseWithExpansionMock;
   let governor: Contract;

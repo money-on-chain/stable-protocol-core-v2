@@ -4,11 +4,11 @@ import { Address } from "hardhat-deploy/types";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mintTCBehavior } from "../behaviors/mintTC.behavior";
 import { mintTCQueueBehavior } from "../behaviors/queue/mintTCQueue.behavior";
-import { CONSTANTS, tpParams } from "../helpers/utils";
+import { CONSTANTS, timedDescribe, tpParams } from "../helpers/utils";
 import { ERC20Mock } from "../../typechain";
 import { fixtureDeployedMocRC20 } from "./fixture";
 
-describe("Feature: MocCARC20 mint TC", function () {
+timedDescribe("Feature: MocCARC20 mint TC", function () {
   let mocFunctions: any;
   let collateralAsset: ERC20Mock;
   let deployer: Address;

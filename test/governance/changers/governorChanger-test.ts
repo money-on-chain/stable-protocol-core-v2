@@ -5,9 +5,9 @@ import { Contract } from "ethers";
 import { fixtureDeployedMocCoinbase } from "../../coinbase/fixture";
 import { MocCACoinbase } from "../../../typechain";
 import { GovernanceChangerTemplate__factory } from "../../../typechain/factories/contracts/governance/changerTemplates/GovernanceChangerTemplate__factory";
-import { deployAeropagusGovernor, ERRORS, tpParams } from "../../helpers/utils";
+import { deployAeropagusGovernor, ERRORS, timedDescribe, tpParams } from "../../helpers/utils";
 
-describe("Feature: Change MocCore Governor", () => {
+timedDescribe("Feature: Change MocCore Governor", () => {
   let mocProxy: MocCACoinbase;
   let governor: Contract;
   let changeContract: Contract;

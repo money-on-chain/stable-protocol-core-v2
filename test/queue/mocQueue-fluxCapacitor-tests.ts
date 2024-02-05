@@ -4,11 +4,11 @@ import { mine } from "@nomicfoundation/hardhat-network-helpers";
 import { ContractTransaction, BigNumber } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
-import { pEth, tpParams } from "../helpers/utils";
+import { pEth, timedDescribe, tpParams } from "../helpers/utils";
 import { MocQueue } from "../../typechain";
 import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 
-describe("Feature: MocQueue flux capacitor", function () {
+timedDescribe("Feature: MocQueue flux capacitor", function () {
   let mocFunctions: any;
   describe("GIVEN a MocQueue with min waiting set to 10 blocks", function () {
     let mocQueue: MocQueue;

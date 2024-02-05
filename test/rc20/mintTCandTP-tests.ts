@@ -1,24 +1,26 @@
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mintTCandTPBehavior } from "../behaviors/mintTCandTP.behavior";
 import { mintTCandTPQueueBehavior } from "../behaviors/queue/mintTCandTPQueue.behavior";
-import { tpParams } from "../helpers/utils";
+import { timedDescribe, tpParams } from "../helpers/utils";
 import { fixtureDeployedMocRC20 } from "./fixture";
 
-describe("Feature: MocCARC20 mint TC and TP", function () {
+timedDescribe("Feature: MocCARC20 mint TC and TP", function () {
   describe("GIVEN a MocCARC20 implementation deployed with mocQueueMock", function () {
-    beforeEach(async function () {
+    async function setup() {
       const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, true);
-      this.mocContracts = await fixtureDeploy();
-      this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
-    });
-    mintTCandTPBehavior();
+      const mocContracts = await fixtureDeploy();
+      const mocFunctions = await mocFunctionsRC20(mocContracts);
+      return { mocContracts, mocFunctions };
+    }
+    mintTCandTPBehavior(setup);
   });
   describe("GIVEN a MocCARC20 implementation deployed behind MocQueue", function () {
-    beforeEach(async function () {
+    async function setup() {
       const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, false);
-      this.mocContracts = await fixtureDeploy();
-      this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
-    });
-    mintTCandTPQueueBehavior();
+      const mocContracts = await fixtureDeploy();
+      const mocFunctions = await mocFunctionsRC20(mocContracts);
+      return { mocContracts, mocFunctions };
+    }
+    mintTCandTPQueueBehavior(setup);
   });
 });

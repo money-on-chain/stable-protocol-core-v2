@@ -9,10 +9,10 @@ import {
   ERC20Mock,
   MocQueue,
 } from "../../typechain";
-import { CONSTANTS, ERRORS, deployAndInitTC, mocInitialize } from "../helpers/utils";
+import { CONSTANTS, ERRORS, deployAndInitTC, mocInitialize, timedDescribe } from "../helpers/utils";
 import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 
-describe("Feature: MocCARC20 initialization", function () {
+timedDescribe("Feature: MocCARC20 initialization", function () {
   let mocProxy: MocCARC20;
   let collateralAsset: ERC20Mock;
   let mocCollateralToken: MocRC20;

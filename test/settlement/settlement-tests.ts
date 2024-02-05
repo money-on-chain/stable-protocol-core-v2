@@ -1,9 +1,9 @@
 import { expect } from "chai";
 import { MocCARC20 } from "../../typechain";
 import { fixtureDeployedMocRC20 } from "../rc20/fixture";
-import { ERRORS, mineUpTo } from "../helpers/utils";
+import { ERRORS, mineUpTo, timedDescribe } from "../helpers/utils";
 
-describe("Feature: Moc Settlement block triggering", () => {
+timedDescribe("Feature: Moc Settlement block triggering", () => {
   let mocImpl: MocCARC20;
   before(async () => {
     const fixtureDeploy = fixtureDeployedMocRC20(2, undefined);
