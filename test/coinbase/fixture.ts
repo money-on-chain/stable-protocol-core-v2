@@ -15,8 +15,10 @@ import {
   DataProviderMock__factory,
   MocQueue,
   MocQueue__factory,
+  MocMultiCollateralGuard,
+  MocMultiCollateralGuard__factory,
 } from "../../typechain";
-import { deployAndAddPeggedTokens, EXECUTOR_ROLE, pEth, deployMocQueue } from "../helpers/utils";
+import { deployAndAddPeggedTokens, pEth, deployMocQueue } from "../helpers/utils";
 
 export type MoCCoinbaseContracts = {
   mocImpl: MocCACoinbase;
@@ -26,6 +28,7 @@ export type MoCCoinbaseContracts = {
   feeToken: ERC20Mock;
   feeTokenPriceProvider: PriceProviderMock;
   mocQueue: MocQueue;
+  mocMultiCollateralGuard: MocMultiCollateralGuard;
   maxAbsoluteOpProvider: DataProviderMock;
   maxOpDiffProvider: DataProviderMock;
 };
@@ -57,9 +60,13 @@ export const fixtureDeployedMocCoinbase = memoizee(
 
       const deployedMocMultiCollateralGuard = await deployments.getOrNull("MocMultiCollateralGuardCoinbaseProxy");
       if (!deployedMocMultiCollateralGuard) throw new Error("No MocMultiCollateralGuard deployed.");
+      const mocMultiCollateralGuard: MocMultiCollateralGuard = MocMultiCollateralGuard__factory.connect(
+        deployedMocMultiCollateralGuard.address,
+        signer,
+      );
 
       // initialize vendor with 10% markup
-      const { deployer, vendor } = await getNamedAccounts();
+      const { vendor } = await getNamedAccounts();
 
       let mocQueue: MocQueue;
       if (useMockQueue) {
@@ -67,7 +74,6 @@ export const fixtureDeployedMocCoinbase = memoizee(
         await Promise.all([
           mocImpl.setMocQueue(mocQueue.address),
           mocQueue.registerBucket(mocImpl.address),
-          mocQueue.grantRole(EXECUTOR_ROLE, deployer),
           mocQueue.setMocMultiCollateralGuard(deployedMocMultiCollateralGuard.address),
         ]);
       } else {
@@ -84,6 +90,7 @@ export const fixtureDeployedMocCoinbase = memoizee(
         feeToken,
         feeTokenPriceProvider,
         mocQueue,
+        mocMultiCollateralGuard,
         maxAbsoluteOpProvider,
         maxOpDiffProvider,
       };

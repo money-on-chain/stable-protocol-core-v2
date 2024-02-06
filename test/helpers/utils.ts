@@ -23,7 +23,7 @@ import {
 import { IGovernor } from "../../typechain/contracts/interfaces/IGovernor";
 import { IGovernor__factory } from "../../typechain/factories/contracts/interfaces/IGovernor__factory";
 import GovernorCompiled from "../governance/aeropagusImports/Governor.json";
-import { BURNER_ROLE, CONSTANTS, EXECUTOR_ROLE, MINTER_ROLE } from "../../scripts/utils";
+import { BURNER_ROLE, CONSTANTS, MINTER_ROLE } from "../../scripts/utils";
 import { MoCRC20Contracts } from "../rc20/fixture";
 import { MoCCoinbaseContracts } from "../coinbase/fixture";
 import { getNetworkDeployParams, getGovernorAddresses } from "./utils";
@@ -213,7 +213,6 @@ export const deployMocQueue = async (contractName: "MocQueueMock" | "MocQueue"):
     await getGovernorAddresses(hre),
     mocAddresses.pauserAddress,
     queueParams.minOperWaitingBlk,
-    queueParams.maxOperPerBatch,
     queueParams.execFeeParams,
   );
   return mocQueueProxy;
@@ -262,7 +261,6 @@ export async function deployBucket({
   });
   await tcToken.transferAllRoles(mocCARC20.address);
   await mocQueue.registerBucket(mocCARC20.address);
-  await mocQueue.grantRole(EXECUTOR_ROLE, deployer);
 
   return { mocCARC20, mocQueue, acToken, tcToken };
 }
@@ -451,6 +449,7 @@ export const ERRORS = {
   INVALID_FLUX_CAPACITOR_OPERATION: "InvalidFluxCapacitorOperation",
   MISSING_PROVIDER_DATA: "MissingProviderData",
   BUCKET_ALREADY_REGISTERED: "BucketAlreadyRegistered",
+  NOT_BUCKET: "NotMocBucket",
 };
 
 const getSelectorFor = (error: string) => ethers.utils.hexDataSlice(ethers.utils.id(error), 0, 4);

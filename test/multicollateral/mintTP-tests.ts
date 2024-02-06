@@ -18,7 +18,7 @@ timedDescribe("Feature: multicollateral mint Pegged Tokens", function () {
   let alicePrevACBalance = new Array<Balance>(3);
   let bucketPrevACBalance = new Array<Balance>(3);
   let feeFlowPrevACBalance = new Array<Balance>(3);
-  let executionTxs = new Array<ContractTransaction>(3);
+  let executionTx: ContractTransaction;
   let feeToken: ERC20Mock;
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let alice: Address;
@@ -39,9 +39,9 @@ timedDescribe("Feature: multicollateral mint Pegged Tokens", function () {
       ({ alice, bob, charlie, vendor } = await getNamedAccounts());
       const mocContracts = await loadFixture(fixtureCase1);
       ({ mocBucketContracts: buckets, mocPeggedTokens: tps, feeToken, mocMultiCollateralGuard } = mocContracts);
-      mocFunctions[0] = await mocFunctionsRC20(buckets[0]);
-      mocFunctions[1] = await mocFunctionsCoinbase(buckets[1]);
-      mocFunctions[2] = await mocFunctionsRC20(buckets[2]);
+      mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], mocMultiCollateralGuard });
+      mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], mocMultiCollateralGuard });
+      mocFunctions[2] = await mocFunctionsRC20({ ...buckets[2], mocMultiCollateralGuard });
 
       const charlieSigner = await ethers.getSigner(charlie);
       // mint FeeToken to charlie
@@ -54,10 +54,11 @@ timedDescribe("Feature: multicollateral mint Pegged Tokens", function () {
 
       // add collateral to every buckets
       await Promise.all([
-        mocFunctions[0].mintTC({ from: alice, qTC: 100000 }),
-        mocFunctions[1].mintTC({ from: alice, qTC: 100000 }),
-        mocFunctions[2].mintTC({ from: alice, qTC: 100000 }),
+        mocFunctions[0].mintTC({ from: alice, qTC: 100000, execute: false }),
+        mocFunctions[1].mintTC({ from: alice, qTC: 100000, execute: false }),
+        mocFunctions[2].mintTC({ from: alice, qTC: 100000, execute: false }),
       ]);
+      await mocFunctions[0].executeQueue();
 
       alicePrevACBalance = await Promise.all(mocFunctions.map(mocFunction => mocFunction.acBalanceOf(alice)));
       bucketPrevACBalance = await Promise.all(
@@ -94,7 +95,7 @@ timedDescribe("Feature: multicollateral mint Pegged Tokens", function () {
                   // execution fee are paid on Coinbase that is configured as Collateral on bucket 1
                   const executionFeeOnAC1 = tpMintExecFee.mul(3);
                   before(async function () {
-                    executionTxs = await Promise.all(mocFunctions.map(mocFunction => mocFunction.executeQueue()));
+                    executionTx = await mocFunctions[0].executeQueue();
                   });
                   it("THEN alice receives 23500 TP0 and 93458 TP2", async function () {
                     assertPrec(23500, await tps[0].balanceOf(alice));
@@ -174,7 +175,7 @@ timedDescribe("Feature: multicollateral mint Pegged Tokens", function () {
                     // qACVendorMarkup: 0
                     // qFeeTokenVendorMarkup: 0
                     const args = [tps[0].address, alice, alice, pEth(23500), pEth(105), pEth(5), 0, 0, 0, noVendor];
-                    await expect(executionTxs[0])
+                    await expect(executionTx)
                       .to.emit(buckets[0].mocQueue, "TPMinted")
                       .withArgs(...args, anyValue); // operID is not relevant here
                   });
@@ -189,7 +190,7 @@ timedDescribe("Feature: multicollateral mint Pegged Tokens", function () {
                     // qACVendorMarkup: 0
                     // qFeeTokenVendorMarkup: 0
                     const args = [tps[1].address, alice, bob, pEth(525), pEth(200.2), pEth(0.2), 0, 0, 0, noVendor];
-                    await expect(executionTxs[1])
+                    await expect(executionTx)
                       .to.emit(buckets[1].mocQueue, "TPMinted")
                       .withArgs(...args, anyValue); // operID is not relevant here
                   });
@@ -215,7 +216,7 @@ timedDescribe("Feature: multicollateral mint Pegged Tokens", function () {
                       0,
                       vendor,
                     ];
-                    await expect(executionTxs[2])
+                    await expect(executionTx)
                       .to.emit(buckets[2].mocQueue, "TPMinted")
                       .withArgs(...args, anyValue); // operID is not relevant here
                   });
@@ -241,7 +242,7 @@ timedDescribe("Feature: multicollateral mint Pegged Tokens", function () {
                       0,
                       noVendor,
                     ];
-                    await expect(executionTxs[0])
+                    await expect(executionTx)
                       .to.emit(buckets[0].mocQueue, "TPMinted")
                       .withArgs(...args, anyValue); // operID is not relevant here
                   });
@@ -256,7 +257,7 @@ timedDescribe("Feature: multicollateral mint Pegged Tokens", function () {
                     // qACVendorMarkup: 0
                     // qFeeTokenVendorMarkup: 0
                     const args = [tps[0].address, charlie, bob, pEth(23500), pEth(200), 0, pEth(5), 0, 0, noVendor];
-                    await expect(executionTxs[1])
+                    await expect(executionTx)
                       .to.emit(buckets[1].mocQueue, "TPMinted")
                       .withArgs(...args, anyValue); // operID is not relevant here
                   });
@@ -282,7 +283,7 @@ timedDescribe("Feature: multicollateral mint Pegged Tokens", function () {
                       pEth(30),
                       vendor,
                     ];
-                    await expect(executionTxs[2])
+                    await expect(executionTx)
                       .to.emit(buckets[2].mocQueue, "TPMinted")
                       .withArgs(...args, anyValue); // operID is not relevant here
                   });

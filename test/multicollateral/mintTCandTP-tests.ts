@@ -18,7 +18,7 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
   let alicePrevACBalance = new Array<Balance>(3);
   let bucketPrevACBalance = new Array<Balance>(3);
   let feeFlowPrevACBalance = new Array<Balance>(3);
-  let executionTxs = new Array<ContractTransaction>(3);
+  let executionTx: ContractTransaction;
   let feeToken: ERC20Mock;
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let alice: Address;
@@ -39,9 +39,9 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
       ({ alice, bob, charlie, vendor } = await getNamedAccounts());
       const mocContracts = await loadFixture(fixtureCase1);
       ({ mocBucketContracts: buckets, mocPeggedTokens: tps, feeToken, mocMultiCollateralGuard } = mocContracts);
-      mocFunctions[0] = await mocFunctionsRC20(buckets[0]);
-      mocFunctions[1] = await mocFunctionsCoinbase(buckets[1]);
-      mocFunctions[2] = await mocFunctionsRC20(buckets[2]);
+      mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], mocMultiCollateralGuard });
+      mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], mocMultiCollateralGuard });
+      mocFunctions[2] = await mocFunctionsRC20({ ...buckets[2], mocMultiCollateralGuard });
 
       const charlieSigner = await ethers.getSigner(charlie);
       // mint FeeToken to charlie
@@ -84,7 +84,7 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                   // execution fee are paid on Coinbase that is configured as Collateral on bucket 1
                   const executionFeeOnAC1 = mintTCandTPExecFee.mul(3);
                   before(async function () {
-                    executionTxs = await Promise.all(mocFunctions.map(mocFunction => mocFunction.executeQueue()));
+                    executionTx = await mocFunctions[0].executeQueue();
                   });
                   it("THEN alice receives 23500 TP0 and 93458 TP2", async function () {
                     assertPrec(23500, await tps[0].balanceOf(alice));
@@ -191,7 +191,7 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                       0,
                       noVendor,
                     ];
-                    await expect(executionTxs[0])
+                    await expect(executionTx)
                       .to.emit(buckets[0].mocQueue, "TCandTPMinted")
                       .withArgs(...args, anyValue); // operID is not relevant here
                   });
@@ -219,7 +219,7 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                       0,
                       noVendor,
                     ];
-                    await expect(executionTxs[1])
+                    await expect(executionTx)
                       .to.emit(buckets[1].mocQueue, "TCandTPMinted")
                       .withArgs(...args, anyValue); // operID is not relevant here
                   });
@@ -247,7 +247,7 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                       0,
                       vendor,
                     ];
-                    await expect(executionTxs[2])
+                    await expect(executionTx)
                       .to.emit(buckets[2].mocQueue, "TCandTPMinted")
                       .withArgs(...args, anyValue); // operID is not relevant here
                   });
@@ -275,7 +275,7 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                       0,
                       noVendor,
                     ];
-                    await expect(executionTxs[0])
+                    await expect(executionTx)
                       .to.emit(buckets[0].mocQueue, "TCandTPMinted")
                       .withArgs(...args, anyValue); // operID is not relevant here
                   });
@@ -303,7 +303,7 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                       0,
                       noVendor,
                     ];
-                    await expect(executionTxs[1])
+                    await expect(executionTx)
                       .to.emit(buckets[1].mocQueue, "TCandTPMinted")
                       .withArgs(...args, anyValue); // operID is not relevant here
                   });
@@ -331,7 +331,7 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                       pEth(150),
                       vendor,
                     ];
-                    await expect(executionTxs[2])
+                    await expect(executionTx)
                       .to.emit(buckets[2].mocQueue, "TCandTPMinted")
                       .withArgs(...args, anyValue); // operID is not relevant here
                   });

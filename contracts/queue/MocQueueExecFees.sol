@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.20;
 
-import { MocAccessControlled } from "../utils/MocAccessControlled.sol";
+import { MocUpgradable } from "../governance/MocUpgradable.sol";
+import { MocMultiCollateralGuard } from "../multiCollateral/MocMultiCollateralGuard.sol";
+import { Address } from "@openzeppelin/contracts/utils/Address.sol";
 
 /**
  * @title MocQueue Execution Fee: Handles Queuing execution fees
  */
-abstract contract MocQueueExecFees is MocAccessControlled {
+abstract contract MocQueueExecFees is MocUpgradable {
     // Set of Deferrable Operation Types
     enum OperType {
         none, // avoid using zero as Type
@@ -25,8 +27,6 @@ abstract contract MocQueueExecFees is MocAccessControlled {
 
     // Wrong amount of coinbase set as execution fee
     error WrongExecutionFee(uint256 expectedValue);
-    // Failure on Executor payment address coinbase transfer
-    error ExecutionFeePaymentFailed();
     // Action not allow when queue is not empty
     error NotAllowOnNoneEmptyQueue();
 
@@ -53,6 +53,8 @@ abstract contract MocQueueExecFees is MocAccessControlled {
         uint256 mintTCandTPExecFee;
     }
 
+    // source for all buckets to determine the overall state of the multi-collateral system
+    MocMultiCollateralGuard public mocMultiCollateralGuard;
     // OperType => Execution fee
     mapping(OperType => uint256) public execFee;
 
@@ -75,10 +77,11 @@ abstract contract MocQueueExecFees is MocAccessControlled {
 
     /**
      * @notice verifies that operation execution fee sent (msg.value) is equal to `operationFee`
-     * reverts, with WrongExecutionFee error is not.
+     * reverts, with WrongExecutionFee error is not. If it is ok, is sent to MocMultiCollateralGuard
      */
-    function verifyExecFee(uint256 operationFee) internal {
+    function _transferExecFee(uint256 operationFee) internal {
         if (operationFee != msg.value) revert WrongExecutionFee(operationFee);
+        Address.sendValue(payable(mocMultiCollateralGuard), operationFee);
     }
 
     /**

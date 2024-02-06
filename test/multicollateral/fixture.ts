@@ -155,12 +155,6 @@ export const fixtureDeployedMulticollateral = async (
     await mocMultiCollateralGuard.addBucket(mocCARC20.address);
   }
 
-  // register MoC buckets on the MocQueue
-  // TODO: if it is only one MocQueue
-  // await Promise.all(
-  //   mocBucketContracts.map(mocBucketContract => mocQueue.registerBucket(mocBucketContract.mocImpl.address)),
-  // );
-
   // register MultiCollateralGuard to MocQueue
   await Promise.all(
     mocBucketContracts.map(mocBucketContract =>

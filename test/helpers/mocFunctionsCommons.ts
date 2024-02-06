@@ -122,7 +122,7 @@ const coinbaseTransfer = async ({ from, to, amount, applyPrecision = true }) => 
 };
 
 const executeQueue =
-  mocQueue =>
+  mocMultiCollateralGuard =>
   async ({ from, recipient } = {}) => {
     let signer;
     if (!from) {
@@ -133,29 +133,29 @@ const executeQueue =
       recipient = (await getNamedAccounts()).deployer;
     }
     signer = await ethers.getSigner(from);
-    return mocQueue.connect(signer).execute(recipient);
+    return mocMultiCollateralGuard.connect(signer).execute(recipient);
   };
 
-const execWrap = mocQueue => (execFee, f) => async args => {
+const execWrap = mocMultiCollateralGuard => (execFee, f) => async args => {
   // if not value provided, send enough coinbase to pay execution fee
   if (args.netParams === undefined) args.netParams = { value: execFee };
   if (args.execute === false) {
     return f(args);
   }
   await f(args);
-  return executeQueue(mocQueue)();
+  return executeQueue(mocMultiCollateralGuard)();
 };
 
 /// Functions shared across different CA implementations
 export const mocFunctionsCommons = async ({
   mocImpl,
-  mocQueue,
+  mocMultiCollateralGuard,
   mocCollateralToken,
   mocPeggedTokens,
   priceProviders,
   execFee,
 }) => {
-  const execWrapFnc = execWrap(mocQueue);
+  const execWrapFnc = execWrap(mocMultiCollateralGuard);
   return {
     redeemTC: execWrapFnc(execFee.tcRedeemExecFee, redeemTC(mocImpl, mocCollateralToken)),
     redeemTP: execWrapFnc(execFee.tpRedeemExecFee, redeemTP(mocImpl, mocPeggedTokens)),
@@ -171,7 +171,7 @@ export const mocFunctionsCommons = async ({
     coinbaseTransfer,
     tTransfer,
     pokePrice: pokePrice(priceProviders),
-    executeQueue: executeQueue(mocQueue),
+    executeQueue: executeQueue(mocMultiCollateralGuard),
     execWrap: execWrapFnc,
   };
 };
