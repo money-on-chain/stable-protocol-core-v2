@@ -18,7 +18,6 @@ contract MocQueue is MocQueueExecFees {
 
     // Wrong amount of coinbase set as execution fee
     error BucketAlreadyRegistered();
-    error NothingToExecute();
     error NotMocBucket();
     error NotMocMultiCollateralGuard();
 

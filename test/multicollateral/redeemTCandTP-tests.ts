@@ -40,9 +40,9 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
       ({ alice, bob, charlie, vendor } = await getNamedAccounts());
       const mocContracts = await loadFixture(fixtureCase1);
       ({ mocBucketContracts: buckets, mocPeggedTokens: tps, feeToken, mocMultiCollateralGuard } = mocContracts);
-      mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], mocMultiCollateralGuard });
-      mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], mocMultiCollateralGuard });
-      mocFunctions[2] = await mocFunctionsRC20({ ...buckets[2], mocMultiCollateralGuard });
+      mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], ...mocContracts });
+      mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], ...mocContracts });
+      mocFunctions[2] = await mocFunctionsRC20({ ...buckets[2], ...mocContracts });
 
       // add TCs to alice and charlie
       await Promise.all([
