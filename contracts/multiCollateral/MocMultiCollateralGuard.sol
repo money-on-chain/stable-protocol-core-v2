@@ -288,7 +288,6 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
      * @param executionFeeRecipient_ address who receives all the execution fee
      */
     function execute(address payable executionFeeRecipient_) external notPaused nonReentrant onlyRole(EXECUTOR_ROLE) {
-        // TODO: add tests for maxOperToExecute
         uint256[] memory normalizationFactors = getNormalizationFactors();
         uint256 bucketsIndex;
         uint256 totalExecutionFee;

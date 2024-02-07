@@ -3,12 +3,13 @@ import hre, { getNamedAccounts, ethers } from "hardhat";
 import { anyValue } from "@nomicfoundation/hardhat-chai-matchers/withArgs";
 import { ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/types";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { assertPrec } from "../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
-import { Balance, CONSTANTS, getNetworkDeployParams, pEth, timedDescribe, tpParams } from "../helpers/utils";
+import { Balance, CONSTANTS, getNetworkDeployParams, pEth, timedDescribe } from "../helpers/utils";
 import { ERC20Mock, MocMultiCollateralGuard } from "../../typechain";
-import { fixtureDeployedMulticollateral } from "./fixture";
+import { fixtureCase1 } from "./fixture";
 
 timedDescribe("Feature: multicollateral mint Collateral Tokens", function () {
   let mocFunctions = new Array<any>(3);
@@ -33,7 +34,7 @@ timedDescribe("Feature: multicollateral mint Collateral Tokens", function () {
   describe("GIVEN 3 Moc implementations deployed with TP0 added on every buckets", function () {
     before(async function () {
       ({ alice, bob, charlie, vendor } = await getNamedAccounts());
-      const mocContracts = await fixtureDeployedMulticollateral(5, tpParams, 1);
+      const mocContracts = await loadFixture(fixtureCase1);
       ({ mocBucketContracts: buckets, feeToken, mocMultiCollateralGuard } = mocContracts);
       mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], mocMultiCollateralGuard });
       mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], mocMultiCollateralGuard });
