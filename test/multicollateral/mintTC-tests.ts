@@ -34,7 +34,7 @@ timedDescribe("Feature: multicollateral mint Collateral Tokens", function () {
     before(async function () {
       ({ alice, bob, charlie, vendor } = await getNamedAccounts());
       const mocContracts = await loadFixture(fixtureCase1);
-      mocBucketContracts: buckets, feeToken } = mocContracts);
+      ({ mocBucketContracts: buckets, feeToken } = mocContracts);
       mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], ...mocContracts });
       mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], ...mocContracts });
       mocFunctions[2] = await mocFunctionsRC20({ ...buckets[2], ...mocContracts });

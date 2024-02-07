@@ -2,15 +2,8 @@ import { ethers, getNamedAccounts } from "hardhat";
 import { expect } from "chai";
 import { SignerWithAddress } from "@nomiclabs/hardhat-ethers/signers";
 import { Address } from "hardhat-deploy/types";
-import { MocTC } from "../../typechain";
-import {
-  BURNER_ROLE,
-  DEFAULT_ADMIN_ROLE,
-  MINTER_ROLE,
-  PAUSER_ROLE,
-  deployAndInitTC,
-  timedDescribe,
-} from "../helpers/utils";
+import { GovernorMock__factory, MocTC } from "../../typechain";
+import { BURNER_ROLE, ERRORS, MINTER_ROLE, PAUSER_ROLE, deployAndInitTC, timedDescribe } from "../helpers/utils";
 
 timedDescribe("Feature: Moc Tokens Role Access restrictions", () => {
   let token: MocTC;
@@ -19,8 +12,12 @@ timedDescribe("Feature: Moc Tokens Role Access restrictions", () => {
   describe("GIVEN there is a MocTC", () => {
     before(async () => {
       ({ alice, deployer, otherUser: roleAdmin } = await getNamedAccounts());
-      const fakeGovernor = deployer; // Governor is not relevant for this tests
-      token = (await deployAndInitTC({ adminAddress: roleAdmin, governorAddress: fakeGovernor })).connect(
+      const governorMockFactory = await ethers.getContractFactory("GovernorMock");
+      const governorMockDeployment = await governorMockFactory.deploy();
+      const governorMock = GovernorMock__factory.connect(governorMockDeployment.address, ethers.provider.getSigner());
+      // Makes sure that governance does not interfere
+      await governorMock.setIsAuthorized(false);
+      token = (await deployAndInitTC({ adminAddress: roleAdmin, governorAddress: governorMock.address })).connect(
         await ethers.getSigner(roleAdmin),
       );
       aliceSigner = await ethers.getSigner(alice);
@@ -55,8 +52,9 @@ timedDescribe("Feature: Moc Tokens Role Access restrictions", () => {
     describe("WHEN deployer address invokes grantRole", () => {
       it("THEN it fails as it is not the roleAdmin", async () => {
         const deployerSigner = await ethers.getSigner(deployer);
-        await expect(token.connect(deployerSigner).grantRole(MINTER_ROLE, deployer)).to.be.revertedWith(
-          `AccessControl: account ${deployer.toLowerCase()} is missing role ${DEFAULT_ADMIN_ROLE}`,
+        await expect(token.connect(deployerSigner).grantRole(MINTER_ROLE, deployer)).to.be.revertedWithCustomError(
+          token,
+          ERRORS.NOT_AUTH_CHANGER,
         );
       });
     });

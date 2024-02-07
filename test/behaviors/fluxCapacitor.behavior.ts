@@ -29,7 +29,6 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
     ({ mocContracts, mocFunctions } = await loadFixture(setup));
     ({ mocImpl } = mocContracts);
     ({ alice } = await getNamedAccounts());
-
     // add collateral
     await mocFunctions.mintTC({ from: alice, qTC: 200000000 });
     // initialize alice with some TP0

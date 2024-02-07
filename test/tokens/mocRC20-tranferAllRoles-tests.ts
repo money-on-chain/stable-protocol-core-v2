@@ -2,7 +2,7 @@ import { ethers, getNamedAccounts } from "hardhat";
 import { expect } from "chai";
 import { SignerWithAddress } from "@nomiclabs/hardhat-ethers/signers";
 import { Address } from "hardhat-deploy/types";
-import { MocTC } from "../../typechain";
+import { GovernorMock__factory, MocTC } from "../../typechain";
 import {
   BURNER_ROLE,
   DEFAULT_ADMIN_ROLE,
@@ -20,8 +20,12 @@ timedDescribe("Feature: Moc Tokens roles can be transferred by transferAllRoles"
   describe("GIVEN deployer (admin) account gives Alice other roles roles", () => {
     before(async () => {
       ({ alice, deployer, otherUser: roleAdmin } = await getNamedAccounts());
-      const fakeGovernor = deployer; // Governor is not relevant for this tests
-      token = await deployAndInitTC({ adminAddress: deployer, governorAddress: fakeGovernor });
+      const governorMockFactory = await ethers.getContractFactory("GovernorMock");
+      const governorMockDeployment = await governorMockFactory.deploy();
+      const governorMock = GovernorMock__factory.connect(governorMockDeployment.address, ethers.provider.getSigner());
+      // Makes sure that governance does not interfere
+      await governorMock.setIsAuthorized(false);
+      token = await deployAndInitTC({ adminAddress: deployer, governorAddress: governorMock.address });
       await Promise.all([BURNER_ROLE, MINTER_ROLE, PAUSER_ROLE].map(role => token.grantRole(role, alice)));
       aliceSigner = await ethers.getSigner(alice);
       // verify she can mint/burn
@@ -54,9 +58,7 @@ timedDescribe("Feature: Moc Tokens roles can be transferred by transferAllRoles"
         );
       });
       it("THEN he no longer has Admin role", async () => {
-        await expect(token.grantRole(MINTER_ROLE, alice)).to.be.revertedWith(
-          `AccessControl: account ${deployer.toLowerCase()} is missing role ${DEFAULT_ADMIN_ROLE}`,
-        );
+        await expect(token.grantRole(MINTER_ROLE, alice)).to.be.revertedWithCustomError(token, ERRORS.NOT_AUTH_CHANGER);
       });
       it("THEN roleAdmin account has all roles", async () => {
         expect(

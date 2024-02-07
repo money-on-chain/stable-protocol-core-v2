@@ -144,9 +144,11 @@ const executeQueue =
     // This helps the tests to be more deterministic, as they'll all start execution on the same bucket
     if (startFromBucket != "any") {
       const bucketsAmount = await mocMultiCollateralGuard.getBucketAmount();
-      const block = await getBlock();
-      const blocksToMine = bucketsAmount - ((block.number + 1) % bucketsAmount) + startFromBucket;
-      if (blocksToMine) await mineNBlocks(blocksToMine);
+      if (bucketsAmount != 1) {
+        const block = await getBlock();
+        const blocksToMine = (bucketsAmount - ((block.number + 1) % bucketsAmount) + startFromBucket) % bucketsAmount;
+        if (blocksToMine) await mineNBlocks(blocksToMine);
+      }
     }
     return mocMultiCollateralGuard.connect(signer).execute(recipient);
   };
