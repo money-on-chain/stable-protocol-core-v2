@@ -65,6 +65,14 @@ contract MocMultiCollateralGuard is MocUpgradable {
     // ------- External Functions -------
 
     /**
+     * @notice evaluates whether or not the combined coverage is over the combined ctargemaCA
+     * @return coverageOk true if combined coverage is above combined ctargemaCA
+     */
+    function evalCoverage(uint256[] memory normalizationFactors_) external returns (bool coverageOk) {
+        return (calcCombinedCglb(normalizationFactors_) >= calcCombinedCtargemaCA(normalizationFactors_));
+    }
+
+    /**
      * @notice gets all bucket normalization factors
      * @return normalizationFactors array of normalization factors [PREC]
      */
@@ -116,7 +124,7 @@ contract MocMultiCollateralGuard is MocUpgradable {
      *  combinedCglb = (Σ cglb(i) * lckACNormalized(i)) / Σ lckACNormalized(i)
      * @return combinedCglb combined coverage [PREC]
      */
-    function getCombinedCglb() public view returns (uint256 combinedCglb) {
+    function getCombinedCglb() external view returns (uint256 combinedCglb) {
         return calcCombinedCglb(getNormalizationFactors());
     }
 
@@ -154,6 +162,11 @@ contract MocMultiCollateralGuard is MocUpgradable {
             // [PREC] = [PREC] + [PREC]
             den += lckACNormalized;
         }
+        // we must return a default value when all nTP are 0
+        // slither-disable-next-line incorrect-equality
+        if (den == 0) {
+            return buckets[0].protThrld() * 2;
+        }
         // [PREC] = [PREC]² / [PREC]
         combinedCtargemaCA = num / den;
         return combinedCtargemaCA;
@@ -167,7 +180,7 @@ contract MocMultiCollateralGuard is MocUpgradable {
      */
     function calcCombinedCtargemaCA(
         uint256[] memory normalizationFactors_
-    ) external returns (uint256 combinedCtargemaCA) {
+    ) public returns (uint256 combinedCtargemaCA) {
         MocOperations[] memory bucketsArray = buckets;
         _updatesCtargemaCA(bucketsArray);
         return _calcCombinedCtargemaCA(bucketsArray, normalizationFactors_);

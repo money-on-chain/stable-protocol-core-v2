@@ -21,6 +21,7 @@ abstract contract MocBaseBucket is MocUpgradable {
     error MissingProviderPrice(address priceProviderAddress_);
     error Liquidated();
     error LowCoverage(uint256 cglb_, uint256 covThrld_);
+    error LowCombinedCoverage();
 
     // ------- Structs -------
     struct PegContainerItem {
@@ -520,12 +521,19 @@ abstract contract MocBaseBucket is MocUpgradable {
 
     /**
      * @notice evaluates whether or not the coverage is over the cThrld_, reverts if below
-     * @param cglb_ current global coverage [PREC]
      * @param cThrld_ coverage threshold to check for [PREC]
+     * @param pACtps_ array of all AC prices for each TP, with [PREC]
+     * @return lckAC amount of Collateral Asset locked by Pegged Tokens [PREC]
+     * @return nACgain amount of collateral asset to be distributed during settlement [N]
      */
-    function _evalCoverage(uint256 cglb_, uint256 cThrld_) internal pure {
+    function _evalCoverage(
+        uint256 cThrld_,
+        uint256[] memory pACtps_
+    ) internal view returns (uint256 lckAC, uint256 nACgain) {
+        (lckAC, nACgain) = _calcLckACandACgain(pACtps_);
+        uint256 cglb = _getCglb(lckAC, nACgain);
         // check if coverage is above the given threshold
-        if (cglb_ <= cThrld_) revert LowCoverage(cglb_, cThrld_);
+        if (cglb <= cThrld_) revert LowCoverage(cglb, cThrld_);
     }
 
     /**

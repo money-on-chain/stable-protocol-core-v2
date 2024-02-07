@@ -5,6 +5,7 @@ import { MocCore } from "../core/MocCore.sol";
 import { IMocRC20 } from "../tokens/MocRC20.sol";
 import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
 
 /**
  * @title MocCoreMock: to use the protocol without a queue
@@ -105,7 +106,7 @@ contract MocCoreMock is MocCore {
             recipient: recipient_,
             vendor: vendor_
         });
-        return _mintTCto(params, this.getCglb());
+        return _mintTCto(params);
     }
 
     /**
@@ -134,8 +135,8 @@ contract MocCoreMock is MocCore {
         tcToken.mint(address(this), qTC_);
         (qACtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCto(
             params,
-            this.getCglb(),
-            uint256(this.getTCAvailableToRedeem())
+            true,
+            uint248(this.getTCAvailableToRedeem())
         );
         tcToken.burn(msg.sender, qTC_);
         return (qACtoRedeem, qFeeTokenTotalNeeded, feeCalcs);
@@ -168,7 +169,7 @@ contract MocCoreMock is MocCore {
             recipient: recipient_,
             vendor: vendor_
         });
-        return _mintTPto(params, this.getCglb(), uint256(this.getTPAvailableToMint(params.tp)));
+        return _mintTPto(params, true, uint256(this.getTPAvailableToMint(params.tp)));
     }
 
     /**
@@ -198,7 +199,7 @@ contract MocCoreMock is MocCore {
         // because operation is used with the queue, funds are locked and burned from this address
         // we need to mint the same amount before
         IMocRC20(tp_).mint(address(this), qTP_);
-        (qACtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = _redeemTPto(params, this.getCglb());
+        (qACtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = _redeemTPto(params);
         IMocRC20(tp_).burn(msg.sender, qTP_);
         return (qACtoRedeem, qFeeTokenTotalNeeded, feeCalcs);
     }
@@ -237,7 +238,7 @@ contract MocCoreMock is MocCore {
             recipient: recipient_,
             vendor: vendor_
         });
-        return _mintTCandTPto(params, this.getCglb());
+        return _mintTCandTPto(params);
     }
 
     /**
@@ -280,8 +281,7 @@ contract MocCoreMock is MocCore {
         tcToken.mint(address(this), qTC_);
         (qACtoRedeem, qTPtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCandTPto(
             params,
-            this.getCglb(),
-            this.calcCtargemaCA()
+            Math.min(this.getCglb(), this.calcCtargemaCA())
         );
         IMocRC20(tp_).burn(address(this), qTP_ - qTPtoRedeem);
         IMocRC20(tp_).burn(msg.sender, qTPtoRedeem);
@@ -329,7 +329,7 @@ contract MocCoreMock is MocCore {
         IMocRC20(tpFrom_).mint(address(this), qTP_);
         (qACSurcharges, qTPMinted, qFeeTokenTotalNeeded, feeCalcs) = _swapTPforTPto(
             params,
-            this.getCglb(),
+            true,
             uint256(this.getTPAvailableToMint(params.tpTo))
         );
         IMocRC20(tpFrom_).burn(msg.sender, qTP_);
@@ -371,7 +371,7 @@ contract MocCoreMock is MocCore {
         // because operation is used with the queue, funds are locked and burned from this address
         // we need to mint the same amount before
         IMocRC20(tp_).mint(address(this), qTP_);
-        (qACSurcharges, qTCMinted, qFeeTokenTotalNeeded, feeCalcs) = _swapTPforTCto(params, this.getCglb());
+        (qACSurcharges, qTCMinted, qFeeTokenTotalNeeded, feeCalcs) = _swapTPforTCto(params);
         IMocRC20(tp_).burn(msg.sender, qTP_);
         return (qACSurcharges, qTCMinted, qFeeTokenTotalNeeded, feeCalcs);
     }
@@ -413,7 +413,7 @@ contract MocCoreMock is MocCore {
         tcToken.mint(address(this), qTC_);
         (qACSurcharges, qTPtoMint, qFeeTokenTotalNeeded, feeCalcs) = _swapTCforTPto(
             params,
-            this.getCglb(),
+            true,
             uint256(this.getTCAvailableToRedeem()),
             uint256(this.getTPAvailableToMint(params.tp))
         );
