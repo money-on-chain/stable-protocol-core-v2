@@ -8,22 +8,19 @@ import { MocBaseBucket } from "../core/MocBaseBucket.sol";
 import { MocOperations } from "../core/MocOperations.sol";
 import { MocMultiCollateralGuard } from "../multiCollateral/MocMultiCollateralGuard.sol";
 import { IERC20Upgradeable } from "@openzeppelin/contracts-upgradeable/token/ERC20/IERC20Upgradeable.sol";
-/* solhint-disable-next-line max-line-length */
-import { ReentrancyGuardUpgradeable } from "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol";
 import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
-
-bytes32 constant EXECUTOR_ROLE = keccak256("EXECUTOR_ROLE");
-bytes32 constant ENQUEUER_ROLE = keccak256("ENQUEUER_ROLE");
 
 /**
  * @title MocQueue: Allows queue Operation deferral execution processing
  */
-contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
+contract MocQueue is MocQueueExecFees {
     // ------- Custom Errors -------
 
     // Wrong amount of coinbase set as execution fee
     error BucketAlreadyRegistered();
     error NothingToExecute();
+    error NotMocBucket();
+    error NotMocMultiCollateralGuard();
 
     // ------- Events -------
     event OperationError(uint256 operId_, bytes4 errorCode_, string msg_);
@@ -163,8 +160,6 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
 
     // mocOperations bucket that would be able to queue
     MocOperations public mocOperations;
-    // source for all buckets to determine the overall state of the multi-collateral system
-    MocMultiCollateralGuard public mocMultiCollateralGuard;
     // Amount of Operations created
     uint256 public operIdCount;
     // first operation to be executed
@@ -184,11 +179,20 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
     mapping(uint256 => OperInfo) public opersInfo;
 
     // min amount of blocks the Operation should wait in the Queue before execution
-    uint128 public minOperWaitingBlk;
+    uint256 public minOperWaitingBlk;
 
-    // max amount of Operations that can be executed on a single batch,
-    // gas restricted batch size to guarantee no gas limit failure
-    uint128 public maxOperPerBatch;
+    // ------- Modifiers -------
+    /// @notice functions with this modifier can be called only by MocMultiCollateralGuard contract
+    modifier onlyMocMultiCollateralGuard() {
+        if (msg.sender != address(mocMultiCollateralGuard)) revert NotMocMultiCollateralGuard();
+        _;
+    }
+
+    /// @notice functions with this modifier can be called only by Moc Bucket contract
+    modifier onlyMocBucket() {
+        if (msg.sender != address(mocOperations)) revert NotMocBucket();
+        _;
+    }
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -200,16 +204,12 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
     function initialize(
         address governor_,
         address pauser_,
-        uint128 minOperWaitingBlk_,
-        uint128 maxOperPerBatch_,
+        uint256 minOperWaitingBlk_,
         InitializeMocQueueExecFeesParams calldata mocQueueExecFeesParams_
     ) external initializer {
-        __AccessControl_init();
         __MocUpgradable_init(governor_, pauser_);
         __MocQueueExecFees_init(mocQueueExecFeesParams_);
-        __ReentrancyGuard_init();
         minOperWaitingBlk = minOperWaitingBlk_;
-        maxOperPerBatch = maxOperPerBatch_;
     }
 
     // ------- Internal Functions -------
@@ -927,28 +927,33 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
     // ------- External Functions -------
 
     /**
-     * @notice registered executors can process Operations in the queue
+     * @notice executes operation on a batch, controlled by MocMultiCollateralGuard contract
      * @dev does not revert on Operation failure, throws Process and Error
      * events according to the Oper type and result
+     * @param executor_ executor address
+     * @param normalizationFactors_ array of normalization factors [PREC]
+     * @param maxOperPerBatch_ max amount of operations allowed to be executed
+     * @return totalExecutionFee total amount of execution fee to be sent to the execution fee recipient
+     * @return totalOperExecuted total amount of operations executed
      */
-    function execute(address executionFeeRecipient) external notPaused nonReentrant onlyRole(EXECUTOR_ROLE) {
+    function execute(
+        address executor_,
+        uint256[] calldata normalizationFactors_,
+        uint256 maxOperPerBatch_
+    ) external onlyMocMultiCollateralGuard returns (uint256 totalExecutionFee, uint256 totalOperExecuted) {
         uint256 operId = firstOperId;
         uint256 lastOperId;
         uint256 limitBlk;
-        uint256 totalExecutionFee;
         unchecked {
-            lastOperId = Math.min(operIdCount, operId + maxOperPerBatch);
+            lastOperId = Math.min(operIdCount, operId + maxOperPerBatch_);
             limitBlk = block.number - minOperWaitingBlk;
         }
 
-        uint256[] memory normalizationFactors = mocMultiCollateralGuard.getNormalizationFactors();
-        MocOperations bucket = mocOperations;
-
         // loop through all pending Operations
         while (operId < lastOperId) {
-            (bool executed, uint256 executionFee) = _execute(operId, limitBlk, bucket, normalizationFactors);
+            (bool executed, uint256 executionFee) = _execute(operId, limitBlk, mocOperations, normalizationFactors_);
             if (executed) {
-                emit OperationExecuted(msg.sender, operId);
+                emit OperationExecuted(executor_, operId);
                 operId = unchecked_inc(operId);
                 unchecked {
                     totalExecutionFee += executionFee;
@@ -957,13 +962,11 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
                 break;
             }
         }
+        unchecked {
+            totalOperExecuted = operId - firstOperId;
+        }
         // Define new reference to queue beginning
         firstOperId = operId;
-        if (totalExecutionFee > 0) {
-            // solhint-disable-next-line avoid-low-level-calls
-            (bool success, ) = executionFeeRecipient.call{ value: totalExecutionFee }("");
-            if (!success) revert ExecutionFeePaymentFailed();
-        }
     }
 
     /**
@@ -972,8 +975,8 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
      */
     function queueMintTC(
         MocCore.MintTCParams calldata params
-    ) external payable notPaused onlyRole(ENQUEUER_ROLE) returns (uint256 operId) {
-        verifyExecFee(execFee[OperType.mintTC]);
+    ) external payable notPaused onlyMocBucket returns (uint256 operId) {
+        _transferExecFee(execFee[OperType.mintTC]);
         operId = operIdCount;
         opersInfo[operId] = OperInfo(OperType.mintTC, uint248(block.number));
         operationsMintTC[operId] = params;
@@ -987,8 +990,8 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
      */
     function queueRedeemTC(
         MocCore.RedeemTCParams calldata params
-    ) external payable notPaused onlyRole(ENQUEUER_ROLE) returns (uint256 operId) {
-        verifyExecFee(execFee[OperType.redeemTC]);
+    ) external payable notPaused onlyMocBucket returns (uint256 operId) {
+        _transferExecFee(execFee[OperType.redeemTC]);
         operId = operIdCount;
         opersInfo[operId] = OperInfo(OperType.redeemTC, uint248(block.number));
         operationsRedeemTC[operId] = params;
@@ -1002,8 +1005,8 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
      */
     function queueMintTP(
         MocCore.MintTPParams calldata params
-    ) external payable notPaused onlyRole(ENQUEUER_ROLE) returns (uint256 operId) {
-        verifyExecFee(execFee[OperType.mintTP]);
+    ) external payable notPaused onlyMocBucket returns (uint256 operId) {
+        _transferExecFee(execFee[OperType.mintTP]);
         operId = operIdCount;
         opersInfo[operId] = OperInfo(OperType.mintTP, uint248(block.number));
         operationsMintTP[operId] = params;
@@ -1017,8 +1020,8 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
      */
     function queueRedeemTP(
         MocCore.RedeemTPParams calldata params
-    ) external payable notPaused onlyRole(ENQUEUER_ROLE) returns (uint256 operId) {
-        verifyExecFee(execFee[OperType.redeemTP]);
+    ) external payable notPaused onlyMocBucket returns (uint256 operId) {
+        _transferExecFee(execFee[OperType.redeemTP]);
         operId = operIdCount;
         opersInfo[operId] = OperInfo(OperType.redeemTP, uint248(block.number));
         operationsRedeemTP[operId] = params;
@@ -1032,8 +1035,8 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
      */
     function queueMintTCandTP(
         MocCore.MintTCandTPParams calldata params
-    ) external payable notPaused onlyRole(ENQUEUER_ROLE) returns (uint256 operId) {
-        verifyExecFee(execFee[OperType.mintTCandTP]);
+    ) external payable notPaused onlyMocBucket returns (uint256 operId) {
+        _transferExecFee(execFee[OperType.mintTCandTP]);
         operId = operIdCount;
         opersInfo[operId] = OperInfo(OperType.mintTCandTP, uint248(block.number));
         operationsMintTCandTP[operId] = params;
@@ -1047,8 +1050,8 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
      */
     function queueRedeemTCandTP(
         MocCore.RedeemTCandTPParams calldata params
-    ) external payable notPaused onlyRole(ENQUEUER_ROLE) returns (uint256 operId) {
-        verifyExecFee(execFee[OperType.redeemTCandTP]);
+    ) external payable notPaused onlyMocBucket returns (uint256 operId) {
+        _transferExecFee(execFee[OperType.redeemTCandTP]);
         operId = operIdCount;
         opersInfo[operId] = OperInfo(OperType.redeemTCandTP, uint248(block.number));
         operationsRedeemTCandTP[operId] = params;
@@ -1062,8 +1065,8 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
      */
     function queueSwapTCforTP(
         MocCore.SwapTCforTPParams calldata params
-    ) external payable notPaused onlyRole(ENQUEUER_ROLE) returns (uint256 operId) {
-        verifyExecFee(execFee[OperType.swapTCforTP]);
+    ) external payable notPaused onlyMocBucket returns (uint256 operId) {
+        _transferExecFee(execFee[OperType.swapTCforTP]);
         operId = operIdCount;
         opersInfo[operId] = OperInfo(OperType.swapTCforTP, uint248(block.number));
         operationsSwapTCforTP[operId] = params;
@@ -1077,8 +1080,8 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
      */
     function queueSwapTPforTC(
         MocCore.SwapTPforTCParams calldata params
-    ) external payable notPaused onlyRole(ENQUEUER_ROLE) returns (uint256 operId) {
-        verifyExecFee(execFee[OperType.swapTPforTC]);
+    ) external payable notPaused onlyMocBucket returns (uint256 operId) {
+        _transferExecFee(execFee[OperType.swapTPforTC]);
         operId = operIdCount;
         opersInfo[operId] = OperInfo(OperType.swapTPforTC, uint248(block.number));
         operationsSwapTPforTC[operId] = params;
@@ -1092,8 +1095,8 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
      */
     function queueSwapTPforTP(
         MocCore.SwapTPforTPParams calldata params
-    ) external payable notPaused onlyRole(ENQUEUER_ROLE) returns (uint256 operId) {
-        verifyExecFee(execFee[OperType.swapTPforTP]);
+    ) external payable notPaused onlyMocBucket returns (uint256 operId) {
+        _transferExecFee(execFee[OperType.swapTPforTP]);
         operId = operIdCount;
         opersInfo[operId] = OperInfo(OperType.swapTPforTP, uint248(block.number));
         operationsSwapTPforTP[operId] = params;
@@ -1129,34 +1132,22 @@ contract MocQueue is MocQueueExecFees, ReentrancyGuardUpgradeable {
     }
 
     /**
-     * @notice sets Moc Queue maximum amount of operations per execution batch
-     * @param maxOperPerBatch_ maximum amount of operations allowed on a batch to avoid going over
-     * the block gas limit
-     */
-    function setMaxOperPerBatch(uint128 maxOperPerBatch_) external onlyAuthorizedChanger {
-        maxOperPerBatch = maxOperPerBatch_;
-    }
-
-    /**
      * @notice sets MocMultiCollateralGuard contract address
      * @param mocMultiCollateralGuardAddress_ new MocMultiCollateralGuard contract address
      */
-    function setMocMultiCollateralGuard(address mocMultiCollateralGuardAddress_) external onlyAuthorizedChanger {
-        mocMultiCollateralGuard = MocMultiCollateralGuard(mocMultiCollateralGuardAddress_);
+    function setMocMultiCollateralGuard(
+        MocMultiCollateralGuard mocMultiCollateralGuardAddress_
+    ) external onlyAuthorizedChanger {
+        mocMultiCollateralGuard = mocMultiCollateralGuardAddress_;
     }
 
     /**
      * @notice registers the mocOperations bucket that would operate over this queue
-     * @dev in order to operate, the queue needs to be whitelisted as EXECUTOR on the bucket as well
      * @param bucket_ address of the mocOperations implementation to interact with
-     *
-     * May emit a {RoleGranted} event for ENQUEUER role
      */
     function registerBucket(MocOperations bucket_) external onlyAuthorizedChanger {
         if (address(mocOperations) != address(0)) revert BucketAlreadyRegistered();
         mocOperations = bucket_;
-        // internal, not role restricted granting, as it's protected by governance
-        _grantRole(ENQUEUER_ROLE, address(bucket_));
     }
 
     /**

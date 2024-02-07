@@ -1,7 +1,7 @@
 import { expect } from "chai";
 import hre, { getNamedAccounts, ethers } from "hardhat";
 import { anyValue } from "@nomicfoundation/hardhat-chai-matchers/withArgs";
-import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
+import { mineUpTo, loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { assertPrec } from "../helpers/assertHelper";
@@ -19,7 +19,7 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
   let bucketPrevACBalance = new Array<Balance>(3);
   let feeFlowPrevACBalance = new Array<Balance>(3);
   let bobPrevAC1Balance: Balance;
-  let executionTxs = new Array<ContractTransaction>(3);
+  let executionTx: ContractTransaction;
   let feeToken: ERC20Mock;
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let alice: Address;
@@ -40,29 +40,30 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
       ({ alice, bob, charlie, vendor } = await getNamedAccounts());
       const mocContracts = await loadFixture(fixtureCase1);
       ({ mocBucketContracts: buckets, mocPeggedTokens: tps, feeToken, mocMultiCollateralGuard } = mocContracts);
-      mocFunctions[0] = await mocFunctionsRC20(buckets[0]);
-      mocFunctions[1] = await mocFunctionsCoinbase(buckets[1]);
-      mocFunctions[2] = await mocFunctionsRC20(buckets[2]);
+      mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], mocMultiCollateralGuard });
+      mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], mocMultiCollateralGuard });
+      mocFunctions[2] = await mocFunctionsRC20({ ...buckets[2], mocMultiCollateralGuard });
 
       // add TCs to alice and charlie
       await Promise.all([
-        mocFunctions[0].mintTC({ from: alice, qTC: 100000 }),
-        mocFunctions[1].mintTC({ from: alice, qTC: 100000 }),
-        mocFunctions[2].mintTC({ from: alice, qTC: 100000 }),
-        mocFunctions[0].mintTC({ from: charlie, qTC: 100000 }),
-        mocFunctions[1].mintTC({ from: charlie, qTC: 100000 }),
-        mocFunctions[2].mintTC({ from: charlie, qTC: 100000 }),
+        mocFunctions[0].mintTC({ from: alice, qTC: 100000, execute: false }),
+        mocFunctions[1].mintTC({ from: alice, qTC: 100000, execute: false }),
+        mocFunctions[2].mintTC({ from: alice, qTC: 100000, execute: false }),
+        mocFunctions[0].mintTC({ from: charlie, qTC: 100000, execute: false }),
+        mocFunctions[1].mintTC({ from: charlie, qTC: 100000, execute: false }),
+        mocFunctions[2].mintTC({ from: charlie, qTC: 100000, execute: false }),
       ]);
 
       // add TPs to alice and charlie
       await Promise.all([
-        mocFunctions[0].mintTP({ tp: tps[0].address, from: alice, qTP: 23500 }), // 100 AC0
-        mocFunctions[1].mintTP({ tp: tps[1].address, from: alice, qTP: 525 }), // 200 AC1
-        mocFunctions[2].mintTP({ tp: tps[2].address, from: alice, qTP: 93458 }), // 300 AC2
-        mocFunctions[0].mintTP({ tp: tps[1].address, from: charlie, qTP: 525 }), // 100 AC0
-        mocFunctions[1].mintTP({ tp: tps[0].address, from: charlie, qTP: 23500 }), // 200 AC1
-        mocFunctions[2].mintTP({ tp: tps[0].address, from: charlie, qTP: 23500 }), // 300 AC2
+        mocFunctions[0].mintTP({ tp: tps[0].address, from: alice, qTP: 23500, execute: false }), // 100 AC0
+        mocFunctions[1].mintTP({ tp: tps[1].address, from: alice, qTP: 525, execute: false }), // 200 AC1
+        mocFunctions[2].mintTP({ tp: tps[2].address, from: alice, qTP: 93458, execute: false }), // 300 AC2
+        mocFunctions[0].mintTP({ tp: tps[1].address, from: charlie, qTP: 525, execute: false }), // 100 AC0
+        mocFunctions[1].mintTP({ tp: tps[0].address, from: charlie, qTP: 23500, execute: false }), // 200 AC1
+        mocFunctions[2].mintTP({ tp: tps[0].address, from: charlie, qTP: 23500, execute: false }), // 300 AC2
       ]);
+      const initialTx = await mocFunctions[0].executeQueue();
 
       const charlieSigner = await ethers.getSigner(charlie);
       // mint FeeToken to charlie
@@ -92,6 +93,10 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
           mocFunctions[2].redeemTCandTP({ tp: tps[0], from: charlie, qTC: 300, qTP: 23500, vendor, execute: false }), // 300 AC2
         ]);
       };
+
+      // because the amount of TP to redeem depends on all the buckets stats we
+      // force a block number to start queue execution on bucket 0
+      await mineUpTo(initialTx.blockNumber + 12);
     });
     describe("AND alice enqueue: a redeemTCandTP 100 TC0 (100 AC0) operation on bucket 0", function () {
       describe("AND enqueue: a redeemTCandTP 200 TC1 (200 AC1) operation to bob on bucket 1", function () {
@@ -106,7 +111,7 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                   // execution fee are paid on Coinbase that is configured as Collateral on bucket 1
                   const executionFeeOnAC1 = redeemTCandTPExecFee.mul(3);
                   before(async function () {
-                    executionTxs = await Promise.all(mocFunctions.map(mocFunction => mocFunction.executeQueue()));
+                    executionTx = await mocFunctions[0].executeQueue();
                   });
                   it("THEN alice redeems 100 TC0, 200 TC1 and 300 TC2", async function () {
                     assertPrec(99900, await mocFunctions[0].tcBalanceOf(alice));
@@ -208,7 +213,7 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                       0,
                       noVendor,
                     ];
-                    await expect(executionTxs[0])
+                    await expect(executionTx)
                       .to.emit(buckets[0].mocQueue, "TCandTPRedeemed")
                       .withArgs(...args, anyValue); // operID is not relevant here
                   });
@@ -236,7 +241,7 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                       0,
                       noVendor,
                     ];
-                    await expect(executionTxs[1])
+                    await expect(executionTx)
                       .to.emit(buckets[1].mocQueue, "TCandTPRedeemed")
                       .withArgs(...args, anyValue); // operID is not relevant here
                   });
@@ -264,7 +269,7 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                       0,
                       vendor,
                     ];
-                    await expect(executionTxs[2])
+                    await expect(executionTx)
                       .to.emit(buckets[2].mocQueue, "TCandTPRedeemed")
                       .withArgs(...args, anyValue); // operID is not relevant here
                   });
@@ -292,7 +297,7 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                       0,
                       noVendor,
                     ];
-                    await expect(executionTxs[0])
+                    await expect(executionTx)
                       .to.emit(buckets[0].mocQueue, "TCandTPRedeemed")
                       .withArgs(...args, anyValue); // operID is not relevant here
                   });
@@ -320,7 +325,7 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                       0,
                       noVendor,
                     ];
-                    await expect(executionTxs[1])
+                    await expect(executionTx)
                       .to.emit(buckets[1].mocQueue, "TCandTPRedeemed")
                       .withArgs(...args, anyValue); // operID is not relevant here
                   });
@@ -348,7 +353,7 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                       pEth("38.330442779727974917"),
                       vendor,
                     ];
-                    await expect(executionTxs[2])
+                    await expect(executionTx)
                       .to.emit(buckets[2].mocQueue, "TCandTPRedeemed")
                       .withArgs(...args, anyValue); // operID is not relevant here
                   });

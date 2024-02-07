@@ -3,7 +3,7 @@ import { ContractTransaction } from "ethers";
 import { expect } from "chai";
 import { Address } from "hardhat-deploy/types";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
-import { MocCACoinbase, MocQueue, MocRC20, NonPayableMock } from "../../typechain";
+import { MocCACoinbase, MocMultiCollateralGuard, MocQueue, MocRC20, NonPayableMock } from "../../typechain";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { redeemTCBehavior } from "../behaviors/redeemTC.behavior";
 import { redeemTCQueueBehavior } from "../behaviors/queue/redeemTCQueue.behavior";
@@ -26,6 +26,7 @@ timedDescribe("Feature: MocCoinbase redeem TC", function () {
     let mocImpl: MocCACoinbase;
     let mocCollateralToken: MocRC20;
     let mocQueue: MocQueue;
+    let mocMultiCollateralGuard: MocMultiCollateralGuard;
     let mocFunctions: any;
     let deployer: Address;
     async function setup() {
@@ -34,7 +35,7 @@ timedDescribe("Feature: MocCoinbase redeem TC", function () {
       const mocContracts = await fixtureDeploy();
       mocFunctions = await mocFunctionsCoinbase(mocContracts);
 
-      ({ mocImpl, mocQueue, mocCollateralToken } = mocContracts);
+      ({ mocImpl, mocQueue, mocCollateralToken, mocMultiCollateralGuard } = mocContracts);
       return { mocContracts, mocFunctions };
     }
     redeemTCQueueBehavior(setup);
@@ -67,7 +68,7 @@ timedDescribe("Feature: MocCoinbase redeem TC", function () {
           before(async function () {
             await loadFixture(registerRedeemSetup);
             prevTCBalance = await mocFunctions.tcBalanceOf(nonPayable.address);
-            execTx = await mocQueue.execute(deployer);
+            execTx = await mocMultiCollateralGuard.execute(deployer);
           });
           it("THEN Operations fails with Unhandled Error", async () => {
             await expect(execTx).to.emit(mocQueue, "UnhandledError").withArgs(operId, ERROR_SELECTOR.TRANSFER_FAILED);

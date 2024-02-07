@@ -136,7 +136,7 @@ contract MocCoreMock is MocCore {
         (qACtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCto(
             params,
             true,
-            uint248(this.getTCAvailableToRedeem())
+            uint256(this.getTCAvailableToRedeem())
         );
         tcToken.burn(msg.sender, qTC_);
         return (qACtoRedeem, qFeeTokenTotalNeeded, feeCalcs);

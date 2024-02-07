@@ -52,7 +52,7 @@ timedDescribe("Feature: MocCoinbase gas attack", function () {
         describe("AND execution is evaluated", () => {
           let execTx: ContractTransaction;
           beforeEach(async () => {
-            execTx = await mocQueue.execute(deployer);
+            execTx = await mocFunctions.executeQueue(deployer);
             normalGasUsed = (await execTx.wait()).gasUsed;
           });
           it("THEN Operation doesn't fail", async () => {
@@ -67,7 +67,7 @@ timedDescribe("Feature: MocCoinbase gas attack", function () {
         describe("AND execution is evaluated", () => {
           let execTx: ContractTransaction;
           beforeEach(async () => {
-            execTx = await mocQueue.execute(deployer);
+            execTx = await mocFunctions.executeQueue(deployer);
           });
           it(`THEN consumes ≈${emitEventGasCost} more gas`, async () => {
             expect((await execTx.wait()).gasUsed.sub(normalGasUsed)).to.be.closeTo(emitEventGasCost, 10);
@@ -84,7 +84,7 @@ timedDescribe("Feature: MocCoinbase gas attack", function () {
         describe("AND execution is evaluated", () => {
           let execTx: ContractTransaction;
           beforeEach(async () => {
-            execTx = await mocQueue.execute(deployer);
+            execTx = await mocFunctions.executeQueue(deployer);
           });
           it("THEN Operations fails with Unhandled Error", async () => {
             await expect(execTx).to.emit(mocQueue, "UnhandledError").withArgs(operId, ERROR_SELECTOR.TRANSFER_FAILED);

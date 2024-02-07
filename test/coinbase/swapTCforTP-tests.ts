@@ -7,7 +7,7 @@ import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { swapTCforTPQueueBehavior } from "../behaviors/queue/swapTCforTPQueue.behavior";
 import { swapTCforTPBehavior } from "../behaviors/swapTCforTP.behavior";
 import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, timedDescribe, tpParams } from "../helpers/utils";
-import { MocCACoinbase, MocQueue, MocRC20, NonPayableMock } from "../../typechain";
+import { MocCACoinbase, MocMultiCollateralGuard, MocQueue, MocRC20, NonPayableMock } from "../../typechain";
 import { assertPrec } from "../helpers/assertHelper";
 import { fixtureDeployedMocCoinbase } from "./fixture";
 
@@ -27,6 +27,7 @@ timedDescribe("Feature: MocCoinbase swap TC for TP", function () {
     let mocCollateralToken: MocRC20;
     let tp: MocRC20;
     let mocQueue: MocQueue;
+    let mocMultiCollateralGuard: MocMultiCollateralGuard;
     let mocFunctions: any;
     let deployer: Address;
     let feeRecipient: Address;
@@ -38,6 +39,7 @@ timedDescribe("Feature: MocCoinbase swap TC for TP", function () {
       ({
         mocImpl,
         mocQueue,
+        mocMultiCollateralGuard,
         mocCollateralToken,
         mocPeggedTokens: [tp],
       } = mocContracts);
@@ -78,7 +80,7 @@ timedDescribe("Feature: MocCoinbase swap TC for TP", function () {
             await loadFixture(registerSwapTCForTPSetup);
             prevTCBalance = await mocFunctions.tcBalanceOf(nonPayable.address);
             prevACBalance = await mocFunctions.assetBalanceOf(deployer);
-            execTx = await mocQueue.execute(feeRecipient);
+            execTx = await mocMultiCollateralGuard.execute(feeRecipient);
           });
           it("THEN Operations fails with Unhandled Error because non payable contract cannot receive the surplus AC", async () => {
             await expect(execTx).to.emit(mocQueue, "UnhandledError").withArgs(operId, ERROR_SELECTOR.TRANSFER_FAILED);

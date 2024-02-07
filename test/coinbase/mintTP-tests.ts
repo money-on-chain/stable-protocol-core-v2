@@ -2,7 +2,7 @@ import { ethers, getNamedAccounts } from "hardhat";
 import { ContractTransaction } from "ethers";
 import { expect } from "chai";
 import { Address } from "hardhat-deploy/types";
-import { MocCACoinbase, MocQueue, MocRC20, NonPayableMock } from "../../typechain";
+import { MocCACoinbase, MocMultiCollateralGuard, MocQueue, MocRC20, NonPayableMock } from "../../typechain";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { mintTPBehavior } from "../behaviors/mintTP.behavior";
 import { mintTPQueueBehavior } from "../behaviors/queue/mintTPQueue.behavior";
@@ -25,6 +25,7 @@ timedDescribe("Feature: MocCoinbase mint TP", function () {
     let mocImpl: MocCACoinbase;
     let tp: MocRC20;
     let mocQueue: MocQueue;
+    let mocMultiCollateralGuard: MocMultiCollateralGuard;
     let mocFunctions: any;
     let deployer: Address;
     let feeRecipient: Address;
@@ -37,6 +38,7 @@ timedDescribe("Feature: MocCoinbase mint TP", function () {
       ({
         mocImpl,
         mocQueue,
+        mocMultiCollateralGuard,
         mocPeggedTokens: [tp],
       } = this.mocContracts);
     });
@@ -64,7 +66,7 @@ timedDescribe("Feature: MocCoinbase mint TP", function () {
           let prevACBalance: Balance;
           beforeEach(async () => {
             prevACBalance = await mocFunctions.assetBalanceOf(deployer);
-            execTx = await mocQueue.execute(feeRecipient);
+            execTx = await mocMultiCollateralGuard.execute(feeRecipient);
           });
           it("THEN Operations fails as there is not enough TP to mint, and Operation Error event is emitted", async function () {
             await expect(execTx)
@@ -101,7 +103,7 @@ timedDescribe("Feature: MocCoinbase mint TP", function () {
             failedTransferFallback = await mocImpl.coinbaseFailedTransferFallback();
             prevACBalance = await mocFunctions.assetBalanceOf(deployer);
             prevFallbackACBalance = await mocFunctions.assetBalanceOf(failedTransferFallback);
-            execTx = await mocQueue.execute(feeRecipient);
+            execTx = await mocMultiCollateralGuard.execute(feeRecipient);
           });
           it("THEN Operations fails with Unhandled Error because non payable contract cannot receive the surplus AC", async () => {
             await expect(execTx).to.emit(mocQueue, "UnhandledError").withArgs(operId, ERROR_SELECTOR.TRANSFER_FAILED);
