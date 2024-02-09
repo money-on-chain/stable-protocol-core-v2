@@ -204,7 +204,7 @@ contract MocQueue is MocQueueExecFees {
         address governor_,
         address pauser_,
         MocMultiCollateralGuard mocMultiCollateralGuard_,
-        uint128 minOperWaitingBlk_,
+        uint256 minOperWaitingBlk_,
         InitializeMocQueueExecFeesParams calldata mocQueueExecFeesParams_
     ) external initializer {
         __MocUpgradable_init(governor_, pauser_);

@@ -101,13 +101,13 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
       );
     });
     describe("WHEN the governor executes the changer", () => {
-      let prevTpAmount: BigNumber;
+      let prevBucketAmount: BigNumber;
       before(async () => {
-        prevTpAmount = await mocMultiCollateralGuard.getBucketAmount();
+        prevBucketAmount = await mocMultiCollateralGuard.getBucketAmount();
         await governor.executeChange(changeContract.address);
       });
       it("THEN getBucketAmount is increased", async function () {
-        expect(prevTpAmount.add(1)).to.be.equal(await mocMultiCollateralGuard.getBucketAmount());
+        expect(prevBucketAmount.add(1)).to.be.equal(await mocMultiCollateralGuard.getBucketAmount());
       });
       it("THEN alice can Operate on the bucket normally", async function () {
         const prevTPBalance = await mocFunctions[0].tpBalanceOf(0, alice);
