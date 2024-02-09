@@ -39,17 +39,15 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
       ({ alice, bob, charlie, vendor } = await getNamedAccounts());
       const mocContracts = await loadFixture(fixtureCase1);
       ({ mocBucketContracts: buckets, mocPeggedTokens: tps, feeToken, mocMultiCollateralGuard } = mocContracts);
-      mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], mocMultiCollateralGuard });
-      mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], mocMultiCollateralGuard });
-      mocFunctions[2] = await mocFunctionsRC20({ ...buckets[2], mocMultiCollateralGuard });
+      mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], ...mocContracts });
+      mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], ...mocContracts });
+      mocFunctions[2] = await mocFunctionsRC20({ ...buckets[2], ...mocContracts });
 
       const charlieSigner = await ethers.getSigner(charlie);
       // mint FeeToken to charlie
       await Promise.all([
         feeToken.mint(charlie, pEth(10000)),
-        feeToken.connect(charlieSigner).approve(buckets[0].mocImpl.address, pEth(10000)),
-        feeToken.connect(charlieSigner).approve(buckets[1].mocImpl.address, pEth(10000)),
-        feeToken.connect(charlieSigner).approve(buckets[2].mocImpl.address, pEth(10000)),
+        ...buckets.map(bucket => feeToken.connect(charlieSigner).approve(bucket.mocImpl.address, pEth(10000))),
       ]);
 
       alicePrevACBalance = await Promise.all(mocFunctions.map(mocFunction => mocFunction.acBalanceOf(alice)));

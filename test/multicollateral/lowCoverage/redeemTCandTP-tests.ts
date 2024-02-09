@@ -8,7 +8,7 @@ import { Balance, pEth, timedDescribe } from "../../helpers/utils";
 import { MocMultiCollateralGuard } from "../../../typechain";
 import { fixtureCase2 } from "../fixture";
 
-timedDescribe("Feature: multicollateral joint redeem TC and TP operation", function () {
+timedDescribe("Feature: multicollateral low coverage joint redeem TC and TP operation", function () {
   let mocFunctions = new Array<any>(3);
   let buckets = new Array<any>(3);
   let tps = new Array<any>(3);
@@ -20,8 +20,8 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
       ({ alice } = await getNamedAccounts());
       const mocContracts = await loadFixture(fixtureCase2);
       ({ mocBucketContracts: buckets, mocPeggedTokens: tps, mocMultiCollateralGuard } = mocContracts);
-      mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], mocMultiCollateralGuard });
-      mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], mocMultiCollateralGuard });
+      mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], ...mocContracts });
+      mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], ...mocContracts });
     }
     describe("GIVEN 2 Moc implementations deployed with TCs and TPs ", function () {
       let tpBalanceBefore: Balance;
@@ -41,7 +41,6 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
           mocFunctions[0].mintTP({ tp: tps[1].address, from: alice, qTP: 52.5, execute: false }),
           mocFunctions[1].mintTP({ tp: tps[1].address, from: alice, qTP: 52.5, execute: false }),
         ]);
-
         await mocFunctions[0].executeQueue();
       }
       describe("WHEN TPs prices fall on bucket 0 making combined coverage go below the target", function () {

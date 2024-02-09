@@ -18,7 +18,6 @@ contract MocQueue is MocQueueExecFees {
 
     // Wrong amount of coinbase set as execution fee
     error BucketAlreadyRegistered();
-    error NothingToExecute();
     error NotMocBucket();
     error NotMocMultiCollateralGuard();
 
@@ -204,12 +203,14 @@ contract MocQueue is MocQueueExecFees {
     function initialize(
         address governor_,
         address pauser_,
+        MocMultiCollateralGuard mocMultiCollateralGuard_,
         uint256 minOperWaitingBlk_,
         InitializeMocQueueExecFeesParams calldata mocQueueExecFeesParams_
     ) external initializer {
         __MocUpgradable_init(governor_, pauser_);
         __MocQueueExecFees_init(mocQueueExecFeesParams_);
         minOperWaitingBlk = minOperWaitingBlk_;
+        mocMultiCollateralGuard = mocMultiCollateralGuard_;
     }
 
     // ------- Internal Functions -------

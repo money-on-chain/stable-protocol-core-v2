@@ -11,7 +11,8 @@ import {
 } from "../../scripts/utils";
 
 const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
-  const { deployments } = hre;
+  const { deployments, getNamedAccounts } = hre;
+  const { pauser } = await getNamedAccounts();
   const { coreParams, settlementParams, feeParams, tpParams, mocAddresses } = getNetworkDeployParams(hre);
   const signer = ethers.provider.getSigner();
 
@@ -45,7 +46,7 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
 
   const governorAddress = await getGovernorAddresses(hre);
   // for tests we deploy a FeeToken mock and its price provider
-  if (hre.network.tags.local) {
+  if (hre.network.tags.testing) {
     const rc20MockFactory = await ethers.getContractFactory("ERC20Mock");
     feeTokenAddress = (await rc20MockFactory.deploy()).address;
 
@@ -55,6 +56,8 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
     const DataProviderMockFactory = await ethers.getContractFactory("DataProviderMock");
     maxAbsoluteOpProviderAddress = (await DataProviderMockFactory.deploy(CONSTANTS.MAX_UINT256)).address;
     maxOpDiffProviderAddress = (await DataProviderMockFactory.deploy(CONSTANTS.MAX_UINT256)).address;
+    // While testing, we use pauser account
+    pauserAddress = pauser;
   }
 
   const mocCACoinbase = await deployUUPSArtifact({
@@ -113,12 +116,11 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
     await addPeggedTokensAndChangeGovernor(hre, mocAddresses.governorAddress, mocCore, tpParams);
   }
 
-  if (hre.network.tags.local) {
-    // On local environment, Governor is mocked, and we can register the bucket without changer
+  if (hre.network.tags.testing) {
+    // On testing environment, Governor is mocked, and we can register the bucket without changer
     const mocQueue = await ethers.getContractAt("MocQueue", deployedMocQueue.address, signer);
     console.log(`Registering mocCoinbase bucket as enqueuer: ${mocCACoinbase.address}`);
     await mocQueue.registerBucket(mocCACoinbase.address);
-    await mocQueue.setMocMultiCollateralGuard(deployedMocMultiCollateralGuard.address);
 
     const mocMultiCollateralGuard = await ethers.getContractAt(
       "MocMultiCollateralGuard",
@@ -140,5 +142,4 @@ deployFunc.dependencies = [
   "MocVendorsCACoinbase",
   "MocCACoinbaseExpansion",
   "MocQueueCoinbase",
-  "MocMultiCollateralGuardCoinbase",
 ];
