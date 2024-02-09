@@ -203,7 +203,15 @@ export async function deployAndInitTC({
   return mocTCProxy;
 }
 
-export const deployMocQueue = async (contractName: "MocQueueMock" | "MocQueue"): Promise<MocQueue> => {
+export const deployMocQueue = async ({
+  contractName,
+  mocMultiCollateralGuardAddress,
+  pauser,
+}: {
+  contractName: "MocQueueMock" | "MocQueue";
+  mocMultiCollateralGuardAddress: Address;
+  pauser?: Address;
+}): Promise<MocQueue> => {
   const mocQueueFactory = await ethers.getContractFactory(contractName);
   const mocQueueImpl = await mocQueueFactory.deploy();
   const erc1967ProxyFactory = await ethers.getContractFactory("ERC1967Proxy");
@@ -211,7 +219,8 @@ export const deployMocQueue = async (contractName: "MocQueueMock" | "MocQueue"):
   const mocQueueProxy = MocQueue__factory.connect(erc1967Proxy.address, ethers.provider.getSigner());
   await mocQueueProxy.initialize(
     await getGovernorAddresses(hre),
-    mocAddresses.pauserAddress,
+    pauser || mocAddresses.pauserAddress,
+    mocMultiCollateralGuardAddress,
     queueParams.minOperWaitingBlk,
     queueParams.execFeeParams,
   );
@@ -220,18 +229,20 @@ export const deployMocQueue = async (contractName: "MocQueueMock" | "MocQueue"):
 
 export async function deployBucket({
   governorAddress,
+  mocMultiCollateralGuardAddress,
   mocCoreExpansionAddress,
   mocVendorsAddress,
   feeTokenAddress,
   feeTokenPriceProviderAddress,
 }: {
-  governorAddress: string;
-  mocCoreExpansionAddress: string;
-  mocVendorsAddress: string;
-  feeTokenAddress: string;
-  feeTokenPriceProviderAddress: string;
+  governorAddress: Address;
+  mocMultiCollateralGuardAddress: Address;
+  mocCoreExpansionAddress: Address;
+  mocVendorsAddress: Address;
+  feeTokenAddress: Address;
+  feeTokenPriceProviderAddress: Address;
 }): Promise<{ mocCARC20: MocCARC20; mocQueue: MocQueue; acToken: ERC20Mock; tcToken: MocTC }> {
-  const { deployer } = await getNamedAccounts();
+  const { deployer, pauser } = await getNamedAccounts();
   const factory = await ethers.getContractFactory("MocCARC20");
   const mocCARC20DeferredImpl = await factory.deploy();
   const erc1967ProxyFactory = await ethers.getContractFactory("ERC1967Proxy");
@@ -240,7 +251,7 @@ export async function deployBucket({
   const mocCARC20 = MocCARC20__factory.connect(erc1967Proxy.address, ethers.provider.getSigner());
   const acToken = await deployAsset();
   const tcToken = await deployAndInitTC({ adminAddress: deployer, governorAddress });
-  const mocQueue = await deployMocQueue("MocQueue");
+  const mocQueue = await deployMocQueue({ contractName: "MocQueue", mocMultiCollateralGuardAddress, pauser });
 
   const DataProviderMockFactory = await ethers.getContractFactory("DataProviderMock");
   const maxAbsoluteOpProviderAddress = (await DataProviderMockFactory.deploy(CONSTANTS.MAX_UINT256)).address;
@@ -258,6 +269,7 @@ export async function deployBucket({
     feeTokenPriceProviderAddress,
     maxAbsoluteOpProviderAddress,
     maxOpDiffProviderAddress,
+    mocPauserAddress: pauser,
   });
   await tcToken.transferAllRoles(mocCARC20.address);
   await mocQueue.registerBucket(mocCARC20.address);
@@ -331,6 +343,7 @@ export async function deployAndAddPeggedToken(
   mocImpl: MocCore,
   tpParams?: any,
   mocPeggedTokenToAdd?: MocRC20,
+  assignRoles: boolean = true,
 ): Promise<{ mocPeggedToken: MocRC20; priceProvider: PriceProviderMock }> {
   const { deployer } = await getNamedAccounts();
   const governorAddress = await mocImpl.governor();
@@ -346,8 +359,11 @@ export async function deployAndAddPeggedToken(
     tpEma: params.initialEma,
     tpEmaSf: params.smoothingFactor,
   });
-  await mocPeggedToken.grantRole(MINTER_ROLE, mocImpl.address);
-  await mocPeggedToken.grantRole(BURNER_ROLE, mocImpl.address);
+  // conditional as Role granting is only possible with mock governor
+  if (assignRoles) {
+    await mocPeggedToken.grantRole(MINTER_ROLE, mocImpl.address);
+    await mocPeggedToken.grantRole(BURNER_ROLE, mocImpl.address);
+  }
   return { mocPeggedToken, priceProvider };
 }
 
@@ -356,6 +372,7 @@ export async function deployAndAddPeggedTokens(
   amountPegTokens: number,
   tpParams?: any[],
   mocPeggedTokenToAdd?: MocRC20[],
+  assignRoles: boolean = true,
 ): Promise<{ mocPeggedTokens: MocRC20[]; priceProviders: PriceProviderMock[] }> {
   const mocPeggedTokens: Array<MocRC20> = [];
   const priceProviders: Array<PriceProviderMock> = [];
@@ -364,6 +381,7 @@ export async function deployAndAddPeggedTokens(
       mocImpl,
       tpParams && tpParams[i],
       mocPeggedTokenToAdd && mocPeggedTokenToAdd[i],
+      assignRoles,
     );
     mocPeggedTokens.push(mocPeggedToken);
     priceProviders.push(priceProvider);
@@ -450,6 +468,9 @@ export const ERRORS = {
   MISSING_PROVIDER_DATA: "MissingProviderData",
   BUCKET_ALREADY_REGISTERED: "BucketAlreadyRegistered",
   NOT_BUCKET: "NotMocBucket",
+  TP_NOT_IN_BASE_BUCKET: "TpNotInBaseBucket",
+  BUCKET_ALREADY_EXISTS: "BucketAlreadyExists",
+  INCOMPATIBLE_BUCKET: "IncompatibleBucket",
 };
 
 const getSelectorFor = (error: string) => ethers.utils.hexDataSlice(ethers.utils.id(error), 0, 4);
@@ -517,6 +538,7 @@ export const simParams = () => {
     blockGasLimit: process.env.BLOCK_GAS_LIMIT || 6800000,
     btcUsdPrice: process.env.BTCUSD_PRICE || 43000,
     execFee: {
+      bucketAmount: process.env.EXEC_FEE_BUCKET_AMOUNT ? Number(process.env.EXEC_FEE_BUCKET_AMOUNT) : 2,
       iter: process.env.EXEC_FEE_ITER ? Number(process.env.EXEC_FEE_ITER) : 10,
       avgOperPerBatch: process.env.EXEC_FEE_AVG_OPER_PER_BATCH ? Number(process.env.EXEC_FEE_AVG_OPER_PER_BATCH) : 1,
       tpAmount: process.env.EXEC_FEE_TP_AMOUNT ? Number(process.env.EXEC_FEE_TP_AMOUNT) : 1,

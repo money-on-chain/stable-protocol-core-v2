@@ -2,12 +2,12 @@ import { BigNumber } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 
 export type TPParams = {
-  // token name
-  name: string;
-  // token symbol
-  symbol: string;
-  // Pegged Token price provider contract address
-  priceProvider: Address;
+  // token name, optional for existent TP
+  name?: string;
+  // token symbol, optional for existent TP
+  symbol?: string;
+  // Pegged Token price provider contract address, optional for existent TP
+  priceProvider?: Address;
   // Pegged Token target coverage [PREC]
   ctarg: BigNumber;
   // additional fee pct applied on mint [PREC]

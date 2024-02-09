@@ -30,7 +30,7 @@ describeConditional("Feature: MocCARC20 execution gas estimation", function () {
       this.mocContracts = await fixtureDeploy();
       this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
     });
-    gasEstimationExecBehavior(tpAmount, iter, avgOperPerBatch);
+    gasEstimationExecBehavior({ tpAmount, iterations: iter, avgOperPerBatch });
   });
 });
 describeConditional("Feature: MocQueue with MocCARC20 batch size gas estimation", function () {
@@ -42,7 +42,7 @@ describeConditional("Feature: MocQueue with MocCARC20 batch size gas estimation"
       const fixtureDeploy = fixtureDeployedMocRC20(tpAmount);
       this.mocContracts = await fixtureDeploy();
       this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
-      await this.mocContracts.mocQueue.setMaxOperPerBatch(1000);
+      await this.mocContracts.mocMultiCollateralGuard.setMaxOperPerBatch(1000);
     });
     gasEstimationExecSizeBehavior(tpAmount, operPerBatch);
   });

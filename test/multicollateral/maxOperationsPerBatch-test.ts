@@ -6,24 +6,22 @@ import { Address } from "hardhat-deploy/types";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { Balance, ethersGetBalance, getNetworkDeployParams, timedDescribe } from "../helpers/utils";
-import { MocMultiCollateralGuard } from "../../typechain";
 import { fixtureCase1 } from "./fixture";
 
 timedDescribe("Feature: multicollateral max operations per batch", function () {
   const { execFeeParams } = getNetworkDeployParams(hre).queueParams;
   let mocFunctions = new Array<any>(3);
   let buckets = new Array<any>(3);
-  let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let executor: Address;
 
   describe("GIVEN 3 Moc implementations deployed", function () {
     before(async function () {
       ({ charlie: executor } = await getNamedAccounts());
       const mocContracts = await loadFixture(fixtureCase1);
-      ({ mocBucketContracts: buckets, mocMultiCollateralGuard } = mocContracts);
-      mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], mocMultiCollateralGuard });
-      mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], mocMultiCollateralGuard });
-      mocFunctions[2] = await mocFunctionsRC20({ ...buckets[2], mocMultiCollateralGuard });
+      ({ mocBucketContracts: buckets } = mocContracts);
+      mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], ...mocContracts });
+      mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], ...mocContracts });
+      mocFunctions[2] = await mocFunctionsRC20({ ...buckets[2], ...mocContracts });
     });
     describe("WHEN more than max batch size valid operations are queued", function () {
       let receiverBalanceBefore: Balance;
