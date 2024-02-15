@@ -200,7 +200,7 @@ export function fixtureCase1() {
 const bucket1TPsToAddCase2 = [
   {
     index: 0,
-    params: { ...tpParams[0], ctarg: pEth(2) },
+    params: { ...tpParams[0], ctarg: pEth(2.5) },
   },
   {
     index: 1,
