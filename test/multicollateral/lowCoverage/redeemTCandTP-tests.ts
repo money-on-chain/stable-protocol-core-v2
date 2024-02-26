@@ -14,6 +14,8 @@ timedDescribe("Feature: multicollateral low coverage joint redeem TC and TP oper
   let tps = new Array<any>(3);
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let alice: Address;
+  let tpBalanceBefore: Balance;
+  let combCoverageBefore: Balance;
 
   describe("SCENARIO: bucket 0 below combined coverage and bucket 1 above it", function () {
     async function baseSetup() {
@@ -24,8 +26,6 @@ timedDescribe("Feature: multicollateral low coverage joint redeem TC and TP oper
       mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], ...mocContracts });
     }
     describe("GIVEN 2 Moc implementations deployed with TCs and TPs ", function () {
-      let tpBalanceBefore: Balance;
-      let combCoverageBefore: Balance;
       async function aliceHasTCAndTPSetup() {
         await loadFixture(baseSetup);
         // add collateral
