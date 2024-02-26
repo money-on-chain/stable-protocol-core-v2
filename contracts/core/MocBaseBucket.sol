@@ -21,7 +21,6 @@ abstract contract MocBaseBucket is MocUpgradable {
     error MissingProviderPrice(address priceProviderAddress_);
     error Liquidated();
     error LowCoverage(uint256 cglb_, uint256 covThrld_);
-    error LowCombinedCoverage();
 
     // ------- Structs -------
     struct PegContainerItem {

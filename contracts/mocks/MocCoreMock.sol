@@ -133,11 +133,7 @@ contract MocCoreMock is MocCore {
         // because operation is used with the queue, funds are locked and burned from this address
         // we need to mint the same amount before
         tcToken.mint(address(this), qTC_);
-        (qACtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCto(
-            params,
-            true,
-            uint256(this.getTCAvailableToRedeem())
-        );
+        (qACtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCto(params, uint256(this.getTCAvailableToRedeem()));
         tcToken.burn(msg.sender, qTC_);
         return (qACtoRedeem, qFeeTokenTotalNeeded, feeCalcs);
     }
@@ -169,7 +165,7 @@ contract MocCoreMock is MocCore {
             recipient: recipient_,
             vendor: vendor_
         });
-        return _mintTPto(params, true, uint256(this.getTPAvailableToMint(params.tp)));
+        return _mintTPto(params, uint256(this.getTPAvailableToMint(params.tp)));
     }
 
     /**
@@ -329,7 +325,6 @@ contract MocCoreMock is MocCore {
         IMocRC20(tpFrom_).mint(address(this), qTP_);
         (qACSurcharges, qTPMinted, qFeeTokenTotalNeeded, feeCalcs) = _swapTPforTPto(
             params,
-            true,
             uint256(this.getTPAvailableToMint(params.tpTo))
         );
         IMocRC20(tpFrom_).burn(msg.sender, qTP_);
@@ -413,7 +408,6 @@ contract MocCoreMock is MocCore {
         tcToken.mint(address(this), qTC_);
         (qACSurcharges, qTPtoMint, qFeeTokenTotalNeeded, feeCalcs) = _swapTCforTPto(
             params,
-            true,
             uint256(this.getTCAvailableToRedeem()),
             uint256(this.getTPAvailableToMint(params.tp))
         );

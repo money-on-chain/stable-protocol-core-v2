@@ -587,10 +587,9 @@ abstract contract MocOperations is MocCore {
      */
     function execRedeemTC(
         RedeemTCParams calldata params_,
-        bool combinedCoverageOK_,
         uint256 tcAvailableToRedeem_
     ) external onlyMocQueue returns (uint256 qACtoRedeem, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs) {
-        return _redeemTCto(params_, combinedCoverageOK_, tcAvailableToRedeem_);
+        return _redeemTCto(params_, tcAvailableToRedeem_);
     }
 
     /**
@@ -599,10 +598,9 @@ abstract contract MocOperations is MocCore {
      */
     function execMintTP(
         MintTPParams calldata params_,
-        bool combinedCoverageOK_,
         uint256 tpAvailableToMint_
     ) external onlyMocQueue returns (uint256 qACtotalNeeded, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs) {
-        return _mintTPto(params_, combinedCoverageOK_, tpAvailableToMint_);
+        return _mintTPto(params_, tpAvailableToMint_);
     }
 
     /**
@@ -655,7 +653,6 @@ abstract contract MocOperations is MocCore {
      */
     function execSwapTCforTP(
         SwapTCforTPParams calldata params_,
-        bool combinedCoverageOK_,
         uint256 tcAvailableToRedeem_,
         uint256 tpAvailableToMint_
     )
@@ -663,7 +660,7 @@ abstract contract MocOperations is MocCore {
         onlyMocQueue
         returns (uint256 qACSurcharges, uint256 qTPMinted, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        return _swapTCforTPto(params_, combinedCoverageOK_, tcAvailableToRedeem_, tpAvailableToMint_);
+        return _swapTCforTPto(params_, tcAvailableToRedeem_, tpAvailableToMint_);
     }
 
     /**
@@ -686,14 +683,13 @@ abstract contract MocOperations is MocCore {
      */
     function execSwapTPforTP(
         SwapTPforTPParams calldata params_,
-        bool combinedCoverageOK_,
         uint256 tpAvailableToMint_
     )
         external
         onlyMocQueue
         returns (uint256 qACSurcharges, uint256 qTPMinted, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        return _swapTPforTPto(params_, combinedCoverageOK_, tpAvailableToMint_);
+        return _swapTPforTPto(params_, tpAvailableToMint_);
     }
 
     /**
