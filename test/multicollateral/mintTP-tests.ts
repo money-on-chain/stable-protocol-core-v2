@@ -7,7 +7,7 @@ import { Address } from "hardhat-deploy/types";
 import { assertPrec } from "../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
-import { Balance, CONSTANTS, getNetworkDeployParams, pEth, timedDescribe } from "../helpers/utils";
+import { Balance, CONSTANTS, ERROR_SELECTOR, getNetworkDeployParams, pEth, timedDescribe } from "../helpers/utils";
 import { ERC20Mock, MocMultiCollateralGuard } from "../../typechain";
 import { fixtureCase1 } from "./fixture";
 
@@ -294,6 +294,57 @@ timedDescribe("Feature: multicollateral mint Pegged Tokens", function () {
               });
             });
           });
+        });
+      });
+    });
+    describe("AND TP0 price is updated on bucket 0 making its local coverage goes down but the combined one is ok", function () {
+      before(async function () {
+        await enqueueOperations();
+        await buckets[0].priceProviders[tps[0].address].poke(pEth(0.5));
+      });
+      describe("AND queue is executed", function () {
+        before(async function () {
+          executionTx = await mocFunctions[0].executeQueue();
+        });
+        it("THEN bucket 0 emit a low coverage event", async function () {
+          await expect(executionTx)
+            .to.emit(buckets[0].mocQueue, "OperationError")
+            .withArgs(anyValue, ERROR_SELECTOR.LOW_COVERAGE, "Low coverage");
+        });
+        it("THEN bucket 1 and 2 emit a TPMinted event", async function () {
+          await expect(executionTx).to.emit(buckets[1].mocQueue, "TPMinted");
+          await expect(executionTx).to.emit(buckets[2].mocQueue, "TPMinted");
+        });
+      });
+    });
+    describe("AND TPs prices are updated making combined coverage goes below combined ctargemaCA", function () {
+      let aliceACPrevBalances: Balance[];
+      before(async function () {
+        aliceACPrevBalances = await Promise.all(mocFunctions.map(mocFunction => mocFunction.acBalanceOf(alice)));
+        await enqueueOperations();
+        await Promise.all(buckets.map(bucket => bucket.priceProviders[tps[0].address].poke(pEth(0.5))));
+      });
+      describe("AND queue is executed", function () {
+        before(async function () {
+          executionTx = await mocFunctions[0].executeQueue();
+        });
+        it("THEN all the buckets emit a low coverage event", async function () {
+          await Promise.all(
+            buckets.map(bucket =>
+              expect(executionTx)
+                .to.emit(bucket.mocQueue, "OperationError")
+                .withArgs(anyValue, ERROR_SELECTOR.LOW_COVERAGE, "Low coverage"),
+            ),
+          );
+        });
+        it("THEN AC tokens are returned", async function () {
+          const aliceACActualBalances = await Promise.all(
+            mocFunctions.map(mocFunction => mocFunction.acBalanceOf(alice)),
+          );
+          // execution fee are paid on Coinbase that is configured as Collateral on bucket 1
+          const executionFeeOnAC1 = tpMintExecFee.mul(3);
+          aliceACPrevBalances[1] = aliceACPrevBalances[1].sub(executionFeeOnAC1);
+          expect(aliceACPrevBalances).to.be.deep.equal(aliceACActualBalances);
         });
       });
     });

@@ -86,6 +86,8 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
           mocMultiCollateralGuard.getCombinedCglb(),
           mocMultiCollateralGuard.getCombinedCtargemaCA(),
         ]);
+        console.log(combinedCglb);
+        console.log(combinedCtargemaCA);
         expect(bucket0LocalCglb).be.greaterThanOrEqual(bucket0CtargemaCA);
         expect(bucket1LocalCglb).be.greaterThanOrEqual(bucket1CtargemaCA);
         expect(combinedCglb).be.greaterThanOrEqual(combinedCtargemaCA);
@@ -174,6 +176,7 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
             await mocFunctions[0].mintTP({ tp: tp0.address, qTP: "51746.074603306471719859" });
           });
           it("THEN there are not TP 0 available to mint on any bucket", async () => {
+            await verifyCoverage();
             await assertTPAvailableToMint(bucket0, tp0, 0, undefined, 10);
             await assertTPAvailableToMint(bucket1, tp0, 0, undefined, 200);
           });

@@ -81,10 +81,10 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
 
     /**
      * @notice evaluates whether or not the combined coverage is over the combined ctargemaCA
-     * @return coverageNok true if combined coverage is below combined ctargemaCA
+     * @return coverageOk true if combined coverage is above combined ctargemaCA
      */
-    function evalCoverage(uint256[] memory normalizationFactors_) external returns (bool coverageNok) {
-        return (calcCombinedCglb(normalizationFactors_) < calcCombinedCtargemaCA(normalizationFactors_));
+    function evalCoverage(uint256[] memory normalizationFactors_) external returns (bool coverageOk) {
+        return (calcCombinedCglb(normalizationFactors_) >= calcCombinedCtargemaCA(normalizationFactors_));
     }
 
     /**

@@ -29,7 +29,8 @@ contract MocQueueMock is MocQueue, UpgradableMock {
         delete operationsRedeemTC[operId_];
         uint256 combinedCglb = mocMultiCollateralGuard.calcCombinedCglb(normFactors_);
         uint256 combinedCtargemaCA = mocMultiCollateralGuard.calcCombinedCtargemaCA(normFactors_);
-        if (mocMultiCollateralGuard.evalCoverage(normFactors_)) revert LowCoverage(combinedCglb, combinedCtargemaCA);
+        if (mocMultiCollateralGuard.evalCoverage(normFactors_) == false)
+            revert LowCoverage(combinedCglb, combinedCtargemaCA);
         (uint256 _qACRedeemed, , MocCore.FeeCalcs memory _feeCalcs) = bucket_.execRedeemTC(
             params,
             mocMultiCollateralGuard.calcRealTCAvailableToRedeem(bucket_, normFactors_)
@@ -47,7 +48,8 @@ contract MocQueueMock is MocQueue, UpgradableMock {
         delete operationsMintTP[operId_];
         uint256 combinedCglb = mocMultiCollateralGuard.calcCombinedCglb(normFactors_);
         uint256 combinedCtargemaCA = mocMultiCollateralGuard.calcCombinedCtargemaCA(normFactors_);
-        if (mocMultiCollateralGuard.evalCoverage(normFactors_)) revert LowCoverage(combinedCglb, combinedCtargemaCA);
+        if (mocMultiCollateralGuard.evalCoverage(normFactors_) == false)
+            revert LowCoverage(combinedCglb, combinedCtargemaCA);
         (uint256 _qACtotalNeeded, , MocCore.FeeCalcs memory _feeCalcs) = bucket_.execMintTP(
             params,
             mocMultiCollateralGuard.getRealTPAvailableToMint(bucket_, params.tp)
@@ -100,7 +102,8 @@ contract MocQueueMock is MocQueue, UpgradableMock {
         delete operationsSwapTCforTP[operId_];
         uint256 combinedCglb = mocMultiCollateralGuard.calcCombinedCglb(normFactors_);
         uint256 combinedCtargemaCA = mocMultiCollateralGuard.calcCombinedCtargemaCA(normFactors_);
-        if (mocMultiCollateralGuard.evalCoverage(normFactors_)) revert LowCoverage(combinedCglb, combinedCtargemaCA);
+        if (mocMultiCollateralGuard.evalCoverage(normFactors_) == false)
+            revert LowCoverage(combinedCglb, combinedCtargemaCA);
         (, uint256 qTPMinted, , MocCore.FeeCalcs memory _feeCalcs) = bucket_.execSwapTCforTP(
             params,
             mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket_),
@@ -128,7 +131,7 @@ contract MocQueueMock is MocQueue, UpgradableMock {
         uint256 combinedCglb = mocMultiCollateralGuard.calcCombinedCglb(normFactors_);
         uint256 combinedCtargemaCA = mocMultiCollateralGuard.calcCombinedCtargemaCA(normFactors_);
         bool ctargemaTPRelation = bucket_.calcCtargemaTP(params.tpTo) > bucket_.calcCtargemaTP(params.tpFrom);
-        if (ctargemaTPRelation && mocMultiCollateralGuard.evalCoverage(normFactors_))
+        if (ctargemaTPRelation && !mocMultiCollateralGuard.evalCoverage(normFactors_))
             revert LowCoverage(combinedCglb, combinedCtargemaCA);
         (, uint256 qTPMinted, , MocCore.FeeCalcs memory _feeCalcs) = bucket_.execSwapTPforTP(
             params,

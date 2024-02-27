@@ -515,8 +515,9 @@ contract MocQueue is MocQueueExecFees {
     ) internal virtual returns (bool executed) {
         MocCore.RedeemTCParams memory params = operationsRedeemTC[operId_];
         MocMultiCollateralGuard mocGuard = mocMultiCollateralGuard;
-        bool unlockFunds = true;
-        if (mocGuard.evalCoverage(normFactors_)) {
+        bool unlockFunds = false;
+        if (mocGuard.evalCoverage(normFactors_) == false) {
+            unlockFunds = true;
             emit OperationError(operId_, MocBaseBucket.LowCoverage.selector, "Low coverage");
         } else {
             uint256 tcAvailableToRedeem = mocGuard.calcRealTCAvailableToRedeem(bucket_, normFactors_);
@@ -525,9 +526,9 @@ contract MocQueue is MocQueueExecFees {
                 uint256,
                 MocCore.FeeCalcs memory _feeCalcs
             ) {
-                unlockFunds = false;
                 _onDeferredTCRedeemed(operId_, params, _qACRedeemed, _feeCalcs);
             } catch (bytes memory returnData) {
+                unlockFunds = true;
                 // TODO: analyze if it's necessary to decode error params, returnData needs to be
                 // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
                 bytes4 errorSelector = bytes4(returnData);
@@ -565,8 +566,9 @@ contract MocQueue is MocQueueExecFees {
     ) internal virtual returns (bool executed) {
         MocCore.MintTPParams memory params = operationsMintTP[operId_];
         MocMultiCollateralGuard mocGuard = mocMultiCollateralGuard;
-        bool unlockFunds = true;
-        if (mocGuard.evalCoverage(normFactors_)) {
+        bool unlockFunds = false;
+        if (mocGuard.evalCoverage(normFactors_) == false) {
+            unlockFunds = true;
             emit OperationError(operId_, MocBaseBucket.LowCoverage.selector, "Low coverage");
         } else {
             uint256 realTPAvailableToMint = mocGuard.getRealTPAvailableToMint(bucket_, params.tp);
@@ -575,9 +577,9 @@ contract MocQueue is MocQueueExecFees {
                 uint256,
                 MocCore.FeeCalcs memory _feeCalcs
             ) {
-                unlockFunds = false;
                 _onDeferredTPMinted(operId_, params, _qACtotalNeeded, _feeCalcs);
             } catch (bytes memory returnData) {
+                unlockFunds = true;
                 // TODO: analyze if it's necessary to decode error params, returnData needs to be
                 // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
                 bytes4 errorSelector = bytes4(returnData);
@@ -746,8 +748,9 @@ contract MocQueue is MocQueueExecFees {
     ) internal virtual returns (bool executed) {
         MocCore.SwapTCforTPParams memory params = operationsSwapTCforTP[operId_];
         MocMultiCollateralGuard mocGuard = mocMultiCollateralGuard;
-        bool unlockFunds = true;
-        if (mocGuard.evalCoverage(normFactors_)) {
+        bool unlockFunds = false;
+        if (mocGuard.evalCoverage(normFactors_) == false) {
+            unlockFunds = true;
             emit OperationError(operId_, MocBaseBucket.LowCoverage.selector, "Low coverage");
         } else {
             uint256 realTCAvailableToRedeem = mocGuard.calcRealTCAvailableToRedeem(bucket_, normFactors_);
@@ -758,9 +761,9 @@ contract MocQueue is MocQueueExecFees {
                 uint256,
                 MocCore.FeeCalcs memory feeCalcs
             ) {
-                unlockFunds = false;
                 _onDeferredTCforTPSwapped(operId_, params, qTPMinted, feeCalcs);
             } catch (bytes memory returnData) {
+                unlockFunds = true;
                 // TODO: analyze if it's necessary to decode error params, returnData needs to be
                 // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
                 bytes4 errorSelector = bytes4(returnData);
@@ -851,9 +854,11 @@ contract MocQueue is MocQueueExecFees {
     ) internal virtual returns (bool executed) {
         MocCore.SwapTPforTPParams memory params = operationsSwapTPforTP[operId_];
         MocMultiCollateralGuard mocGuard = mocMultiCollateralGuard;
-        bool unlockFunds = true;
+        bool unlockFunds = false;
+        // we need to check coverage because target TP is weaker and combined ctargemaCA will increase
         bool ctargemaTPRelation = bucket_.calcCtargemaTP(params.tpTo) > bucket_.calcCtargemaTP(params.tpFrom);
-        if (ctargemaTPRelation && mocGuard.evalCoverage(normFactors_)) {
+        if (ctargemaTPRelation && !mocGuard.evalCoverage(normFactors_)) {
+            unlockFunds = true;
             emit OperationError(operId_, MocBaseBucket.LowCoverage.selector, "Low coverage");
         } else {
             uint256 realTPAvailableToMint = mocGuard.getRealTPAvailableToMint(bucket_, params.tpTo);
@@ -863,9 +868,9 @@ contract MocQueue is MocQueueExecFees {
                 uint256,
                 MocCore.FeeCalcs memory feeCalcs
             ) {
-                unlockFunds = false;
                 _onDeferredTPforTPSwapped(operId_, params, qTPMinted, feeCalcs);
             } catch (bytes memory returnData) {
+                unlockFunds = true;
                 // TODO: analyze if it's necessary to decode error params, returnData needs to be
                 // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
                 bytes4 errorSelector = bytes4(returnData);

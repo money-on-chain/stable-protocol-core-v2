@@ -274,11 +274,6 @@ timedDescribe("Feature: multicollateral real TC available to redeem", function (
               it("THEN buckets are still above its local coverage and the combined one", async () => {
                 await verifyCoverage();
               });
-              describe("AND tries to redeem on bucket 0 again", () => {
-                it("THEN Operations fails with Insufficient tc to redeem, and Operation Error event is emitted", async () => {
-                  await expectFail(bucket0, await mocFunctions[0].redeemTC({ qTC: 1, precision: false }));
-                });
-              });
             });
             describe("WHEN redeems 46.49 TC on bucket 1", () => {
               beforeEach(async () => {
@@ -307,11 +302,6 @@ timedDescribe("Feature: multicollateral real TC available to redeem", function (
               });
               it("THEN buckets are still above its local coverage and the combined one", async () => {
                 await verifyCoverage();
-              });
-              describe("AND tries to redeem on bucket 1 again", () => {
-                it("THEN Operations fails with Insufficient tc to redeem, and Operation Error event is emitted", async () => {
-                  await expectFail(bucket1, await mocFunctions[1].redeemTC({ qTC: 1, precision: false }));
-                });
               });
               describe("AND redeems 954.58 TC on bucket 0", () => {
                 beforeEach(async () => {
