@@ -66,9 +66,9 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
         mocMultiCollateralGuard,
         mocPeggedTokens: [tp0, tp1],
       } = mocContracts);
-      mocFunctions[0] = await mocFunctionsRC20({ ...bucket0, mocMultiCollateralGuard });
-      mocFunctions[1] = await mocFunctionsCoinbase({ ...bucket1, mocMultiCollateralGuard });
-      mocFunctions[2] = await mocFunctionsRC20({ ...bucket2, mocMultiCollateralGuard });
+      mocFunctions[0] = await mocFunctionsRC20({ ...bucket0, ...mocContracts });
+      mocFunctions[1] = await mocFunctionsCoinbase({ ...bucket1, ...mocContracts });
+      mocFunctions[2] = await mocFunctionsRC20({ ...bucket2, ...mocContracts });
 
       verifyCoverage = async () => {
         const [

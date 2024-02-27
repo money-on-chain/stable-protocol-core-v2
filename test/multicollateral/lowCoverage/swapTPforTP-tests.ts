@@ -22,8 +22,8 @@ timedDescribe("Feature: multicollateral swap Pegged Token for another Pegged Tok
       ({ alice } = await getNamedAccounts());
       const mocContracts = await loadFixture(fixtureCase2);
       ({ mocBucketContracts: buckets, mocPeggedTokens: tps, mocMultiCollateralGuard } = mocContracts);
-      mocFunctions[0] = await mocFunctionsRC20(buckets[0]);
-      mocFunctions[1] = await mocFunctionsCoinbase(buckets[1]);
+      mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], ...mocContracts });
+      mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], ...mocContracts });
     }
     describe("GIVEN 2 Moc implementations deployed with TCs and TPs ", function () {
       async function aliceHasTCAndTPSetup() {
