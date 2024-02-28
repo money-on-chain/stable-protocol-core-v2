@@ -5,7 +5,6 @@ import { MocCommons, PeggedTokenParams } from "./MocCommons.sol";
 import { IMocRC20 } from "../interfaces/IMocRC20.sol";
 import { IPriceProvider } from "../interfaces/IPriceProvider.sol";
 import { IDataProvider } from "../interfaces/IDataProvider.sol";
-import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
 
 /**
  * @title MocCoreExpansion
@@ -241,7 +240,8 @@ contract MocCoreExpansion is MocCommons {
      *  and global coverage are not modified.
      *  Reverts if qTP sent are insufficient.
      * @param params_ redeem TC and TP function parameters
-     * @param minCglbAndCtargemaCA_ minimum between current combined coverage and combined ctargemaCA [PREC]
+     * @param combinedCglb_ current combined coverage [PREC]
+     * @param combinedCtargemaCA_ combined target coverage adjusted by Ema [PREC]
      * @dev
      *      i_ Pegged Token index
      *      qTC_ amount of Collateral Token to redeem
@@ -257,7 +257,8 @@ contract MocCoreExpansion is MocCommons {
      */
     function redeemTCandTPto(
         RedeemTCandTPParams memory params_,
-        uint256 minCglbAndCtargemaCA_
+        uint256 combinedCglb_,
+        uint256 combinedCtargemaCA_
     )
         external
         payable
@@ -270,11 +271,11 @@ contract MocCoreExpansion is MocCommons {
         // evaluates that the system is not below the liquidation threshold
         // one of the reasons is to prevent it from failing due to underflow because the lckAC > totalACavailable
         (uint256 lckAC, uint256 nACgain) = _evalCoverage(liqThrld, pACtps);
-        uint256 localCglb = _getCglb(lckAC, nACgain);
         uint256 pTCac = _getPTCac(lckAC, nACgain);
         // ctargemaCA and ctargemaTP never should be less than ONE
-        // [PREC]
-        uint256 redeemProportion = Math.min(localCglb, Math.min(minCglbAndCtargemaCA_, _getCtargemaTP(i, pACtp)));
+        // [PREC] = [PREC - PREC] * [PREC - PREC] / [PREC - PREC]
+        uint256 redeemProportion = ((combinedCglb_ - ONE) * (_getCtargemaTP(i, pACtp) - ONE)) /
+            (combinedCtargemaCA_ - ONE);
         // calculate how many TP are needed to redeem TC and not compromise the coverage
         // [N] = [N] * [PREC] * [PREC] / [PREC] * [PREC]
         qTPtoRedeem = (params_.qTC * pACtp * pTCac) / (redeemProportion * PRECISION);

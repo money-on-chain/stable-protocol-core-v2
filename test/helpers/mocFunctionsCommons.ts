@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { ethers, getNamedAccounts } from "hardhat";
-import { noVendor, pEth } from "./utils";
+import { Address } from "hardhat-deploy/types";
+import { getBlock, mineNBlocks, pEth, noVendor } from "./utils";
 
 const redeemTC =
   (mocImpl, mocCollateralToken) =>
@@ -102,9 +103,16 @@ const coinbaseTransfer = async ({ from, to, amount, applyPrecision = true }) => 
   });
 };
 
+/**
+ * startFromBucket params allows to deterministically execute the queue starting from a given bucket
+ */
 const executeQueue =
   mocMultiCollateralGuard =>
-  async ({ from, recipient } = {}) => {
+  async ({
+    from,
+    recipient,
+    startFromBucket = 0,
+  }: { from?: Address; recipient?: Address; startFromBucket?: number | "any" } = {}) => {
     let signer;
     if (!from) {
       from = (await getNamedAccounts()).deployer;
@@ -113,6 +121,15 @@ const executeQueue =
       recipient = (await getNamedAccounts()).deployer;
     }
     signer = await ethers.getSigner(from);
+    // This helps the tests to be more deterministic, as they'll all start execution on the same bucket
+    if (startFromBucket != "any") {
+      const bucketsAmount = await mocMultiCollateralGuard.getBucketAmount();
+      if (bucketsAmount != 1) {
+        const block = await getBlock();
+        const blocksToMine = (bucketsAmount - ((block.number + 1) % bucketsAmount) + startFromBucket) % bucketsAmount;
+        if (blocksToMine) await mineNBlocks(blocksToMine);
+      }
+    }
     return mocMultiCollateralGuard.connect(signer).execute(recipient);
   };
 

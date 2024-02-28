@@ -1,14 +1,20 @@
 import { expect } from "chai";
-import { deployments, ethers } from "hardhat";
+import { deployments, ethers, getNamedAccounts } from "hardhat";
+import { Address } from "hardhat-deploy/types";
 import { GovernorMock, GovernorMock__factory, MocQueue } from "../../../typechain";
 import { ERRORS, deployMocQueue, timedDescribe } from "../../helpers/utils";
 
-const fixtureDeploy = async (): Promise<{
+const fixtureDeploy = async (
+  mocMultiCollateralGuardAddress: Address,
+): Promise<{
   mocQueue: MocQueue;
   governorMock: GovernorMock;
 }> => {
   await deployments.fixture();
-  const mocQueue = await deployMocQueue("MocQueue");
+  const mocQueue = await deployMocQueue({
+    contractName: "MocQueue",
+    mocMultiCollateralGuardAddress, // mocMultiCollateralGuard not relevant for this tests
+  });
   const governorAddress = await mocQueue.governor();
   return {
     mocQueue,
@@ -19,9 +25,12 @@ const fixtureDeploy = async (): Promise<{
 timedDescribe("Feature: Verify all MocQueue config settings are protected by governance", () => {
   let governorMock: GovernorMock;
   let mocQueue: MocQueue;
-
+  let otherUser: Address;
   before(async () => {
-    ({ mocQueue, governorMock } = await fixtureDeploy());
+    let deployer: Address;
+    ({ deployer, otherUser } = await getNamedAccounts());
+    const mocMultiCollateralGuardAddress = deployer;
+    ({ mocQueue, governorMock } = await fixtureDeploy(mocMultiCollateralGuardAddress));
   });
 
   describe("GIVEN the Governor has authorized the change", () => {
@@ -48,6 +57,12 @@ timedDescribe("Feature: Verify all MocQueue config settings are protected by gov
         });
       });
     });
+    describe(`WHEN setMocMultiCollateralGuard is invoked`, () => {
+      it("THEN the new value is assigned", async function () {
+        await mocQueue.setMocMultiCollateralGuard(otherUser);
+        expect(await mocQueue.mocMultiCollateralGuard()).to.be.equal(otherUser);
+      });
+    });
   });
   describe("GIVEN the Governor has not authorized the change", () => {
     let expectRevertNotAuthorized: (it: any) => any;
@@ -63,6 +78,11 @@ timedDescribe("Feature: Verify all MocQueue config settings are protected by gov
     describe("WHEN registerBucket is invoked", () => {
       it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
         await expectRevertNotAuthorized(mocQueue.registerBucket(governorMock.address));
+      });
+    });
+    describe("WHEN setMocMultiCollateralGuard is invoked", () => {
+      it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
+        await expectRevertNotAuthorized(mocQueue.setMocMultiCollateralGuard(otherUser));
       });
     });
   });

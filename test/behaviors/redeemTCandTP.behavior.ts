@@ -701,14 +701,16 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
           });
         });
         describe("AND TP 0 revalues to 10 making protocol to be in low coverage", function () {
-          beforeEach(async function () {
+          async function TP0RevaluesSetup() {
+            await loadFixture(aliceHasTP1AndTP4Setup);
             await mocFunctions.pokePrice(TP_0, 10);
             cglbRelationBefore = await getCglbRelation();
             // assert coverage is below ctargemaCA before the operation
             expect(await mocImpl.getCglb()).to.be.lt(await mocImpl.calcCtargemaCA());
-          });
+          }
           describe("WHEN alice redeems max amount of TP0", function () {
-            beforeEach(async function () {
+            before(async function () {
+              await loadFixture(TP0RevaluesSetup);
               tx = await mocFunctions.redeemTCandTP({
                 i: TP_0,
                 from: alice,
@@ -721,7 +723,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
             });
           });
           describe("WHEN alice redeems max amount of TP1", function () {
-            beforeEach(async function () {
+            before(async function () {
+              await loadFixture(TP0RevaluesSetup);
               tx = await mocFunctions.redeemTCandTP({ i: TP_1, from: alice, qTC: "379.898693681684881000", qTP: 2500 });
             });
             it("THEN relation between combined coverage and combined ctargemaCA remains the same", async function () {
@@ -729,7 +732,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
             });
           });
           describe("WHEN alice redeems max amount of TP4", function () {
-            beforeEach(async function () {
+            before(async function () {
+              await loadFixture(TP0RevaluesSetup);
               tx = await mocFunctions.redeemTCandTP({ i: TP_4, from: alice, qTC: "251.932817915222606000", qTP: 1000 });
             });
             it("THEN relation between combined coverage and combined ctargemaCA remains the same", async function () {

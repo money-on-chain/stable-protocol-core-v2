@@ -297,7 +297,6 @@ contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
      * @param executionFeeRecipient_ address who receives all the execution fee
      */
     function execute(address payable executionFeeRecipient_) external notPaused nonReentrant {
-        // TODO: add tests for maxOperToExecute
         uint256[] memory normalizationFactors = getNormalizationFactors();
         uint256 bucketsIndex;
         uint256 totalExecutionFee;
@@ -355,10 +354,11 @@ contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
     /**
      * @notice adds a new bucket
      * @param bucket_ address of the mocOperations implementation to interact with
+     * @dev buckets should be added using the corresponding changer template, which
+     *      should guarantee bucket is not already part of the solution and all its
+     *      TPs exists on base bucket (normalization precondition)
      */
     function addBucket(MocOperations bucket_) external onlyAuthorizedChanger {
-        // TODO: don't allow add same bucket twice
-        // TODO: buckets added must have all its TPs on base bucket too
         buckets.push(bucket_);
     }
 

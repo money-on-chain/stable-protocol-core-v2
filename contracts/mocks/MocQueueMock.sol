@@ -3,7 +3,6 @@ pragma solidity 0.8.20;
 
 import { MocQueue, MocCore, MocOperations } from "../queue/MocQueue.sol";
 import { UpgradableMock } from "./upgradeability/MocUpgradeMocks.sol";
-import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
 
 /**
  * @title MocQueueMock: Allows Deferral execution without error handling
@@ -87,7 +86,8 @@ contract MocQueueMock is MocQueue, UpgradableMock {
         uint256 combinedCtargemaCA = mocMultiCollateralGuard.calcCombinedCtargemaCA(normFactors_);
         (uint256 _qACRedeemed, uint256 _qTPRedeemed, , MocCore.FeeCalcs memory _feeCalcs) = bucket_.execRedeemTCandTP(
             params,
-            Math.min(combinedCglb, combinedCtargemaCA)
+            combinedCglb,
+            combinedCtargemaCA
         );
         _onDeferredTCandTPRedeemed(operId_, params, _qTPRedeemed, _qACRedeemed, _feeCalcs);
         return true;

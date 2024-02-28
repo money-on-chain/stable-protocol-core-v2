@@ -5,7 +5,6 @@ import { MocCore } from "../core/MocCore.sol";
 import { IMocRC20 } from "../tokens/MocRC20.sol";
 import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
 
 /**
  * @title MocCoreMock: to use the protocol without a queue
@@ -279,7 +278,8 @@ contract MocCoreMock is MocCore {
         tcToken.mint(address(this), qTC_);
         (qACtoRedeem, qTPtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCandTPto(
             params,
-            Math.min(this.getCglb(), this.calcCtargemaCA())
+            this.getCglb(),
+            this.calcCtargemaCA()
         );
         IMocRC20(tp_).burn(address(this), qTP_ - qTPtoRedeem);
         IMocRC20(tp_).burn(msg.sender, qTPtoRedeem);

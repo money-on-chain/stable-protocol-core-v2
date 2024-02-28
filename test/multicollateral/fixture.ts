@@ -54,6 +54,7 @@ export const fixtureDeployedMulticollateral = async (
     const keys = tps.map(tp => tp.address);
     return keys.reduce((acc, key, index) => {
       acc[key] = index < values.length ? values[index] : undefined;
+      acc[index] = acc[key];
       return acc;
     }, {} as { [key: Address]: any });
   };
@@ -117,9 +118,11 @@ export const fixtureDeployedMulticollateral = async (
     priceProviders: fillPriceProviders(peggedTokensToAdd, mocCACoinbasePriceProviders),
   });
 
-  // TODO: these configs should be on deployment time when single MocQueue contract is implemented
   // add MoC Coinbase bucket to the MultiCollateralGuard
   await mocMultiCollateralGuard.addBucket(mocCACoinbase.address);
+  // Assign RRC20 mocMultiCollateralGuard to coinbase bucket, as by default, deployment uses it's own
+  await mocBucketContracts[1].mocQueue.setMocMultiCollateralGuard(mocMultiCollateralGuard.address);
+
   // set MoC Coinbase Fee Token with same than other buckets
   await mocCACoinbase.setFeeTokenAddress(feeToken.address);
   await mocCACoinbase.setFeeTokenPriceProviderAddress(feeTokenPriceProvider.address);
@@ -127,6 +130,7 @@ export const fixtureDeployedMulticollateral = async (
   for (let i = 0; i < amountExtraRC20Buckets; i++) {
     const { mocCARC20, acToken, tcToken, mocQueue } = await deployBucket({
       governorAddress,
+      mocMultiCollateralGuardAddress: mocMultiCollateralGuard.address,
       mocCoreExpansionAddress: deployedMocExpansionContract.address,
       mocVendorsAddress: mocVendors.address,
       feeTokenAddress: feeToken.address,
@@ -154,13 +158,6 @@ export const fixtureDeployedMulticollateral = async (
     // add new MoC bucket to the MultiCollateralGuard
     await mocMultiCollateralGuard.addBucket(mocCARC20.address);
   }
-
-  // register MultiCollateralGuard to MocQueue
-  await Promise.all(
-    mocBucketContracts.map(mocBucketContract =>
-      mocBucketContract.mocQueue.setMocMultiCollateralGuard(mocMultiCollateralGuard.address),
-    ),
-  );
 
   // initialize vendor with 10% markup
   await mocVendors.connect(await ethers.getSigner(vendor)).setMarkup(pEth(0.1));
@@ -203,7 +200,7 @@ export function fixtureCase1() {
 const bucket1TPsToAddCase2 = [
   {
     index: 0,
-    params: { ...tpParams[0], ctarg: pEth(2) },
+    params: { ...tpParams[0], ctarg: pEth(2.5) },
   },
   {
     index: 1,

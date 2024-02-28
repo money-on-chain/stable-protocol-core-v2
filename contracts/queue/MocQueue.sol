@@ -16,7 +16,6 @@ import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
 contract MocQueue is MocQueueExecFees {
     // ------- Custom Errors -------
     error BucketAlreadyRegistered();
-    error NothingToExecute();
     error NotMocBucket();
     error NotMocMultiCollateralGuard();
 
@@ -202,12 +201,14 @@ contract MocQueue is MocQueueExecFees {
     function initialize(
         address governor_,
         address pauser_,
+        MocMultiCollateralGuard mocMultiCollateralGuard_,
         uint256 minOperWaitingBlk_,
         InitializeMocQueueExecFeesParams calldata mocQueueExecFeesParams_
     ) external initializer {
         __MocUpgradable_init(governor_, pauser_);
         __MocQueueExecFees_init(mocQueueExecFeesParams_);
         minOperWaitingBlk = minOperWaitingBlk_;
+        mocMultiCollateralGuard = mocMultiCollateralGuard_;
     }
 
     // ------- Internal Functions -------
@@ -699,7 +700,7 @@ contract MocQueue is MocQueueExecFees {
         MocMultiCollateralGuard mocGuard = mocMultiCollateralGuard;
         uint256 combinedCglb = mocGuard.calcCombinedCglb(normFactors_);
         uint256 combinedCtargemaCA = mocGuard.calcCombinedCtargemaCA(normFactors_);
-        try bucket_.execRedeemTCandTP(params, Math.min(combinedCglb, combinedCtargemaCA)) returns (
+        try bucket_.execRedeemTCandTP(params, combinedCglb, combinedCtargemaCA) returns (
             uint256 _qACRedeemed,
             uint256 _qTPRedeemed,
             uint256,

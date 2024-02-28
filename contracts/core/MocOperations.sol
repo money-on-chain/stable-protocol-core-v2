@@ -482,13 +482,18 @@ abstract contract MocOperations is MocCore {
      */
     function execRedeemTCandTP(
         RedeemTCandTPParams calldata params_,
-        uint256 minCglbAndCtargemaCA_
+        uint256 combinedCglb_,
+        uint256 combinedCtargemaCA_
     )
         external
         onlyMocQueue
         returns (uint256 qACtoRedeem, uint256 qTPRedeemed, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        (qACtoRedeem, qTPRedeemed, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCandTPto(params_, minCglbAndCtargemaCA_);
+        (qACtoRedeem, qTPRedeemed, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCandTPto(
+            params_,
+            combinedCglb_,
+            combinedCtargemaCA_
+        );
         // return the unused locked TPs
         unchecked {
             uint256 qTPDif = params_.qTP - qTPRedeemed;

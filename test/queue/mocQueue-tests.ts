@@ -157,8 +157,8 @@ timedDescribe("Feature: MocQueue with a MocCARC20 bucket", function () {
           await expect(execTx).to.emit(mocQueue, "OperationExecuted").withArgs(executor, operId.add(1));
         });
         it("THEN execution Fees are delivered", async function () {
-          const mocQueueBalance = await ethersGetBalance(mocQueue.address);
-          expect(mocQueueBalance).to.be.equal(0);
+          const mocMultiCollateralGuardBalance = await ethersGetBalance(mocMultiCollateralGuard.address);
+          expect(mocMultiCollateralGuardBalance).to.be.equal(0);
           const executorBalanceAfter = await ethersGetBalance(deployer);
           expect(executorBalanceAfter).to.be.equal(execFeeParams.tcMintExecFee.mul(2).add(executorBalanceBefore));
         });
@@ -182,18 +182,18 @@ timedDescribe("Feature: MocQueue with a MocCARC20 bucket", function () {
             executorBalanceBefore = await ethersGetBalance(deployer);
             await mocFunctions.executeQueue({ from: executor });
           });
-          it("THEN old execution fees are delivered and mocQueue balance is 0", async function () {
-            const mocQueueBalance = await ethersGetBalance(mocQueue.address);
-            expect(mocQueueBalance).to.be.equal(0);
+          it("THEN old execution fees are delivered and mocMultiCollateralGuard balance is 0", async function () {
+            const mocMultiCollateralGuardBalance = await ethersGetBalance(mocMultiCollateralGuard.address);
+            expect(mocMultiCollateralGuardBalance).to.be.equal(0);
             const executorBalanceAfter = await ethersGetBalance(deployer);
             expect(executorBalanceAfter).to.be.equal(execFeeParams.tcMintExecFee.mul(2).add(executorBalanceBefore));
           });
         });
-        describe("AND funds are sent to mocQueue to to cover the fees difference", () => {
+        describe("AND funds are sent to mocMultiCollateralGuard to to cover the fees difference", () => {
           beforeEach(async function () {
             const [deployer] = await ethers.getSigners();
             await deployer.sendTransaction({
-              to: mocQueue.address,
+              to: mocMultiCollateralGuard.address,
               value: 2000,
             });
           });
@@ -202,9 +202,9 @@ timedDescribe("Feature: MocQueue with a MocCARC20 bucket", function () {
               executorBalanceBefore = await ethersGetBalance(deployer);
               await mocFunctions.executeQueue({ from: executor });
             });
-            it("THEN new execution fees are delivered and mocQueue balance is 0", async function () {
-              const mocQueueBalance = await ethersGetBalance(mocQueue.address);
-              expect(mocQueueBalance).to.be.equal(0);
+            it("THEN new execution fees are delivered and mocMultiCollateralGuard balance is 0", async function () {
+              const mocMultiCollateralGuardBalance = await ethersGetBalance(mocMultiCollateralGuard.address);
+              expect(mocMultiCollateralGuardBalance).to.be.equal(0);
               const executorBalanceAfter = await ethersGetBalance(deployer);
               expect(executorBalanceAfter).to.be.equal(newTcMintExecFee.mul(2).add(executorBalanceBefore));
             });
@@ -227,9 +227,11 @@ timedDescribe("Feature: MocQueue with a MocCARC20 bucket", function () {
             executorBalanceBefore = await ethersGetBalance(deployer);
             await mocFunctions.executeQueue({ from: executor });
           });
-          it("THEN old execution fees are delivered and the difference remains in the mocQueue", async function () {
-            const mocQueueBalance = await ethersGetBalance(mocQueue.address);
-            expect(mocQueueBalance).to.be.equal(execFeeParams.tcMintExecFee.sub(newTcMintExecFee).mul(2));
+          it("THEN old execution fees are delivered and the difference remains in the mocMultiCollateralGuard", async function () {
+            const mocMultiCollateralGuardBalance = await ethersGetBalance(mocMultiCollateralGuard.address);
+            expect(mocMultiCollateralGuardBalance).to.be.equal(
+              execFeeParams.tcMintExecFee.sub(newTcMintExecFee).mul(2),
+            );
             const executorBalanceAfter = await ethersGetBalance(deployer);
             expect(executorBalanceAfter).to.be.equal(newTcMintExecFee.mul(2).add(executorBalanceBefore));
           });
@@ -275,8 +277,8 @@ timedDescribe("Feature: MocQueue with a MocCARC20 bucket", function () {
           await expect(execTx).to.emit(mocQueue, "OperationExecuted").withArgs(executor, operId.add(1));
         });
         it("THEN execution Fees are delivered the same", async function () {
-          const mocQueueBalance = await ethersGetBalance(mocQueue.address);
-          expect(mocQueueBalance).to.be.equal(0);
+          const mocMultiCollateralGuardBalance = await ethersGetBalance(mocMultiCollateralGuard.address);
+          expect(mocMultiCollateralGuardBalance).to.be.equal(0);
           const executorBalanceAfter = await ethersGetBalance(deployer);
           expect(executorBalanceAfter).to.be.equal(execFeeParams.tcMintExecFee.mul(2).add(executorBalanceBefore));
         });

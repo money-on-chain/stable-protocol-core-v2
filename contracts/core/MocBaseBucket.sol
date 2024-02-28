@@ -676,13 +676,6 @@ abstract contract MocBaseBucket is MocUpgradable {
     }
 
     /**
-     * @notice return current amount of Tps
-     */
-    function getTpAmount() external view returns (uint256) {
-        return tpTokens.length;
-    }
-
-    /**
      * @notice get how many Pegged Token equal 1 Collateral Asset
      * @param tp_ Pegged Token address
      * @return price [PREC]
@@ -692,6 +685,13 @@ abstract contract MocBaseBucket is MocUpgradable {
         (uint256 price, bool has) = _peekPrice(priceProvider);
         if (!has) revert MissingProviderPrice(address(priceProvider));
         return price;
+    }
+
+    /**
+     * @notice return current amount of Tps
+     */
+    function getTpAmount() external view returns (uint256) {
+        return tpTokens.length;
     }
 
     // ------- Internal Functions -------

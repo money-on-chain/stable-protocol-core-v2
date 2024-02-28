@@ -4,8 +4,7 @@ pragma solidity 0.8.20;
 import { MocCARC20 } from "../collateral/rc20/MocCARC20.sol";
 import { MocCore, MocCoreExpansion, PeggedTokenParams } from "../core/MocCore.sol";
 import { MocBaseBucket } from "../core/MocBaseBucket.sol";
-import { MocQueue } from "../queue/MocQueue.sol";
-import { MocQueueExecFees } from "../queue/MocQueueExecFees.sol";
+import { MocQueue, MocMultiCollateralGuard, MocQueueExecFees } from "../queue/MocQueue.sol";
 import { MocTC } from "../tokens/MocTC.sol";
 import { MocRC20 } from "../tokens/MocRC20.sol";
 import { MocVendors } from "../vendors/MocVendors.sol";
@@ -109,6 +108,7 @@ contract EchidnaMocQueueTester {
         mocQueue.initialize(
             address(governor), // governor
             msg.sender, // pauser
+            MocMultiCollateralGuard(payable(msg.sender)), // TODO: this should be the multicollateral Guard
             10, // minOperWaitingBlk
             MocQueueExecFees.InitializeMocQueueExecFeesParams({
                 tcMintExecFee: EXEC_FEE,
