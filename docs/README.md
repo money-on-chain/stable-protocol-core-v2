@@ -58,6 +58,29 @@ System state is ruled by the global Coverage value, and it's relation with the T
 
 (*) depends if you are swapping from a high coverage TP to a "weaker" one, if that's the case, ctargCA is evaluated.
 
+#### Combined Coverage and Target
+
+In addition to the local state, for the operations that the coverage could be compromised, the combined state of all the buckets have to be done
+
+
+- *Normalization Factors*: It is used to calculate de combined coverage and the combined ctargCA. It is the value of AC1 (collateral asset used on the base bucket) expressed in ACn (collateral asset used on another bucket)
+- *Combined Coverage *: Each buckets has its own coverage, but there is also a combined coverage of all the individual coverages.
+The combined coverage is found by normalizing the coverage of each bag to that of the first using the normalization factor, in turn, weighting them by the amount of locked AC that each of the bags has.
+- *Combined Target *:Calculates the same as combined coverage
+
+
+| operation | > combinedCtargCA | < combinedCtargCA |
+  | :---      | :----:  | :---: |
+  | mintTC |✓|✓|
+  | redeemTC |✓|✗|
+  | mintTP |✓|✗|
+  | redeemTP |✓|✓|
+  | mintTCandTP |✓|✓|
+  | redeemTCandTP |✓|✓|
+  | swapTPforTP |✓|(*)|
+  | swapTPforTC |✓|✓|
+  | swapTCforTP |✓|✗|
+
 #### Operation Sequence
 
 Let's explore a mint TP Operation, as a reference of the protocol mechanics and interactions:
