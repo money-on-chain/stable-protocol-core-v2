@@ -148,7 +148,7 @@ timedDescribe("Feature: MocCARC20 Flux capacitor", function () {
       async function registerRedeemTCAndTPSetup() {
         await loadFixture(setup);
         operId = await mocQueue.operIdCount();
-        await mocFunctions.redeemTCandTP({ from: alice, qTC: 45418, qTP: 2350235, execute: false });
+        await mocFunctions.redeemTCandTP({ from: alice, qTC: 10000001, qTP: 2350235, execute: false });
       }
       describe("AND execution is evaluated", function () {
         before(async function () {
@@ -163,7 +163,7 @@ timedDescribe("Feature: MocCARC20 Flux capacitor", function () {
             .withArgs(operId, ERROR_SELECTOR.INVALID_FLUX_CAPACITOR_OPERATION);
         });
         it("THEN TC and Tps are returned", async function () {
-          assertPrec(prevTCBalance.add(pEth(45418)), await mocFunctions.tcBalanceOf(alice));
+          assertPrec(prevTCBalance.add(pEth(10000001)), await mocFunctions.tcBalanceOf(alice));
           assertPrec(prevTPBalance.add(pEth(2350235)), await mocFunctions.tpBalanceOf(TP_0, alice));
         });
       });

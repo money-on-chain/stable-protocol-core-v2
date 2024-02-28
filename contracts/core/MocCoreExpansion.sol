@@ -152,7 +152,7 @@ contract MocCoreExpansion is MocCommons {
      * @param recipient_ address who receives the AC
      * @return qACRedeemed amount of AC sent to `recipient_`
      */
-    function liqRedeemTPTo(
+    function liqRedeemTP(
         address tp_,
         address sender_,
         address recipient_,
@@ -208,9 +208,8 @@ contract MocCoreExpansion is MocCommons {
         uint256 i = _tpi(params_.tp);
         uint256 pACtp = pACtps[i];
         _updateTPtracking(i, pACtp);
-        // evaluates that the system is not below the liquidation threshold
-        // one of the reasons is to prevent it from failing due to underflow because the lckAC > totalACavailable
-        (uint256 lckAC, uint256 nACgain) = _evalCoverage(liqThrld, pACtps);
+        // evaluates whether or not the system coverage is healthy, reverts if it's not
+        (uint256 lckAC, uint256 nACgain) = _evalCoverage(protThrld, pACtps);
         (qTCtoMint, qACNeededtoMint, qACtoMintTP) = _calcQACforMintTCandTP(
             params_.qTP,
             pACtp,
@@ -272,19 +271,20 @@ contract MocCoreExpansion is MocCommons {
         // one of the reasons is to prevent it from failing due to underflow because the lckAC > totalACavailable
         (uint256 lckAC, uint256 nACgain) = _evalCoverage(liqThrld, pACtps);
         uint256 localCglb = _getCglb(lckAC, nACgain);
+        uint256 pTCac = _getPTCac(lckAC, nACgain);
         // ctargemaCA and ctargemaTP never should be less than ONE
         // [PREC]
         uint256 redeemProportion = Math.min(localCglb, Math.min(minCglbAndCtargemaCA_, _getCtargemaTP(i, pACtp)));
         // calculate how many TP are needed to redeem TC and not compromise the coverage
-        // [N] = [N] * [PREC] * [PREC] / [PREC] * ([PREC] - [PREC])
-        qTPtoRedeem = _divPrec(params_.qTC * pACtp, _getPTCac(lckAC, nACgain) * (redeemProportion - ONE));
+        // [N] = [N] * [PREC] * [PREC] / [PREC] * [PREC]
+        qTPtoRedeem = (params_.qTC * pACtp * pTCac) / (redeemProportion * PRECISION);
         if (qTPtoRedeem > params_.qTP) revert InsufficientQtpSent(params_.qTP, qTPtoRedeem);
         // if qTC == 0 => qTPtoRedeem == 0 and will revert because QacNeededMustBeGreaterThanZero
         (uint256 qACtotalToRedeem, uint256 qACtoRedeemTP) = _calcQACforRedeemTCandTP(
             params_.qTC,
             qTPtoRedeem,
             pACtp,
-            _getPTCac(lckAC, nACgain)
+            pTCac
         );
         uint256 qACSurcharges;
         (qACSurcharges, qFeeTokenTotalNeeded, feeCalcs) = _calcFees(
@@ -550,7 +550,6 @@ contract MocCoreExpansion is MocCommons {
         if (qACtoRedeemTP == 0) revert QacNeededMustBeGreaterThanZero();
         // calculate how many qAC are redeemed because TC
         // [N] = [N] * [PREC] / [PREC]
-        // TODO: rounding error could be avoid replacing here with qTC_ * totalACavailable / nTCcb
         qACtotalToRedeem = qACtoRedeemTP + _mulPrec(qTC_, pTCac_);
         return (qACtotalToRedeem, qACtoRedeemTP);
     }

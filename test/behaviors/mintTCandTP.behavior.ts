@@ -13,6 +13,7 @@ import {
   getNetworkDeployParams,
   finalFixturedDescribe,
   BaseSetupFunction,
+  noVendor,
 } from "../helpers/utils";
 import { MocCACoinbase, MocCARC20 } from "../../typechain";
 
@@ -26,7 +27,6 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
   let expectEvent: any;
   let assertACResult: any;
   let tps: Address[];
-  const noVendor = CONSTANTS.ZERO_ADDRESS;
   let tx: ContractTransaction;
   const TP_0 = 0;
   const TP_1 = 1;
@@ -386,6 +386,12 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
             const args = [tps[0], alice, alice, pEth(37600), pEth(23500), pEth(12690), pEth(940), 0, 0, 0, noVendor];
             await expectEvent(tx, args);
           });
+        });
+        it("THEN tx reverts because coverage is below the protected threshold", async function () {
+          await expect(mocFunctions.mintTCandTP({ from: alice, qTP: 23500 })).to.be.revertedWithCustomError(
+            mocImpl,
+            ERRORS.LOW_COVERAGE,
+          );
         });
       });
       describe("AND TP 0 devaluates to 470 making TC price to rise", function () {

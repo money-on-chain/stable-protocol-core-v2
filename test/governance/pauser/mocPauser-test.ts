@@ -31,6 +31,7 @@ timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
     await governorMock.setIsAuthorized(true);
     await mocImpl.setPauser(pauser);
     await mocImpl.makeStoppable();
+    await governorMock.setIsAuthorized(false);
     await mocFunctions.mintTC({ from: alice, qTC: 10 });
     await mocFunctions.mintTP({ from: alice, qTP: 3 });
   });
@@ -42,7 +43,7 @@ timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
         pauseTx = await mocImpl.pause();
       });
       it("THEN it is paused", async function () {
-        await expect(await mocImpl.paused()).to.be.true;
+        expect(await mocImpl.paused()).to.be.true;
       });
       it("THEN a pause event is emitted", async function () {
         await expect(pauseTx).to.emit(mocImpl, "Paused").withArgs(pauser);
@@ -58,6 +59,16 @@ timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
             mocImpl,
             ERRORS.ONLY_PAUSER,
           );
+        });
+      });
+      describe(`WHEN a governor authorized user unpaused it`, () => {
+        it("THEN it gets unpaused", async function () {
+          await governorMock.setIsAuthorized(true);
+          unPauseTx = await mocImpl.connect(await ethers.getSigner(alice)).unpause();
+          // Pause it again for following tests
+          await mocImpl.pause();
+          await governorMock.setIsAuthorized(false);
+          await expect(unPauseTx).to.emit(mocImpl, "Unpaused").withArgs(alice);
         });
       });
       describe(`WHEN the pauser unpause it`, () => {
@@ -85,10 +96,12 @@ timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
   });
   describe("GIVEN the system is unstoppable", () => {
     before(async () => {
+      await governorMock.setIsAuthorized(true);
       await mocImpl.makeUnstoppable();
     });
     after(async () => {
       await mocImpl.makeStoppable();
+      await governorMock.setIsAuthorized(false);
     });
     describe(`WHEN the Pauser tries to pause`, () => {
       it("THEN it fails, as while unstoppable, even the pauser can't", async function () {
@@ -96,13 +109,28 @@ timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
       });
     });
   });
-
   describe("GIVEN the Pauser, pauses the system", () => {
     before(async () => {
       await mocImpl.pause();
     });
+    describe("AND the system is unstoppable", () => {
+      before(async () => {
+        await governorMock.setIsAuthorized(true);
+        await mocImpl.makeUnstoppable();
+      });
+      after(async () => {
+        await mocImpl.makeStoppable();
+        await governorMock.setIsAuthorized(false);
+      });
+      describe(`WHEN the Pauser tries to unpause`, () => {
+        it("THEN it fails, as while unstoppable, even the pauser can't", async function () {
+          await expect(mocImpl.unpause()).to.be.revertedWithCustomError(mocImpl, ERRORS.UNSTOPPABLE);
+        });
+      });
+    });
     describe(`AND liquidation conditions are met`, () => {
       before(async () => {
+        await governorMock.setIsAuthorized(true);
         await mocImpl.setLiqEnabled(true);
         await mocContracts.priceProviders[0].poke(pEth(0.1));
       });

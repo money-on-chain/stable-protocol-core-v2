@@ -79,16 +79,18 @@ contract Stoppable is Governed {
 
     /**
      * @notice Called by the owner to unpause, returns to normal state
+     * @dev Should only be called by the pauser and when it is stoppable
      */
     function unpause() external onlyPaused {
-        if (msg.sender != pauser) revert OnlyPauser();
+        if (msg.sender != pauser && !governor.isAuthorizedChanger(msg.sender)) revert OnlyPauser();
+        if (!stoppable) revert Unstoppable();
         _paused = false;
         emit Unpaused(msg.sender);
     }
 
     /**
-     * @notice Switches OFF the stoppability of the contract; if the contract was paused
-     * it will no longer be so
+     * @notice Switches OFF the stoppability of the contract. It cannot be paused or unpaused
+     * Doesn't change the pause state, if the contract was already paused it cannot be operated
      * @dev Should be called through governance
      */
     function makeUnstoppable() external onlyAuthorizedChanger {
@@ -96,8 +98,8 @@ contract Stoppable is Governed {
     }
 
     /**
-     * @notice Switches ON the stoppability of the contract; if the contract was paused
-     * before making it unstoppable it will be paused again after calling this function
+     * @notice Switches ON the stoppability of the contract. It can be paused or unpaused
+     *  Doesn't change the pause state, if the contract was already paused it cannot be operated
      * @dev Should be called through governance
      */
     function makeStoppable() external onlyAuthorizedChanger {

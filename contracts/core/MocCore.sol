@@ -319,6 +319,9 @@ abstract contract MocCore is MocCommons {
         // calculate how many total qAC are redeemed
         // [N] = [N] * [PREC] / [PREC]
         uint256 qACtotalToRedeem = _divPrec(params_.qTP, pACtp);
+        // if is 0 reverts because it is trying to redeem an amount below precision
+        // slither-disable-next-line incorrect-equality
+        if (qACtotalToRedeem == 0) revert QacNeededMustBeGreaterThanZero();
         uint256 qACSurcharges;
         (qACSurcharges, qFeeTokenTotalNeeded, feeCalcs) = _calcFees(
             params_.sender,
@@ -327,9 +330,6 @@ abstract contract MocCore is MocCommons {
             tpRedeemFees[params_.tp]
         );
         qACtoRedeem = qACtotalToRedeem - qACSurcharges;
-        // if is 0 reverts because it is trying to redeem an amount below precision
-        // slither-disable-next-line incorrect-equality
-        if (qACtotalToRedeem == 0) revert QacNeededMustBeGreaterThanZero();
         if (qACtoRedeem < params_.qACmin) revert QacBelowMinimumRequired(params_.qACmin, qACtoRedeem);
         // update flux capacitor and reverts if not allowed by accumulators
         _updateAccumulatorsOnRedeemTP(qACtoRedeem);
@@ -553,7 +553,7 @@ abstract contract MocCore is MocCommons {
         address recipient_
     ) internal notPaused returns (uint256 qACRedeemed) {
         bytes memory payload = abi.encodeCall(
-            MocCoreExpansion(mocCoreExpansion).liqRedeemTPTo,
+            MocCoreExpansion(mocCoreExpansion).liqRedeemTP,
             (tp_, sender_, recipient_, acBalanceOf(address(this)))
         );
         qACRedeemed = abi.decode(Address.functionDelegateCall(mocCoreExpansion, payload), (uint256));
@@ -621,20 +621,10 @@ abstract contract MocCore is MocCommons {
      * @notice Allow redeem on liquidation state, user Peg balance gets burned and he receives
      * the equivalent AC given the liquidation frozen price.
      * @param tp_ Pegged Token address
-     * @return qACRedeemed amount of AC sent to sender
-     */
-    function liqRedeemTP(address tp_) external returns (uint256 qACRedeemed) {
-        return _liqRedeemTPTo(tp_, msg.sender, msg.sender);
-    }
-
-    /**
-     * @notice Allow redeem on liquidation state, user Peg balance gets burned and he receives
-     * the equivalent AC given the liquidation frozen price.
-     * @param tp_ Pegged Token address
      * @param recipient_ address who receives the AC
      * @return qACRedeemed amount of AC sent to `recipient_`
      */
-    function liqRedeemTPto(address tp_, address recipient_) external returns (uint256 qACRedeemed) {
+    function liqRedeemTP(address tp_, address recipient_) external returns (uint256 qACRedeemed) {
         return _liqRedeemTPTo(tp_, msg.sender, recipient_);
     }
 

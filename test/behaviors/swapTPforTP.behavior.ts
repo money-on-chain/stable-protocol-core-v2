@@ -13,6 +13,7 @@ import {
   getNetworkDeployParams,
   BaseSetupFunction,
   finalFixturedDescribe,
+  noVendor,
 } from "../helpers/utils";
 import { MocCACoinbase, MocCARC20, MocRC20 } from "../../typechain";
 
@@ -28,7 +29,6 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
   let expectEvent: any;
   let assertACResult: any;
   let tps: Address[];
-  const noVendor = CONSTANTS.ZERO_ADDRESS;
   const TP_0 = 0;
   const TP_1 = 1;
   const TP_4 = 4;

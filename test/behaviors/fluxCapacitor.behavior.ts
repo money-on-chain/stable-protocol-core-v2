@@ -29,7 +29,6 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
     ({ mocContracts, mocFunctions } = await loadFixture(setup));
     ({ mocImpl } = mocContracts);
     ({ alice } = await getNamedAccounts());
-
     // add collateral
     await mocFunctions.mintTC({ from: alice, qTC: 200000000 });
     // initialize alice with some TP0
@@ -59,7 +58,7 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
         it("THEN fails because max absolute operation was reached", async function () {
           await expect(
             opOneBlock(() =>
-              mocFunctions.redeemTCandTP({ from: alice, qTC: "38351.691851690388188000", qTP: 2350235 }),
+              mocFunctions.redeemTCandTP({ from: alice, qTC: "11766024.902394024462400000", qTP: 2350235 }),
             ),
           ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_FLUX_CAPACITOR_OPERATION);
         });
@@ -128,7 +127,7 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
       before(async function () {
         await loadFixture(baseSetup);
         await opOneBlock(() =>
-          mocFunctions.redeemTCandTP({ from: alice, qTC: "38347.857065983789810000", qTP: 2350000 }),
+          mocFunctions.redeemTCandTP({ from: alice, qTC: "11764848.417552269235530000", qTP: 2350001 }),
         );
       });
       it("THEN absolute and differential accumulators are in 10000", async function () {

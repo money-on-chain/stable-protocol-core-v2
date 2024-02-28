@@ -1,7 +1,6 @@
 import { expect } from "chai";
 import { deployments, ethers, getNamedAccounts } from "hardhat";
 import { Contract } from "ethers";
-
 import {
   MocCACoinbase,
   MocMultiCollateralGuard,
@@ -11,7 +10,7 @@ import {
   MocTcMock__factory,
 } from "../../../../typechain";
 import { fixtureDeployedMocCoinbase } from "../../../coinbase/fixture";
-import { deployAeropagusGovernor, ERRORS, timedDescribe, tpParams } from "../../../helpers/utils";
+import { deployAeropagusGovernor, ERRORS, timedDescribe, tpParams, noVendor } from "../../../helpers/utils";
 
 timedDescribe("Feature: MocRC20 Upgradeability UUPS", () => {
   let mocTCProxy: MocRC20;
@@ -48,7 +47,7 @@ timedDescribe("Feature: MocRC20 Upgradeability UUPS", () => {
 
     // mint 10 TC
     const execFee = await mocQueue.execFee(1); // mintTC execution fee
-    await mocImpl.mintTC(10, { value: execFee.add(100) });
+    await mocImpl.mintTC(10, deployer, noVendor, { value: execFee.add(100) });
     await mocMultiCollateralGuard.execute(deployer);
   });
 
