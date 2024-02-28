@@ -60,13 +60,14 @@ System state is ruled by the global Coverage value, and it's relation with the T
 
 #### Combined Coverage and Target
 
-In addition to the local state, for the operations that the coverage could be compromised, the combined state of all the buckets have to be done
+On a multi-collateral solution, buckets share the peg load, so if the collateral prices trends diverge between them, there might be cases where even if a bucket coverage is good to go (according to previous rules) the others are weighting the protocol down, and operation on it will be restricted.
+This is accomplished by calculating a combined target and coverage value, that will be also verified for each operation execution. 
 
 
 - *Normalization Factors*: It is used to calculate de combined coverage and the combined ctargCA. It is the value of AC1 (collateral asset used on the base bucket) expressed in ACn (collateral asset used on another bucket)
-- *Combined Coverage *: Each buckets has its own coverage, but there is also a combined coverage of all the individual coverages.
-The combined coverage is found by normalizing the coverage of each bag to that of the first using the normalization factor, in turn, weighting them by the amount of locked AC that each of the bags has.
-- *Combined Target *:Calculates the same as combined coverage
+- *Combined Coverage*: Each bucket has its own coverage, but there is also a combined coverage of all the individual bucket's coverages.
+The combined coverage is calculated by normalizing the coverage of each bucket, to a reference one (the first) using the normalization factor, in turn, weighting them by the amount of locked AC that each of the buckets has.
+- *Combined Target*: Calculates the same as combined coverage
 
 
 | operation | > combinedCtargCA | < combinedCtargCA |
@@ -80,6 +81,8 @@ The combined coverage is found by normalizing the coverage of each bag to that o
   | swapTPforTP |✓|(*)|
   | swapTPforTC |✓|✓|
   | swapTCforTP |✓|✗|
+
+(*) depends if you are swapping from a high coverage TP to a "weaker" one, if that's the case, combined ctargCA is evaluated.
 
 #### Operation Sequence
 

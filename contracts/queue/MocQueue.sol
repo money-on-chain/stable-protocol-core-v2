@@ -863,7 +863,7 @@ contract MocQueue is MocQueueExecFees {
             emit OperationError(operId_, MocBaseBucket.LowCoverage.selector, "Low coverage");
         } else {
             uint256 realTPAvailableToMint = mocGuard.getRealTPAvailableToMint(bucket_, params.tpTo);
-            try bucket_.execSwapTPforTP(params, realTPAvailableToMint) returns (
+            try bucket_.execSwapTPforTP(params, realTPAvailableToMint, ctargemaTPRelation) returns (
                 uint256,
                 uint256 qTPMinted,
                 uint256,

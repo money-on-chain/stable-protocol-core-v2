@@ -65,10 +65,10 @@ const swapTPforTPQueueBehavior = function (setup: BaseSetupFunction) {
             vendor: noVendor,
           };
           const tpAvailableToMint = pEth(100);
-          await expect(mocImpl.execSwapTPforTP(swapTPforTPParams, tpAvailableToMint)).to.be.revertedWithCustomError(
-            mocImpl,
-            ERRORS.ONLY_QUEUE,
-          );
+          const ctargemaTPRelation = false;
+          await expect(
+            mocImpl.execSwapTPforTP(swapTPforTPParams, tpAvailableToMint, ctargemaTPRelation),
+          ).to.be.revertedWithCustomError(mocImpl, ERRORS.ONLY_QUEUE);
         });
       });
       describe("WHEN she registers an Operation to swap 12 TP0 for TP1", function () {

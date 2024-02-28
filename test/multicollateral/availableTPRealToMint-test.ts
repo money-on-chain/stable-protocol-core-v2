@@ -86,8 +86,6 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
           mocMultiCollateralGuard.getCombinedCglb(),
           mocMultiCollateralGuard.getCombinedCtargemaCA(),
         ]);
-        console.log(combinedCglb);
-        console.log(combinedCtargemaCA);
         expect(bucket0LocalCglb).be.greaterThanOrEqual(bucket0CtargemaCA);
         expect(bucket1LocalCglb).be.greaterThanOrEqual(bucket1CtargemaCA);
         expect(combinedCglb).be.greaterThanOrEqual(combinedCtargemaCA);

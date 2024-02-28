@@ -328,7 +328,8 @@ contract MocCoreMock is MocCore {
         IMocRC20(tpFrom_).mint(address(this), qTP_);
         (qACSurcharges, qTPMinted, qFeeTokenTotalNeeded, feeCalcs) = _swapTPforTPto(
             params,
-            uint256(this.getTPAvailableToMint(params.tpTo))
+            uint256(this.getTPAvailableToMint(params.tpTo)),
+            this.calcCtargemaTP(params.tpTo) > this.calcCtargemaTP(params.tpFrom)
         );
         IMocRC20(tpFrom_).burn(msg.sender, qTP_);
         return (qACSurcharges, qTPMinted, qFeeTokenTotalNeeded, feeCalcs);

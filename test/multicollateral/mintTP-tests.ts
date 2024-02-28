@@ -291,10 +291,10 @@ timedDescribe("Feature: multicollateral mint Pegged Tokens", function () {
         });
       });
     });
-    describe("AND TP0 price is updated on bucket 0 making its local coverage goes down but the combined one is ok", function () {
+    describe("AND TP0 price is updated on bucket 0 making its local coverage fall but the combined one is ok", function () {
       before(async function () {
         await enqueueOperations();
-        await buckets[0].priceProviders[tps[0].address].poke(pEth(0.5));
+        await mocFunctions[0].pokePrice(tps[0].address, 0.5);
       });
       describe("AND queue is executed", function () {
         before(async function () {
@@ -311,12 +311,12 @@ timedDescribe("Feature: multicollateral mint Pegged Tokens", function () {
         });
       });
     });
-    describe("AND TPs prices are updated making combined coverage goes below combined ctargemaCA", function () {
+    describe("AND TPs prices are updated making combined coverage fall below combined ctargemaCA", function () {
       let aliceACPrevBalances: Balance[];
       before(async function () {
         aliceACPrevBalances = await Promise.all(mocFunctions.map(mocFunction => mocFunction.acBalanceOf(alice)));
         await enqueueOperations();
-        await Promise.all(buckets.map(bucket => bucket.priceProviders[tps[0].address].poke(pEth(0.5))));
+        await Promise.all(mocFunctions.map(mocFunction => mocFunction.pokePrice(tps[0].address, 0.5)));
       });
       describe("AND queue is executed", function () {
         before(async function () {

@@ -135,7 +135,8 @@ contract MocQueueMock is MocQueue, UpgradableMock {
             revert LowCoverage(combinedCglb, combinedCtargemaCA);
         (, uint256 qTPMinted, , MocCore.FeeCalcs memory _feeCalcs) = bucket_.execSwapTPforTP(
             params,
-            mocMultiCollateralGuard.getRealTPAvailableToMint(bucket_, params.tpTo)
+            mocMultiCollateralGuard.getRealTPAvailableToMint(bucket_, params.tpTo),
+            ctargemaTPRelation
         );
         _onDeferredTPforTPSwapped(operId_, params, qTPMinted, _feeCalcs);
         return true;

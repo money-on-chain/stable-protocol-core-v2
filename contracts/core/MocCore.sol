@@ -426,6 +426,7 @@ abstract contract MocCore is MocCommons {
      *  received Pegged Token is greater than the Pegged Token sent
      * @param params_ swap TP for TP function parameters
      * @param tpAvailableToMint_ amount of Pegged Token available to mint [N]
+     * @param ctargemaTPRelation_ true if ctargemaTPto > ctargemaTPfrom
      * @dev
      *      iFrom_ owned Pegged Token index
      *      iTo_ target Pegged Token index
@@ -442,7 +443,8 @@ abstract contract MocCore is MocCommons {
      */
     function _swapTPforTPto(
         SwapTPforTPParams memory params_,
-        uint256 tpAvailableToMint_
+        uint256 tpAvailableToMint_,
+        bool ctargemaTPRelation_
     )
         internal
         notLiquidated
@@ -451,7 +453,7 @@ abstract contract MocCore is MocCommons {
     {
         bytes memory payload = abi.encodeCall(
             MocCoreExpansion(mocCoreExpansion).swapTPforTPto,
-            (params_, tpAvailableToMint_)
+            (params_, tpAvailableToMint_, ctargemaTPRelation_)
         );
         (qACSurcharges, qTPMinted, qFeeTokenTotalNeeded, feeCalcs) = abi.decode(
             Address.functionDelegateCall(mocCoreExpansion, payload),

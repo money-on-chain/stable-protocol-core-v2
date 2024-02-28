@@ -310,12 +310,12 @@ timedDescribe("Feature: multicollateral swap Pegged Token for another Pegged Tok
         });
       });
     });
-    describe("AND TP0 price is updated on bucket 0 making its local coverage goes down but the combined one is ok", function () {
+    describe("AND TP0 price is updated on bucket 0 making its local coverage fall but the combined one is ok", function () {
       let charlieTP1PrevBalances: Balance;
       before(async function () {
         charlieTP1PrevBalances = await tps[1].balanceOf(charlie);
         await enqueueOperations();
-        await buckets[0].priceProviders[tps[0].address].poke(pEth(0.5));
+        await mocFunctions[0].pokePrice(tps[0].address, 0.5);
       });
       describe("AND queue is executed", function () {
         before(async function () {
@@ -335,10 +335,10 @@ timedDescribe("Feature: multicollateral swap Pegged Token for another Pegged Tok
         });
       });
     });
-    describe("AND TPs prices are updated making combined coverage goes below combined ctargemaCA", function () {
+    describe("AND TPs prices are updated making combined coverage fall below combined ctargemaCA", function () {
       before(async function () {
         await enqueueOperations();
-        await Promise.all(buckets.map(bucket => bucket.priceProviders[tps[0].address].poke(pEth(0.5))));
+        await Promise.all(mocFunctions.map(mocFunction => mocFunction.pokePrice(tps[0].address, 0.5)));
       });
       describe("AND queue is executed", function () {
         before(async function () {
