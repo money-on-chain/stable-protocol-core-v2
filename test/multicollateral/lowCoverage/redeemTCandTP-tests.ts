@@ -15,6 +15,8 @@ timedDescribe("Feature: multicollateral low coverage joint redeem TC and TP oper
   let tps = new Array<any>(3);
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let alice: Address;
+  let tpBalanceBefore: Balance;
+  let cglbRelationBefore: Balance;
 
   let getCglbRelation: () => Promise<Balance>;
 
@@ -32,8 +34,6 @@ timedDescribe("Feature: multicollateral low coverage joint redeem TC and TP oper
       };
     }
     describe("GIVEN 2 Moc implementations deployed with TCs and TPs ", function () {
-      let tpBalanceBefore: Balance;
-      let cglbRelationBefore: Balance;
       async function aliceHasTCAndTPSetup() {
         await loadFixture(baseSetup);
         // add collateral

@@ -45,8 +45,8 @@ timedDescribe("Feature: multicollateral real TC available to redeem", function (
         mocMultiCollateralGuard,
         mocPeggedTokens: [tp0],
       } = mocContracts);
-      mocFunctions[0] = await mocFunctionsRC20({ ...bucket0, mocMultiCollateralGuard });
-      mocFunctions[1] = await mocFunctionsCoinbase({ ...bucket1, mocMultiCollateralGuard });
+      mocFunctions[0] = await mocFunctionsRC20({ ...bucket0, ...mocContracts });
+      mocFunctions[1] = await mocFunctionsCoinbase({ ...bucket1, ...mocContracts });
 
       verifyCoverage = async () => {
         const [
