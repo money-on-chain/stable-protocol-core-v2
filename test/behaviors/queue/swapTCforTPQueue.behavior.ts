@@ -13,13 +13,17 @@ import {
   OperType,
   BaseSetupFunction,
   finalFixturedDescribe,
+  ERRORS,
+  noVendor,
+  pEth,
 } from "../../helpers/utils";
-import { MocCACoinbase, MocCARC20, MocQueue } from "../../../typechain";
+import { MocCACoinbase, MocCARC20, MocQueue, MocRC20 } from "../../../typechain";
 
 const swapTCforTPQueueBehavior = function (setup: BaseSetupFunction) {
   let mocContracts: any;
   let mocFunctions: any;
   let mocImpl: MocCACoinbase | MocCARC20;
+  let tps: MocRC20[];
   let mocQueue: MocQueue;
   let operId: OperId;
   let executor: Address;
@@ -36,7 +40,7 @@ const swapTCforTPQueueBehavior = function (setup: BaseSetupFunction) {
   describe("Feature: swap Collateral Token for Pegged Token", function () {
     async function baseSetup() {
       ({ mocFunctions, mocContracts } = await loadFixture(setup));
-      ({ mocImpl, mocQueue } = mocContracts);
+      ({ mocImpl, mocQueue, mocPeggedTokens: tps } = mocContracts);
       ({ alice, bob, deployer: executor } = await getNamedAccounts());
       assertACResult = mocFunctions.assertACResult(-swapTCforTPExecFee);
     }
@@ -47,6 +51,25 @@ const swapTCforTPQueueBehavior = function (setup: BaseSetupFunction) {
         await mocFunctions.mintTCandTP({ from: bob, qTP: 1000 });
         await mocFunctions.mintTC({ from: alice, qTC: 100 });
       }
+      describe("WHEN an user tries to execute a swap TC for TP operation without the queue", function () {
+        it("THEN tx reverts only MocQueue can execute operations", async function () {
+          await loadFixture(baseSetup);
+          const swapTCforTPParams = {
+            tp: tps[0].address,
+            qTC: 1,
+            qTPmin: 1,
+            qACmax: 1,
+            sender: alice,
+            recipient: alice,
+            vendor: noVendor,
+          };
+          const tcAvailableToRedeem = pEth(100);
+          const tpAvailableToMint = pEth(100);
+          await expect(
+            mocImpl.execSwapTCforTP(swapTCforTPParams, tcAvailableToRedeem, tpAvailableToMint),
+          ).to.be.revertedWithCustomError(mocImpl, ERRORS.ONLY_QUEUE);
+        });
+      });
       describe("WHEN she registers an Operation to swap 12 TC paying max 10 AC", function () {
         async function registerSwapTCSetup() {
           await loadFixture(aliceHasTCSetup);

@@ -15,14 +15,17 @@ import {
   MoCContracts,
   MoCFunctions,
   finalFixturedDescribe,
+  ERRORS,
+  noVendor,
 } from "../../helpers/utils";
-import { MocCACoinbase, MocCARC20, MocQueue } from "../../../typechain";
+import { MocCACoinbase, MocCARC20, MocQueue, MocRC20 } from "../../../typechain";
 
 const mintTCandTPQueueBehavior = function (setup: BaseSetupFunction) {
   let mocFunctions: MoCFunctions;
   let mocContracts: MoCContracts;
   let mocImpl: MocCACoinbase | MocCARC20;
   let mocQueue: MocQueue;
+  let tps: MocRC20[];
   let operId: OperId;
   let deployer: Address;
   let alice: Address;
@@ -37,10 +40,27 @@ const mintTCandTPQueueBehavior = function (setup: BaseSetupFunction) {
   describe("Feature: joint Mint TC and TP operation", function () {
     async function mintTCAndTPOperationSetup() {
       ({ mocFunctions, mocContracts } = await loadFixture(setup));
-      ({ mocImpl, mocQueue } = mocContracts);
+      ({ mocImpl, mocQueue, mocPeggedTokens: tps } = mocContracts);
       ({ alice, bob, deployer } = await getNamedAccounts());
       assertACResult = mocFunctions.assertACResult(-mintTCandTPExecFee);
     }
+    describe("WHEN an user tries to execute a mint TC and TP operation without the queue", function () {
+      it("THEN tx reverts as only MocQueue can execute operations", async function () {
+        await loadFixture(mintTCAndTPOperationSetup);
+        const mintTCandTPParams = {
+          tp: tps[TP_0].address,
+          qTP: 1,
+          qACmax: 1,
+          sender: deployer,
+          recipient: deployer,
+          vendor: noVendor,
+        };
+        await expect(mocImpl.execMintTCandTP(mintTCandTPParams)).to.be.revertedWithCustomError(
+          mocImpl,
+          ERRORS.ONLY_QUEUE,
+        );
+      });
+    });
     describe("WHEN Alice registers a mint 10 TC and 100 TP operation, sending only 1 AC", function () {
       async function registerMintSetup() {
         await loadFixture(mintTCAndTPOperationSetup);

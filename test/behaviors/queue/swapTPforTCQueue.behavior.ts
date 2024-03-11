@@ -13,13 +13,16 @@ import {
   OperType,
   finalFixturedDescribe,
   BaseSetupFunction,
+  ERRORS,
+  noVendor,
 } from "../../helpers/utils";
-import { MocCACoinbase, MocCARC20, MocQueue } from "../../../typechain";
+import { MocCACoinbase, MocCARC20, MocQueue, MocRC20 } from "../../../typechain";
 
 const swapTPforTCQueueBehavior = function (setup: BaseSetupFunction) {
   let mocFunctions: any;
   let mocContracts: any;
   let mocImpl: MocCACoinbase | MocCARC20;
+  let tps: MocRC20[];
   let mocQueue: MocQueue;
   let operId: OperId;
   let executor: Address;
@@ -35,7 +38,7 @@ const swapTPforTCQueueBehavior = function (setup: BaseSetupFunction) {
   describe("Feature: swap Pegged Token for Collateral Token", function () {
     async function baseSetup() {
       ({ mocFunctions, mocContracts } = await loadFixture(setup));
-      ({ mocImpl, mocQueue } = mocContracts);
+      ({ mocImpl, mocQueue, mocPeggedTokens: tps } = mocContracts);
       ({ alice, deployer: executor } = await getNamedAccounts());
       assertACResult = mocFunctions.assertACResult(-swapTPforTCExecFee);
     }
@@ -46,6 +49,24 @@ const swapTPforTCQueueBehavior = function (setup: BaseSetupFunction) {
         await mocFunctions.mintTC({ from: alice, qTC: 100 });
         await mocFunctions.mintTP({ from: alice, qTP: 20 });
       }
+      describe("WHEN an user tries to execute a swap TP for TC operation without the queue", function () {
+        it("THEN tx reverts only MocQueue can execute operations", async function () {
+          await loadFixture(baseSetup);
+          const swapTPforTCParams = {
+            tp: tps[0].address,
+            qTP: 1,
+            qTCmin: 1,
+            qACmax: 1,
+            sender: alice,
+            recipient: alice,
+            vendor: noVendor,
+          };
+          await expect(mocImpl.execSwapTPforTC(swapTPforTCParams)).to.be.revertedWithCustomError(
+            mocImpl,
+            ERRORS.ONLY_QUEUE,
+          );
+        });
+      });
       describe("WHEN she registers an Operation to swap 12 TP for TC paying max 10 AC", function () {
         async function operationToSwapRegisteredSetup() {
           await loadFixture(aliceHasTPSetup);
