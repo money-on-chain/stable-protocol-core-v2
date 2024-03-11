@@ -355,52 +355,15 @@ abstract contract MocOperations is MocCore {
     // ------- External functions -------
 
     /**
-     * @notice caller sends Collateral Token and receives Collateral Asset
-     * @param qTC_ amount of Collateral Token to redeem
-     * @param qACmin_ minimum amount of Collateral Asset that sender expects to receive
-     * @return operId Identifier to track the Operation lifecycle
-     */
-    function redeemTC(uint256 qTC_, uint256 qACmin_) external payable returns (uint256 operId) {
-        return _redeemTCtoViaVendor(qTC_, qACmin_, msg.sender, address(0));
-    }
-
-    /**
-     * @notice caller sends Collateral Token and receives Collateral Asset
-     *  `vendor_` receives a markup in Fee Token if possible or in qAC if not
-     * @param qTC_ amount of Collateral Token to redeem
-     * @param qACmin_ minimum amount of Collateral Asset that sender expects to receive
-     * @param vendor_ address who receives a markup
-     * @return operId Identifier to track the Operation lifecycle
-     */
-    function redeemTCViaVendor(
-        uint256 qTC_,
-        uint256 qACmin_,
-        address vendor_
-    ) external payable returns (uint256 operId) {
-        return _redeemTCtoViaVendor(qTC_, qACmin_, msg.sender, vendor_);
-    }
-
-    /**
-     * @notice caller sends Collateral Token and recipient receives Collateral Asset
-     * @param qTC_ amount of Collateral Token to redeem
-     * @param qACmin_ minimum amount of Collateral Asset that `recipient_` expects to receive
-     * @param recipient_ address who receives the Collateral Asset
-     * @return operId Identifier to track the Operation lifecycle
-     */
-    function redeemTCto(uint256 qTC_, uint256 qACmin_, address recipient_) external payable returns (uint256 operId) {
-        return _redeemTCtoViaVendor(qTC_, qACmin_, recipient_, address(0));
-    }
-
-    /**
      * @notice caller sends Collateral Token and recipient receives Collateral Asset
      *  `vendor_` receives a markup in Fee Token if possible or in qAC if not
      * @param qTC_ amount of Collateral Token to redeem
      * @param qACmin_ minimum amount of Collateral Asset that `recipient_` expects to receive
      * @param recipient_ address who receives the Collateral Asset
-     * @param vendor_ address who receives a markup
+     * @param vendor_ address who receives a markup, `0x0` if not using a vendor
      * @return operId Identifier to track the Operation lifecycle
      */
-    function redeemTCtoViaVendor(
+    function redeemTC(
         uint256 qTC_,
         uint256 qACmin_,
         address recipient_,
@@ -410,62 +373,16 @@ abstract contract MocOperations is MocCore {
     }
 
     /**
-     * @notice caller sends Pegged Token and receives Collateral Asset
-     * @param tp_ Pegged Token address to redeem
-     * @param qTP_ amount of Pegged Token to redeem
-     * @param qACmin_ minimum amount of Collateral Asset that sender expects to receive
-     * @return operId Identifier to track the Operation lifecycle
-     */
-    function redeemTP(address tp_, uint256 qTP_, uint256 qACmin_) external payable returns (uint256 operId) {
-        return _redeemTPtoViaVendor(tp_, qTP_, qACmin_, msg.sender, address(0));
-    }
-
-    /**
-     * @notice caller sends Pegged Token and receives Collateral Asset
-     *  `vendor_` receives a markup in Fee Token if possible or in qAC if not
-     * @param tp_ Pegged Token address to redeem
-     * @param qTP_ amount of Pegged Token to redeem
-     * @param qACmin_ minimum amount of Collateral Asset that sender expects to receive
-     * @param vendor_ address who receives a markup
-     * @return operId Identifier to track the Operation lifecycle
-     */
-    function redeemTPViaVendor(
-        address tp_,
-        uint256 qTP_,
-        uint256 qACmin_,
-        address vendor_
-    ) external payable returns (uint256 operId) {
-        return _redeemTPtoViaVendor(tp_, qTP_, qACmin_, msg.sender, vendor_);
-    }
-
-    /**
-     * @notice caller sends Pegged Token and recipient receives Collateral Asset
-     * @param tp_ Pegged Token address to redeem
-     * @param qTP_ amount of Pegged Token to redeem
-     * @param qACmin_ minimum amount of Collateral Asset that `recipient_` expects to receive
-     * @param recipient_ address who receives the Collateral Asset
-     * @return operId Identifier to track the Operation lifecycle
-     */
-    function redeemTPto(
-        address tp_,
-        uint256 qTP_,
-        uint256 qACmin_,
-        address recipient_
-    ) external payable returns (uint256 operId) {
-        return _redeemTPtoViaVendor(tp_, qTP_, qACmin_, recipient_, address(0));
-    }
-
-    /**
      * @notice caller sends Pegged Token and recipient receives Collateral Asset
      *  `vendor_` receives a markup in Fee Token if possible or in qAC if not
      * @param tp_ Pegged Token address to redeem
      * @param qTP_ amount of Pegged Token to redeem
      * @param qACmin_ minimum amount of Collateral Asset that `recipient_` expects to receive
      * @param recipient_ address who receives the Collateral Asset
-     * @param vendor_ address who receives a markup
+     * @param vendor_ address who receives a markup, `0x0` if not using a vendor
      * @return operId Identifier to track the Operation lifecycle
      */
-    function redeemTPtoViaVendor(
+    function redeemTP(
         address tp_,
         uint256 qTP_,
         uint256 qACmin_,
@@ -476,7 +393,8 @@ abstract contract MocOperations is MocCore {
     }
 
     /**
-     * @notice Caller sends Collateral Token and Pegged Token and receives Collateral Asset.
+     * @notice Caller sends Collateral Token and Pegged Token and recipient receives Collateral Asset.
+     *  `vendor_` receives a markup in Fee Token if possible or in Collateral Asset if not
      *  This operation is done without checking coverage
      *  Collateral Token and Pegged Token are redeemed in equivalent proportions so that their price
      *  and global coverage are not modified.
@@ -484,81 +402,12 @@ abstract contract MocOperations is MocCore {
      * @param tp_ Pegged Token address
      * @param qTC_ Maximum amount of Collateral Token to redeem
      * @param qTP_ Maximum amount of Pegged Token to redeem
-     * @param qACmin_ Minimum amount of Collateral Asset that the sender expects to receive
+     * @param qACmin_ Minimum amount of Collateral Asset that `recipient_` expects to receive
+     * @param recipient_ Address who receives the Collateral Asset
+     * @param vendor_ address who receives a markup, `0x0` if not using a vendor
      * @return operId Identifier to track the Operation lifecycle
      */
     function redeemTCandTP(
-        address tp_,
-        uint256 qTC_,
-        uint256 qTP_,
-        uint256 qACmin_
-    ) external payable returns (uint256 operId) {
-        return _redeemTCandTPtoViaVendor(tp_, qTC_, qTP_, qACmin_, msg.sender, address(0));
-    }
-
-    /**
-     * @notice Caller sends Collateral Token and Pegged Token and receives Collateral Asset.
-     *  `vendor_` receives a markup in Fee Token if possible or in Collateral Asset if not
-     *  This operation is done without checking coverage
-     *  Collateral Token and Pegged Token are redeemed in equivalent proportions so that their price
-     *  and global coverage are not modified.
-     *  Reverts if qTP sent are insufficient.
-     * @param tp_ Pegged Token address
-     * @param qTC_ Maximum amount of Collateral Token to redeem
-     * @param qTP_ Maximum amount of Pegged Token to redeem
-     * @param qACmin_ Minimum amount of Collateral Asset that the sender expects to receive
-     * @param vendor_ Address who receives a markup
-     * @return operId Identifier to track the Operation lifecycle
-     */
-    function redeemTCandTPViaVendor(
-        address tp_,
-        uint256 qTC_,
-        uint256 qTP_,
-        uint256 qACmin_,
-        address vendor_
-    ) external payable returns (uint256 operId) {
-        return _redeemTCandTPtoViaVendor(tp_, qTC_, qTP_, qACmin_, msg.sender, vendor_);
-    }
-
-    /**
-     * @notice Caller sends Collateral Token and Pegged Token and recipient receives Collateral Asset.
-     *  This operation is done without checking coverage
-     *  Collateral Token and Pegged Token are redeemed in equivalent proportions so that their price
-     *  and global coverage are not modified.
-     *  Reverts if qTP sent are insufficient.
-     * @param tp_ Pegged Token address
-     * @param qTC_ Maximum amount of Collateral Token to redeem
-     * @param qTP_ Maximum amount of Pegged Token to redeem
-     * @param qACmin_ Minimum amount of Collateral Asset that `recipient_` expects to receive
-     * @param recipient_ Address who receives the Collateral Asset
-     * @return operId Identifier to track the Operation lifecycle
-     */
-    function redeemTCandTPto(
-        address tp_,
-        uint256 qTC_,
-        uint256 qTP_,
-        uint256 qACmin_,
-        address recipient_
-    ) external payable returns (uint256 operId) {
-        return _redeemTCandTPtoViaVendor(tp_, qTC_, qTP_, qACmin_, recipient_, address(0));
-    }
-
-    /**
-     * @notice Caller sends Collateral Token and Pegged Token and recipient receives Collateral Asset.
-     *  `vendor_` receives a markup in Fee Token if possible or in Collateral Asset if not
-     *  This operation is done without checking coverage
-     *  Collateral Token and Pegged Token are redeemed in equivalent proportions so that their price
-     *  and global coverage are not modified.
-     *  Reverts if qTP sent are insufficient.
-     * @param tp_ Pegged Token address
-     * @param qTC_ Maximum amount of Collateral Token to redeem
-     * @param qTP_ Maximum amount of Pegged Token to redeem
-     * @param qACmin_ Minimum amount of Collateral Asset that `recipient_` expects to receive
-     * @param recipient_ Address who receives the Collateral Asset
-     * @param vendor_ Address who receives a markup
-     * @return operId Identifier to track the Operation lifecycle
-     */
-    function redeemTCandTPtoViaVendor(
         address tp_,
         uint256 qTC_,
         uint256 qTP_,
@@ -576,10 +425,9 @@ abstract contract MocOperations is MocCore {
      * see MocCore _mintTCto for details
      */
     function execMintTC(
-        MintTCParams calldata params_,
-        uint256 combinedCglb_
+        MintTCParams calldata params_
     ) external onlyMocQueue returns (uint256 qACtotalNeeded, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs) {
-        return _mintTCto(params_, combinedCglb_);
+        return _mintTCto(params_);
     }
 
     /**
@@ -588,10 +436,9 @@ abstract contract MocOperations is MocCore {
      */
     function execRedeemTC(
         RedeemTCParams calldata params_,
-        uint256 combinedCglb_,
         uint256 tcAvailableToRedeem_
     ) external onlyMocQueue returns (uint256 qACtoRedeem, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs) {
-        return _redeemTCto(params_, combinedCglb_, tcAvailableToRedeem_);
+        return _redeemTCto(params_, tcAvailableToRedeem_);
     }
 
     /**
@@ -600,10 +447,9 @@ abstract contract MocOperations is MocCore {
      */
     function execMintTP(
         MintTPParams calldata params_,
-        uint256 combinedCglb_,
         uint256 tpAvailableToMint_
     ) external onlyMocQueue returns (uint256 qACtotalNeeded, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs) {
-        return _mintTPto(params_, combinedCglb_, tpAvailableToMint_);
+        return _mintTPto(params_, tpAvailableToMint_);
     }
 
     /**
@@ -611,10 +457,9 @@ abstract contract MocOperations is MocCore {
      * see MocCore _redeemTPto for details
      */
     function execRedeemTP(
-        RedeemTPParams calldata params_,
-        uint256 combinedCglb_
+        RedeemTPParams calldata params_
     ) external onlyMocQueue returns (uint256 qACtoRedeem, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs) {
-        return _redeemTPto(params_, combinedCglb_);
+        return _redeemTPto(params_);
     }
 
     /**
@@ -622,14 +467,13 @@ abstract contract MocOperations is MocCore {
      * see MocCore _mintTCandTPto for details
      */
     function execMintTCandTP(
-        MintTCandTPParams calldata params_,
-        uint256 combinedCglb_
+        MintTCandTPParams calldata params_
     )
         external
         onlyMocQueue
         returns (uint256 qACtotalNeeded, uint256 qTCMinted, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        return _mintTCandTPto(params_, combinedCglb_);
+        return _mintTCandTPto(params_);
     }
 
     /**
@@ -663,7 +507,6 @@ abstract contract MocOperations is MocCore {
      */
     function execSwapTCforTP(
         SwapTCforTPParams calldata params_,
-        uint256 combinedCglb_,
         uint256 tcAvailableToRedeem_,
         uint256 tpAvailableToMint_
     )
@@ -671,7 +514,7 @@ abstract contract MocOperations is MocCore {
         onlyMocQueue
         returns (uint256 qACSurcharges, uint256 qTPMinted, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        return _swapTCforTPto(params_, combinedCglb_, tcAvailableToRedeem_, tpAvailableToMint_);
+        return _swapTCforTPto(params_, tcAvailableToRedeem_, tpAvailableToMint_);
     }
 
     /**
@@ -679,14 +522,13 @@ abstract contract MocOperations is MocCore {
      * see MocCore _swapTPforTCto for details
      */
     function execSwapTPforTC(
-        SwapTPforTCParams calldata params_,
-        uint256 combinedCglb_
+        SwapTPforTCParams calldata params_
     )
         external
         onlyMocQueue
         returns (uint256 qACSurcharges, uint256 qTCMinted, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        return _swapTPforTCto(params_, combinedCglb_);
+        return _swapTPforTCto(params_);
     }
 
     /**
@@ -695,14 +537,13 @@ abstract contract MocOperations is MocCore {
      */
     function execSwapTPforTP(
         SwapTPforTPParams calldata params_,
-        uint256 combinedCglb_,
         uint256 tpAvailableToMint_
     )
         external
         onlyMocQueue
         returns (uint256 qACSurcharges, uint256 qTPMinted, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        return _swapTPforTPto(params_, combinedCglb_, tpAvailableToMint_);
+        return _swapTPforTPto(params_, tpAvailableToMint_);
     }
 
     /**

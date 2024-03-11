@@ -16,7 +16,6 @@ import { DataProviderMock } from "../mocks/DataProviderMock.sol";
 import { IDataProvider } from "../interfaces/IDataProvider.sol";
 import { ERC1967Proxy } from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
 
-bytes32 constant EXECUTOR_ROLE = keccak256("EXECUTOR_ROLE");
 uint256 constant EXEC_FEE = 100 wei;
 
 contract EchidnaMocQueueTester {
@@ -53,7 +52,7 @@ contract EchidnaMocQueueTester {
         mocCARC20 = MocCARC20(_deployProxy(address(new MocCARC20())));
         mocCoreExpansion = address(new MocCoreExpansion());
         mocVendors = MocVendors(_deployProxy(address(new MocVendors())));
-        mocQueue = MocQueue(_deployProxy(address(new MocQueue())));
+        mocQueue = MocQueue(address(_deployProxy(address(new MocQueue()))));
 
         // initialize Vendors
         mocVendors.initialize(/*vendorGuardian */ msg.sender, address(governor), /*pauserAddress*/ msg.sender);
@@ -146,12 +145,12 @@ contract EchidnaMocQueueTester {
 
         // mint TC tokens to echidna
         acToken.approve(address(mocCARC20), 30000 ether);
-        mocCARC20.mintTC{ value: EXEC_FEE }(3000 ether, 30000 ether);
+        mocCARC20.mintTC{ value: EXEC_FEE }(3000 ether, 30000 ether, address(this), address(0));
 
         // mint TP 0 tokens to echidna
         acToken.approve(address(mocCARC20), 1000 ether);
         address tp0 = address(mocCARC20.tpTokens(0));
-        mocCARC20.mintTP{ value: EXEC_FEE }(tp0, 23500 ether, 1000 ether);
+        mocCARC20.mintTP{ value: EXEC_FEE }(tp0, 23500 ether, 1000 ether, address(this), address(0));
     }
 
     function _addPeggedToken(PeggedTokenParams memory peggedTokenParams_, uint96 price_) internal {
@@ -175,21 +174,21 @@ contract EchidnaMocQueueTester {
     }
 
     function mintTC(uint256 qTC_, uint256 qACmax_) public virtual {
-        mocCARC20.mintTC{ value: EXEC_FEE }(qTC_, qACmax_);
+        mocCARC20.mintTC{ value: EXEC_FEE }(qTC_, qACmax_, address(this), address(0));
     }
 
     function redeemTC(uint256 qTC_) public virtual {
-        mocCARC20.redeemTC{ value: EXEC_FEE }(qTC_, 0);
+        mocCARC20.redeemTC{ value: EXEC_FEE }(qTC_, 0, address(this), address(0));
     }
 
     function mintTP(uint256 qTP_, uint256 qACmax_) public {
         address tpi = address(mocCARC20.tpTokens(0));
-        mocCARC20.mintTP{ value: EXEC_FEE }(tpi, qTP_, qACmax_);
+        mocCARC20.mintTP{ value: EXEC_FEE }(tpi, qTP_, qACmax_, address(this), address(0));
     }
 
     function redeemTP(uint256 qTP_) public {
         address tpi = address(mocCARC20.tpTokens(0));
-        mocCARC20.redeemTP{ value: EXEC_FEE }(tpi, qTP_, 0);
+        mocCARC20.redeemTP{ value: EXEC_FEE }(tpi, qTP_, 0, address(this), address(0));
     }
 
     function execute() public {

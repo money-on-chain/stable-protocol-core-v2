@@ -7,6 +7,7 @@ import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
 import { Balance, pEth, timedDescribe } from "../../helpers/utils";
 import { MocMultiCollateralGuard } from "../../../typechain";
 import { fixtureCase2 } from "../fixture";
+import { assertPrec } from "../../helpers/assertHelper";
 
 timedDescribe("Feature: multicollateral low coverage joint redeem TC and TP operation", function () {
   let mocFunctions = new Array<any>(3);
@@ -15,7 +16,9 @@ timedDescribe("Feature: multicollateral low coverage joint redeem TC and TP oper
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let alice: Address;
   let tpBalanceBefore: Balance;
-  let combCoverageBefore: Balance;
+  let cglbRelationBefore: Balance;
+
+  let getCglbRelation: () => Promise<Balance>;
 
   describe("SCENARIO: bucket 0 below combined coverage and bucket 1 above it", function () {
     async function baseSetup() {
@@ -24,6 +27,11 @@ timedDescribe("Feature: multicollateral low coverage joint redeem TC and TP oper
       ({ mocBucketContracts: buckets, mocPeggedTokens: tps, mocMultiCollateralGuard } = mocContracts);
       mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], ...mocContracts });
       mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], ...mocContracts });
+      getCglbRelation = async () => {
+        const cglb = (await mocMultiCollateralGuard.getCombinedCglb()).sub(pEth(1));
+        const ctargema = (await mocMultiCollateralGuard.getCombinedCtargemaCA()).sub(pEth(1));
+        return cglb.mul(pEth(1)).div(ctargema);
+      };
     }
     describe("GIVEN 2 Moc implementations deployed with TCs and TPs ", function () {
       async function aliceHasTCAndTPSetup() {
@@ -48,16 +56,17 @@ timedDescribe("Feature: multicollateral low coverage joint redeem TC and TP oper
           await loadFixture(aliceHasTCAndTPSetup);
           await buckets[0].priceProviders[tps[0].address].poke(pEth(100));
           await buckets[0].priceProviders[tps[1].address].poke(pEth(4));
+          cglbRelationBefore = await getCglbRelation();
           // verify that coverage is below the bucket0 target and is not operable
           expect(await mocMultiCollateralGuard.getCombinedCglb()).to.be.lessThan(
             await buckets[0].mocImpl.calcCtargemaCA(),
           );
         }
-        describe("AND a redeemTCandTP operation is done on bucket 0 for max amount of TP0 (redeem at local cglb)", function () {
+        describe("AND a redeemTCandTP operation is done on bucket 0 for TP0", function () {
           before(async function () {
             await loadFixture(B0TP0RevaluesSetup);
             tpBalanceBefore = await tps[0].balanceOf(alice);
-            await mocFunctions[0].redeemTCandTP({ tp: tps[0], from: alice, qTC: "513.993717658473479776", qTP: 47000 });
+            await mocFunctions[0].redeemTCandTP({ tp: tps[0], from: alice, qTC: 1000, qTP: 47000 });
             // verify that operation succeeds
             expect(tpBalanceBefore).to.be.gt(await tps[0].balanceOf(alice));
           });
@@ -66,26 +75,15 @@ timedDescribe("Feature: multicollateral low coverage joint redeem TC and TP oper
               await mocMultiCollateralGuard.getCombinedCtargemaCA(),
             );
           });
-        });
-        describe("AND a redeemTCandTP operation is done on bucket 1 for max amount of TP0(redeem at ctargemaTP)", function () {
-          before(async function () {
-            await loadFixture(B0TP0RevaluesSetup);
-            tpBalanceBefore = await tps[0].balanceOf(alice);
-            await mocFunctions[1].redeemTCandTP({ tp: tps[0], from: alice, qTC: "121.656291265798905800", qTP: 23500 });
-            // verify that operation succeeds
-            expect(tpBalanceBefore).to.be.gt(await tps[0].balanceOf(alice));
-          });
-          it("THEN combined coverage is still above combined ctargema", async function () {
-            expect(await mocMultiCollateralGuard.getCombinedCglb()).to.be.greaterThanOrEqual(
-              await mocMultiCollateralGuard.getCombinedCtargemaCA(),
-            );
+          it("THEN relation between combined coverage and combined ctargemaCA remains the same", async function () {
+            assertPrec(cglbRelationBefore, await getCglbRelation(), undefined, 1);
           });
         });
-        describe("AND a redeemTCandTP operation is done on bucket 1 for max amount of TP1(redeem at comb ctargemaCA)", function () {
+        describe("AND a redeemTCandTP operation is done on bucket 0 for TP1", function () {
           before(async function () {
             await loadFixture(B0TP0RevaluesSetup);
             tpBalanceBefore = await tps[1].balanceOf(alice);
-            await mocFunctions[1].redeemTCandTP({ tp: tps[1], from: alice, qTC: "33.254081987359239100", qTP: 52.5 });
+            await mocFunctions[0].redeemTCandTP({ tp: tps[1], from: alice, qTC: "58.275246667734104300", qTP: 52.5 });
             // verify that operation succeeds
             expect(tpBalanceBefore).to.be.gt(await tps[1].balanceOf(alice));
           });
@@ -94,54 +92,111 @@ timedDescribe("Feature: multicollateral low coverage joint redeem TC and TP oper
               await mocMultiCollateralGuard.getCombinedCtargemaCA(),
             );
           });
+          it("THEN relation between combined coverage and combined ctargemaCA remains the same", async function () {
+            assertPrec(cglbRelationBefore, await getCglbRelation(), undefined, 1);
+          });
+        });
+        describe("AND a redeemTCandTP operation is done on bucket 1 for max amount of TP0", function () {
+          before(async function () {
+            await loadFixture(B0TP0RevaluesSetup);
+            tpBalanceBefore = await tps[0].balanceOf(alice);
+            await mocFunctions[1].redeemTCandTP({ tp: tps[0], from: alice, qTC: "190.488677221936566700", qTP: 23500 });
+            // verify that operation succeeds
+            expect(tpBalanceBefore).to.be.gt(await tps[0].balanceOf(alice));
+          });
+          it("THEN combined coverage is still above combined ctargema", async function () {
+            expect(await mocMultiCollateralGuard.getCombinedCglb()).to.be.greaterThanOrEqual(
+              await mocMultiCollateralGuard.getCombinedCtargemaCA(),
+            );
+          });
+          it("THEN relation between combined coverage and combined ctargemaCA remains the same", async function () {
+            assertPrec(cglbRelationBefore, await getCglbRelation(), undefined, 1);
+          });
+        });
+        describe("AND a redeemTCandTP operation is done on bucket 1 for max amount of TP1", function () {
+          before(async function () {
+            await loadFixture(B0TP0RevaluesSetup);
+            tpBalanceBefore = await tps[1].balanceOf(alice);
+            await mocFunctions[1].redeemTCandTP({ tp: tps[1], from: alice, qTC: "78.890500594743110810", qTP: 52.5 });
+            // verify that operation succeeds
+            expect(tpBalanceBefore).to.be.gt(await tps[1].balanceOf(alice));
+          });
+          it("THEN combined coverage is still above combined ctargema", async function () {
+            expect(await mocMultiCollateralGuard.getCombinedCglb()).to.be.greaterThanOrEqual(
+              await mocMultiCollateralGuard.getCombinedCtargemaCA(),
+            );
+          });
+          it("THEN relation between combined coverage and combined ctargemaCA remains the same", async function () {
+            assertPrec(cglbRelationBefore, await getCglbRelation(), undefined, 1);
+          });
         });
         describe("WHEN TP0 price falls on bucket 1 making combined coverage below the target", function () {
           async function B1TP0RevaluesSetup() {
             await loadFixture(B0TP0RevaluesSetup);
             await buckets[1].priceProviders[tps[0].address].poke(pEth(50));
+            cglbRelationBefore = await getCglbRelation();
           }
-          describe("AND a redeemTCandTP operation is done on bucket 0 for max amount of TP0(redeem at comb cglb)", function () {
+          describe("AND a redeemTCandTP operation is done on bucket 0 for max amount of TP0", function () {
             before(async function () {
               await loadFixture(B1TP0RevaluesSetup);
               tpBalanceBefore = await tps[0].balanceOf(alice);
-              combCoverageBefore = await mocMultiCollateralGuard.getCombinedCglb();
               await mocFunctions[0].redeemTCandTP({
                 tp: tps[0],
                 from: alice,
-                qTC: "241.455851131722259850",
+                qTC: "639.431244671821756560",
                 qTP: 23500,
               });
               // verify that operation succeeds
               expect(tpBalanceBefore).to.be.gt(await tps[0].balanceOf(alice));
             });
-            it("THEN combined coverage increases", async function () {
-              expect(combCoverageBefore).to.be.lt(await mocMultiCollateralGuard.getCombinedCglb());
+            it("THEN relation between combined coverage and combined ctargemaCA remains the same", async function () {
+              assertPrec(cglbRelationBefore, await getCglbRelation(), undefined, 1);
             });
           });
-          describe("AND a redeemTCandTP operation is done on bucket 1 for max amount of TP0(redeem at ctargemaTP)", function () {
-            before(async function () {
-              await loadFixture(B1TP0RevaluesSetup);
-              tpBalanceBefore = await tps[0].balanceOf(alice);
-              combCoverageBefore = await mocMultiCollateralGuard.getCombinedCglb();
-              await mocFunctions[1].redeemTCandTP({ tp: tps[0], from: alice, qTC: 296.1, qTP: 23500 });
-              // verify that operation succeeds
-              expect(tpBalanceBefore).to.be.gt(await tps[0].balanceOf(alice));
-            });
-            it("THEN combined coverage increases", async function () {
-              expect(combCoverageBefore).to.be.lt(await mocMultiCollateralGuard.getCombinedCglb());
-            });
-          });
-          describe("AND a redeemTCandTP operation is done on bucket 1 for max amount of TP1(redeem at local cglb)", function () {
+          describe("AND a redeemTCandTP operation is done on bucket 0 for max amount of TP1", function () {
             before(async function () {
               await loadFixture(B1TP0RevaluesSetup);
               tpBalanceBefore = await tps[1].balanceOf(alice);
-              combCoverageBefore = await mocMultiCollateralGuard.getCombinedCglb();
-              await mocFunctions[1].redeemTCandTP({ tp: tps[1], from: alice, qTC: "8.268750000000000000", qTP: 52.5 });
+              await mocFunctions[0].redeemTCandTP({
+                tp: tps[1],
+                from: alice,
+                qTC: "26.784686445694661000",
+                qTP: 52.5,
+              });
               // verify that operation succeeds
               expect(tpBalanceBefore).to.be.gt(await tps[1].balanceOf(alice));
             });
-            it("THEN combined coverage increases", async function () {
-              expect(combCoverageBefore).to.be.lt(await mocMultiCollateralGuard.getCombinedCglb());
+            it("THEN relation between combined coverage and combined ctargemaCA remains the same", async function () {
+              assertPrec(cglbRelationBefore, await getCglbRelation(), undefined, 1);
+            });
+          });
+          describe("AND a redeemTCandTP operation is done on bucket 1 for max amount of TP0", function () {
+            before(async function () {
+              await loadFixture(B1TP0RevaluesSetup);
+              tpBalanceBefore = await tps[0].balanceOf(alice);
+              await mocFunctions[1].redeemTCandTP({
+                tp: tps[0],
+                from: alice,
+                qTC: "553.317364250988617770",
+                qTP: 23500,
+              });
+              // verify that operation succeeds
+              expect(tpBalanceBefore).to.be.gt(await tps[0].balanceOf(alice));
+            });
+            it("THEN relation between combined coverage and combined ctargemaCA remains the same", async function () {
+              assertPrec(cglbRelationBefore, await getCglbRelation(), undefined, 1);
+            });
+          });
+          describe("AND a redeemTCandTP operation is done on bucket 1 for max amount of TP1", function () {
+            before(async function () {
+              await loadFixture(B1TP0RevaluesSetup);
+              tpBalanceBefore = await tps[1].balanceOf(alice);
+              await mocFunctions[1].redeemTCandTP({ tp: tps[1], from: alice, qTC: "57.555470513105199050", qTP: 52.5 });
+              // verify that operation succeeds
+              expect(tpBalanceBefore).to.be.gt(await tps[1].balanceOf(alice));
+            });
+            it("THEN relation between combined coverage and combined ctargemaCA remains the same", async function () {
+              assertPrec(cglbRelationBefore, await getCglbRelation());
             });
           });
         });

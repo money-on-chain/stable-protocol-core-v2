@@ -27,6 +27,7 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
   let charlie: Address;
   let vendor: Address;
   let enqueueOperations: any;
+  let cglbRelationBefore: Balance;
   const noVendor = CONSTANTS.ZERO_ADDRESS;
   const {
     mocAddresses: { mocFeeFlowAddress },
@@ -34,6 +35,8 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
       execFeeParams: { redeemTCandTPExecFee },
     },
   } = getNetworkDeployParams(hre);
+
+  let getCglbRelation: () => Promise<Balance>;
 
   describe("GIVEN 3 Moc implementations deployed with TCs and TPs minted to alice and charlie", function () {
     before(async function () {
@@ -43,6 +46,12 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
       mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], ...mocContracts });
       mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], ...mocContracts });
       mocFunctions[2] = await mocFunctionsRC20({ ...buckets[2], ...mocContracts });
+
+      getCglbRelation = async () => {
+        const cglb = (await mocMultiCollateralGuard.getCombinedCglb()).sub(pEth(1));
+        const ctargema = (await mocMultiCollateralGuard.getCombinedCtargemaCA()).sub(pEth(1));
+        return cglb.mul(pEth(1)).div(ctargema);
+      };
 
       // add TCs to alice and charlie
       await Promise.all([
@@ -102,6 +111,7 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                   // execution fee are paid on Coinbase that is configured as Collateral on bucket 1
                   const executionFeeOnAC1 = redeemTCandTPExecFee.mul(3);
                   before(async function () {
+                    cglbRelationBefore = await getCglbRelation();
                     executionTx = await mocFunctions[0].executeQueue();
                   });
                   it("THEN alice redeems 100 TC0, 200 TC1 and 300 TC2", async function () {
@@ -114,79 +124,79 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                     assertPrec(99800, await mocFunctions[1].tcBalanceOf(charlie));
                     assertPrec(99700, await mocFunctions[2].tcBalanceOf(charlie));
                   });
-                  it("THEN alice redeems 6648.41 TP0, 175 TP1 and 37383.2 TP2", async function () {
-                    assertPrec("16851.588628762541804347", await tps[0].balanceOf(alice));
-                    assertPrec(350, await tps[1].balanceOf(alice));
-                    assertPrec("56074.800000000000000080", await tps[2].balanceOf(alice));
+                  it("THEN alice redeems 29.93 TP0, 1.01 TP1 and 216.22 TP2", async function () {
+                    assertPrec("23470.069966089406149230", await tps[0].balanceOf(alice));
+                    assertPrec("523.987796470648762670", await tps[1].balanceOf(alice));
+                    assertPrec("93241.774817266038997914", await tps[2].balanceOf(alice));
                   });
-                  it("THEN charlie has 6644.84 + 6525.51 TP0 and 165.78 TP1", async function () {
-                    assertPrec("33829.645807565851858317", await tps[0].balanceOf(charlie));
-                    assertPrec("359.210526315789473650", await tps[1].balanceOf(charlie));
+                  it("THEN charlie has 33.98 + 33.98 TP0 and 0.95 TP1", async function () {
+                    assertPrec("46932.037763029274064964", await tps[0].balanceOf(charlie));
+                    assertPrec("524.041070340614617266", await tps[1].balanceOf(charlie));
                   });
-                  it("THEN bucket 0 balance decrease 259.87 AC0", async function () {
-                    // 100 TC0 + (6648.41 / 235) TP0 + 100 TC0 + (165.78/ 5.25) TP1 = 259.87 AC0
+                  it("THEN bucket 0 balance decrease 200.3 AC0", async function () {
+                    // 100 TC0 + (29.93 / 235) TP0 + 100 TC0 + (0.95/ 5.25) TP1 = 200.3 AC0
                     const bucket0Address = buckets[0].mocImpl.address;
                     const diff = bucketPrevACBalance[0].sub(await mocFunctions[0].acBalanceOf(bucket0Address));
-                    assertPrec("259.870059586452789640", diff);
+                    assertPrec("200.310015114882417555", diff);
                   });
-                  it("THEN bucket 1 balance decrease 523.21 AC1", async function () {
-                    // 200 TC1 + (175 / 2.625) TP1 + 200 TC1 + (6644.84 / 117.5) TP0 = 523.21 AC1
+                  it("THEN bucket 1 balance decrease 400.6 AC1", async function () {
+                    // 200 TC1 + (1.01 / 2.625) TP1 + 200 TC1 + (33.98 / 117.5) TP0 = 400.6 AC1
                     const bucket1Address = buckets[1].mocImpl.address;
                     const diff = bucketPrevACBalance[1].sub(await mocFunctions[1].acBalanceOf(bucket1Address));
-                    assertPrec("523.218502255153768423", diff);
+                    assertPrec("400.674802352900824886", diff);
                   });
-                  it("THEN bucket 2 balance decrease 803.3 AC2", async function () {
-                    // 300 TC2 + (37383.2 / 311.52) TP2 + 300 TC2 + (6525.51 / 78.33) TP0 = 803.3 AC2
+                  it("THEN bucket 2 balance decrease 601.1 AC2", async function () {
+                    // 300 TC2 + (216.22 / 311.52) TP2 + 300 TC2 + (33.98 / 78.33) TP0 = 601.1 AC2
                     const bucket2Address = buckets[2].mocImpl.address;
                     const diff = bucketPrevACBalance[2].sub(await mocFunctions[2].acBalanceOf(bucket2Address));
-                    assertPrec("803.304427797279749172", diff);
+                    assertPrec("601.127883932705664452", diff);
                   });
-                  it("THEN Moc Fee Flow balance increase 10.26 AC0 (8% qACFee)", async function () {
+                  it("THEN Moc Fee Flow balance increase 8.01 AC0 (8% qACFee)", async function () {
                     const diff = (await mocFunctions[0].acBalanceOf(mocFeeFlowAddress)).sub(feeFlowPrevACBalance[0]);
-                    assertPrec("10.263288977442538960", diff);
+                    assertPrec("8.010188947714244715", diff);
                   });
-                  it("THEN Moc Fee Flow balance increase 21.33 AC1 (8% qACFee)", async function () {
+                  it("THEN Moc Fee Flow balance increase 16.03 AC1 (8% qACFee)", async function () {
                     const diff = (await mocFunctions[1].acBalanceOf(mocFeeFlowAddress)).sub(feeFlowPrevACBalance[1]);
-                    assertPrec("21.333333333333333333", diff);
+                    assertPrec("16.030848107561180566", diff);
                   });
-                  it("THEN Moc Fee Flow balance increase 24.09 AC2 (8% qACFee)", async function () {
+                  it("THEN Moc Fee Flow balance increase 24.05 AC2 (8% qACFee)", async function () {
                     const diff = (await mocFunctions[2].acBalanceOf(mocFeeFlowAddress)).sub(feeFlowPrevACBalance[2]);
-                    assertPrec(33.6, diff);
+                    assertPrec("24.055526593610125019", diff);
                   });
-                  it("THEN alice balance increase 118.02 AC0 (128.29 qAC - 8% qACFee)", async function () {
+                  it("THEN alice balance increase 92.17 AC0 (100.12 qAC - 8% qACFee)", async function () {
                     const aliceActualACBalance = await mocFunctions[0].acBalanceOf(alice);
                     const diff = aliceActualACBalance.sub(alicePrevACBalance[0]);
-                    assertPrec("118.027823240589198042", diff);
+                    assertPrec("92.117172898713814224", diff);
                   });
                   it("THEN alice balance decrease the redeemTCandTP execution fee on AC1, redeemed AC1 went to bob", async function () {
                     const aliceActualACBalance = await mocFunctions[1].acBalanceOf(alice);
                     const diff = alicePrevACBalance[1].sub(aliceActualACBalance);
                     assertPrec(executionFeeOnAC1, diff);
                   });
-                  it("THEN alice balance increase 344.4 AC2 (420 qAC - 8% qACFee - 10% qACVendorMarkup)", async function () {
+                  it("THEN alice balance increase 246.56 AC2 (300.6 qAC - 8% qACFee - 10% qACVendorMarkup)", async function () {
                     const aliceActualACBalance = await mocFunctions[2].acBalanceOf(alice);
                     const diff = aliceActualACBalance.sub(alicePrevACBalance[2]);
-                    assertPrec(344.4, diff);
+                    assertPrec("246.569147584503781447", diff);
                   });
-                  it("THEN bob balance increase 390 AC1 (266.66 qAC - 8% qACFee + 256.55 qAC)", async function () {
+                  it("THEN bob balance increase 384.64 AC1 (200.38 qAC - 8% qACFee + 200.28 qAC)", async function () {
                     const bobActualACBalance = await mocFunctions[1].acBalanceOf(bob);
                     const diff = bobActualACBalance.sub(bobPrevAC1Balance);
-                    assertPrec("501.885168921820435090", diff);
+                    assertPrec("384.643954245339644320", diff);
                   });
-                  it("THEN Moc Fee Flow Fee Token balance increase 30.58 ((131.57 + 256.55 + 383.3) * 8%) * 50%)", async function () {
-                    // 5.26 => 131.57 AC0 * 0.08 TCandTPRedeemFee * 0.5
-                    // 10.26 => 256.55 AC1 * 0.08 TCandTPRedeemFee * 0.5
-                    // 15.33 => 383.3 AC2 * 0.08 TCandTPRedeemFee * 0.5
+                  it("THEN Moc Fee Flow Fee Token balance increase 24.03 ((100.18 + 200.28 + 300.43) * 8%) * 50%)", async function () {
+                    // 4 => 100.18 AC0 * 0.08 TCandTPRedeemFee * 0.5
+                    // 8.01 => 200.28 AC1 * 0.08 TCandTPRedeemFee * 0.5
+                    // 12.01 => 300.43 AC2 * 0.08 TCandTPRedeemFee * 0.5
                     const mocFeeFlowActualFeeTokenBalance = await feeToken.balanceOf(mocFeeFlowAddress);
-                    assertPrec("30.857408430167516141", mocFeeFlowActualFeeTokenBalance);
+                    assertPrec("24.036226231576781124", mocFeeFlowActualFeeTokenBalance);
                   });
                   it("THEN a TCandTPRedeemed event is emitted by bucket 0 queue", async function () {
                     // i: 0
                     // sender: alice
                     // receiver: alice
                     // qTC: 100 TC
-                    // qTP: 6648.41 TP
-                    // qAC: 128.29 AC - 8% for Moc Fee Flow
+                    // qTP: 29.93 TP
+                    // qAC: 100.18 AC - 8% for Moc Fee Flow
                     // qACfee: %8 AC
                     // qFeeToken: 0
                     // qACVendorMarkup: 0
@@ -196,9 +206,9 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                       alice,
                       alice,
                       pEth(100),
-                      pEth("6648.411371237458195653"),
-                      pEth("118.027823240589198042"),
-                      pEth("10.263288977442538960"),
+                      pEth("29.930033910593850770"),
+                      pEth("92.117172898713814224"),
+                      pEth("8.010188947714244715"),
                       0,
                       0,
                       0,
@@ -213,8 +223,8 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                     // sender: alice
                     // receiver: bob
                     // qTC: 200 TC
-                    // qTP: 175 TP
-                    // qAC: 266.66 AC - 8% for Moc Fee Flow
+                    // qTP: 1.01 TP
+                    // qAC: 200.38 AC - 8% for Moc Fee Flow
                     // qACfee: %8 AC
                     // qFeeToken: 0
                     // qACVendorMarkup: 0
@@ -224,9 +234,9 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                       alice,
                       bob,
                       pEth(200),
-                      pEth(175),
-                      pEth("245.333333333333333333"),
-                      pEth("21.333333333333333333"),
+                      pEth("1.012203529351237330"),
+                      pEth("184.354753236953576512"),
+                      pEth("16.030848107561180566"),
                       0,
                       0,
                       0,
@@ -241,8 +251,8 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                     // sender: alice
                     // receiver: alice
                     // qTC: 300 TC
-                    // qTP: 37383.19 TP
-                    // qAC: 420 AC - 8% for Moc Fee Flow - 10% for vendor
+                    // qTP: 216.22 TP
+                    // qAC: 300.69 AC - 8% for Moc Fee Flow - 10% for vendor
                     // qACfee: %8 AC
                     // qFeeToken: 0
                     // qACVendorMarkup: 10% qAC
@@ -252,11 +262,11 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                       alice,
                       alice,
                       pEth(300),
-                      pEth("37383.199999999999999920"),
-                      pEth(344.4),
-                      pEth(33.6),
+                      pEth("216.225182733961002086"),
+                      pEth("246.569147584503781447"),
+                      pEth("24.055526593610125019"),
                       0,
-                      pEth(42),
+                      pEth("30.069408242012656274"),
                       0,
                       vendor,
                     ];
@@ -269,10 +279,10 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                     // sender: charlie
                     // receiver: charlie
                     // qTC: 100 TC
-                    // qTP: 165.78 TP
-                    // qAC: 131.57 AC
+                    // qTP: 0.95 TP
+                    // qAC: 100.18 AC
                     // qACfee: 0
-                    // qFeeToken: 131.57 (0.8% * 50%)
+                    // qFeeToken: 100.18 (0.8% * 50%)
                     // qACVendorMarkup: 0
                     // qFeeTokenVendorMarkup: 0
                     const args = [
@@ -280,10 +290,10 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                       charlie,
                       charlie,
                       pEth(100),
-                      pEth("165.789473684210526350"),
-                      pEth("131.578947368421052638"),
+                      pEth("0.958929659385382734"),
+                      pEth("100.182653268454358616"),
                       0,
-                      pEth("5.263157894736842105"),
+                      pEth("4.007306130738174344"),
                       0,
                       0,
                       noVendor,
@@ -297,10 +307,10 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                     // sender: charlie
                     // receiver: bob
                     // qTC: 200 TC
-                    // qTP: 6644.84 TP
-                    // qAC: 256.55 AC
+                    // qTP: 33.98 TP
+                    // qAC: 200.28 AC
                     // qACfee: 0
-                    // qFeeToken: 256.55 (0.8% * 50%)
+                    // qFeeToken: 200.28 (0.8% * 50%)
                     // qACVendorMarkup: 0
                     // qFeeTokenVendorMarkup: 0
                     const args = [
@@ -308,10 +318,10 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                       charlie,
                       bob,
                       pEth(200),
-                      pEth("6644.840681647234456514"),
-                      pEth("256.551835588487101757"),
+                      pEth("33.981118485362967521"),
+                      pEth("200.289201008386067808"),
                       0,
-                      pEth("10.262073423539484070"),
+                      pEth("8.011568040335442712"),
                       0,
                       0,
                       noVendor,
@@ -325,31 +335,31 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                     // sender: charlie
                     // receiver: charlie
                     // qTC: 300 TC
-                    // qTP: 6525.51 TP
-                    // qAC: 383.3 AC
+                    // qTP: 33.98 TP
+                    // qAC: 300.43 AC
                     // qACfee: 0
-                    // qFeeToken: 383.3 (0.8% * 50%)
+                    // qFeeToken: 300.43 (0.8% * 50%)
                     // qACVendorMarkup: 0
-                    // qFeeTokenVendorMarkup: 383.3 * 10%
+                    // qFeeTokenVendorMarkup: 300.43 * 10%
                     const args = [
                       tps[0].address,
                       charlie,
                       charlie,
                       pEth(300),
-                      pEth("6525.513510786913685169"),
-                      pEth("383.304427797279749172"),
+                      pEth("33.981118485362967515"),
+                      pEth("300.433801512579101712"),
                       0,
-                      pEth("15.332177111891189966"),
+                      pEth("12.017352060503164068"),
                       0,
-                      pEth("38.330442779727974917"),
+                      pEth("30.043380151257910171"),
                       vendor,
                     ];
                     await expect(executionTx)
                       .to.emit(buckets[2].mocQueue, "TCandTPRedeemed")
                       .withArgs(...args, anyValue); // operID is not relevant here
                   });
-                  it("THEN combined coverage is 892.2", async function () {
-                    assertPrec(await mocMultiCollateralGuard.getCombinedCglb(), "892.209731064004487427");
+                  it("THEN relation between combined coverage and combined ctargemaCA remains the same", async function () {
+                    assertPrec(cglbRelationBefore, await getCglbRelation(), undefined, 100);
                   });
                 });
               });

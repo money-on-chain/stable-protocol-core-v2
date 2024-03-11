@@ -120,7 +120,6 @@ abstract contract MocCore is MocCommons {
     /**
      * @notice mint Collateral Token in exchange for Collateral Asset
      * @param params_ mintTCto function params
-     * @param combinedCglb_ current combined coverage [PREC]
      * @dev
      *      qTC_ amount of Collateral Token to mint
      *      qACmax_ maximum amount of Collateral Asset that can be spent
@@ -132,8 +131,7 @@ abstract contract MocCore is MocCommons {
      * @return feeCalcs platform fee detail breakdown
      */
     function _mintTCto(
-        MintTCParams memory params_,
-        uint256 combinedCglb_
+        MintTCParams memory params_
     )
         internal
         notLiquidated
@@ -142,8 +140,7 @@ abstract contract MocCore is MocCommons {
     {
         uint256[] memory pACtps = _getPACtps();
         // evaluates whether or not the system coverage is healthy enough to mint TC, reverts if it's not
-        _evalCoverage(combinedCglb_, protThrld);
-        (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
+        (uint256 lckAC, uint256 nACgain) = _evalCoverage(protThrld, pACtps);
         // calculates how many qAC are needed to mint TC
         // [N] = [N] * [PREC] / [PREC]
         uint256 qACNeededToMint = _mulPrec(params_.qTC, _getPTCac(lckAC, nACgain));
@@ -177,7 +174,6 @@ abstract contract MocCore is MocCommons {
     /**
      * @notice redeem Collateral Asset in exchange for Collateral Token
      * @param params_ redeemTCto function params
-     * @param combinedCglb_ current combined coverage [PREC]
      * @param tcAvailableToRedeem_ amount of Collateral Token available to redeem [N]
      * @dev
      *      qTC_ amount of Collateral Token to redeem
@@ -192,7 +188,6 @@ abstract contract MocCore is MocCommons {
 
     function _redeemTCto(
         RedeemTCParams memory params_,
-        uint256 combinedCglb_,
         uint256 tcAvailableToRedeem_
     )
         internal
@@ -203,8 +198,7 @@ abstract contract MocCore is MocCommons {
         (uint256 ctargemaCA, uint256[] memory pACtps) = _updateEmasAndCalcCtargemaCA();
         // evaluates whether or not the system coverage is healthy enough to redeem TC
         // given the target coverage adjusted by the moving average, reverts if it's not
-        (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
-        _evalCoverage(combinedCglb_, ctargemaCA);
+        (uint256 lckAC, uint256 nACgain) = _evalCoverage(ctargemaCA, pACtps);
         // evaluates if there are enough Collateral Tokens available to redeem, reverts if there are not
         _evalTCAvailableToRedeem(params_.qTC, tcAvailableToRedeem_);
         // calculate how many total qAC are redeemed
@@ -239,7 +233,7 @@ abstract contract MocCore is MocCommons {
     /**
      * @notice mint Pegged Token in exchange for Collateral Asset
      * @param params_ mint TP function params
-     * @param combinedCglb_ current combined coverage [PREC]
+     * @param tpAvailableToMint_ amount of Pegged Token available to mint [N]
      * @dev
      *      i_ Pegged Token index
      *      qTP_ amount of Pegged Token to mint
@@ -250,11 +244,9 @@ abstract contract MocCore is MocCommons {
      * @return qACtotalNeeded amount of AC used to mint qTP
      * @return qFeeTokenTotalNeeded amount of Fee Token used by `sender_` to pay fees. 0 if qAC is used instead
      * @return feeCalcs platform fee detail breakdown
-     * @param tpAvailableToMint_ amount of Pegged Token available to mint [N]
      */
     function _mintTPto(
         MintTPParams memory params_,
-        uint256 combinedCglb_,
         uint256 tpAvailableToMint_
     )
         internal
@@ -268,7 +260,7 @@ abstract contract MocCore is MocCommons {
         _updateTPtracking(i, pACtp);
         // evaluates whether or not the system coverage is healthy enough to mint TP
         // given the target coverage adjusted by the moving average, reverts if it's not
-        _evalCoverage(combinedCglb_, ctargemaCA);
+        _evalCoverage(ctargemaCA, pACtps);
         // evaluates if there are enough TP available to mint, reverts if it's not
         _evalTPavailableToMint(params_.qTP, tpAvailableToMint_);
         // calculate how many qAC are needed to mint TP
@@ -299,7 +291,6 @@ abstract contract MocCore is MocCommons {
     /**
      * @notice redeem Collateral Asset in exchange for Pegged Token
      * @param params_ redeem CA function parameters
-     * @param combinedCglb_ current combined coverage [PREC]
      * @dev
      *      i_ Pegged Token index
      *      qTP_ amount of Pegged Token to redeem
@@ -312,8 +303,7 @@ abstract contract MocCore is MocCommons {
      * @return feeCalcs platform fee detail breakdown
      */
     function _redeemTPto(
-        RedeemTPParams memory params_,
-        uint256 combinedCglb_
+        RedeemTPParams memory params_
     )
         internal
         notLiquidated
@@ -325,10 +315,13 @@ abstract contract MocCore is MocCommons {
         uint256 pACtp = pACtps[i];
         _updateTPtracking(i, pACtp);
         // evaluates whether or not the system coverage is healthy enough to redeem TP, reverts if it's not
-        _evalCoverage(combinedCglb_, protThrld);
+        _evalCoverage(protThrld, pACtps);
         // calculate how many total qAC are redeemed
         // [N] = [N] * [PREC] / [PREC]
         uint256 qACtotalToRedeem = _divPrec(params_.qTP, pACtp);
+        // if is 0 reverts because it is trying to redeem an amount below precision
+        // slither-disable-next-line incorrect-equality
+        if (qACtotalToRedeem == 0) revert QacNeededMustBeGreaterThanZero();
         uint256 qACSurcharges;
         (qACSurcharges, qFeeTokenTotalNeeded, feeCalcs) = _calcFees(
             params_.sender,
@@ -337,9 +330,6 @@ abstract contract MocCore is MocCommons {
             tpRedeemFees[params_.tp]
         );
         qACtoRedeem = qACtotalToRedeem - qACSurcharges;
-        // if is 0 reverts because it is trying to redeem an amount below precision
-        // slither-disable-next-line incorrect-equality
-        if (qACtotalToRedeem == 0) revert QacNeededMustBeGreaterThanZero();
         if (qACtoRedeem < params_.qACmin) revert QacBelowMinimumRequired(params_.qACmin, qACtoRedeem);
         // update flux capacitor and reverts if not allowed by accumulators
         _updateAccumulatorsOnRedeemTP(qACtoRedeem);
@@ -355,7 +345,6 @@ abstract contract MocCore is MocCommons {
      *  and global coverage are not modified.
      *  Reverts if qAC sent are insufficient.
      * @param params_ mint TC and TP function parameters
-     * @param combinedCglb_ current combined coverage [PREC]
      * @dev
      *      i_ Pegged Token index
      *      qTP_ amount of Pegged Token to mint
@@ -369,18 +358,14 @@ abstract contract MocCore is MocCommons {
      * @return feeCalcs platform fee detail breakdown
      */
     function _mintTCandTPto(
-        MintTCandTPParams memory params_,
-        uint256 combinedCglb_
+        MintTCandTPParams memory params_
     )
         internal
         notLiquidated
         notPaused
         returns (uint256 qACtotalNeeded, uint256 qTCtoMint, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        bytes memory payload = abi.encodeCall(
-            MocCoreExpansion(mocCoreExpansion).mintTCandTPto,
-            (params_, combinedCglb_)
-        );
+        bytes memory payload = abi.encodeCall(MocCoreExpansion(mocCoreExpansion).mintTCandTPto, (params_));
         (qACtotalNeeded, qTCtoMint, qFeeTokenTotalNeeded, feeCalcs) = abi.decode(
             Address.functionDelegateCall(mocCoreExpansion, payload),
             (uint256, uint256, uint256, FeeCalcs)
@@ -399,7 +384,7 @@ abstract contract MocCore is MocCommons {
      *  Reverts if qTP sent are insufficient.
      * @param params_ redeem TC and TP function parameters
      * @param combinedCglb_ current combined coverage [PREC]
-     * @param combinedCtargemaCA_ combined target coverage adjusted by Ema[PREC]
+     * @param combinedCtargemaCA_ combined target coverage adjusted by Ema [PREC]
      * @dev
      *      i_ Pegged Token index
      *      qTC_ amount of Collateral Token to redeem
@@ -440,7 +425,6 @@ abstract contract MocCore is MocCommons {
      *  This operation is done without checking coverage unless the target coverage for
      *  received Pegged Token is greater than the Pegged Token sent
      * @param params_ swap TP for TP function parameters
-     * @param combinedCglb_ current combined coverage [PREC]
      * @param tpAvailableToMint_ amount of Pegged Token available to mint [N]
      * @dev
      *      iFrom_ owned Pegged Token index
@@ -458,7 +442,6 @@ abstract contract MocCore is MocCommons {
      */
     function _swapTPforTPto(
         SwapTPforTPParams memory params_,
-        uint256 combinedCglb_,
         uint256 tpAvailableToMint_
     )
         internal
@@ -468,7 +451,7 @@ abstract contract MocCore is MocCommons {
     {
         bytes memory payload = abi.encodeCall(
             MocCoreExpansion(mocCoreExpansion).swapTPforTPto,
-            (params_, combinedCglb_, tpAvailableToMint_)
+            (params_, tpAvailableToMint_)
         );
         (qACSurcharges, qTPMinted, qFeeTokenTotalNeeded, feeCalcs) = abi.decode(
             Address.functionDelegateCall(mocCoreExpansion, payload),
@@ -483,7 +466,6 @@ abstract contract MocCore is MocCommons {
     /**
      * @notice swap Pegged Token to Collateral Token
      * @param params_ swap TP for TC function parameters
-     * @param combinedCglb_ current combined coverage [PREC]
      * @dev
      *      i_ Pegged Token index
      *      qTP_ amount Pegged Token to swap
@@ -498,18 +480,14 @@ abstract contract MocCore is MocCommons {
      * @return feeCalcs platform fee detail breakdown
      */
     function _swapTPforTCto(
-        SwapTPforTCParams memory params_,
-        uint256 combinedCglb_
+        SwapTPforTCParams memory params_
     )
         internal
         notLiquidated
         notPaused
         returns (uint256 qACSurcharges, uint256 qTCMinted, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        bytes memory payload = abi.encodeCall(
-            MocCoreExpansion(mocCoreExpansion).swapTPforTCto,
-            (params_, combinedCglb_)
-        );
+        bytes memory payload = abi.encodeCall(MocCoreExpansion(mocCoreExpansion).swapTPforTCto, (params_));
         (qACSurcharges, qTCMinted, qFeeTokenTotalNeeded, feeCalcs) = abi.decode(
             Address.functionDelegateCall(mocCoreExpansion, payload),
             (uint256, uint256, uint256, FeeCalcs)
@@ -523,7 +501,6 @@ abstract contract MocCore is MocCommons {
     /**
      * @notice swap Collateral Token to Pegged Token
      * @param params_ swap TC for TP function parameters
-     * @param combinedCglb_ current combined coverage [PREC]
      * @param tcAvailableToRedeem_ amount of Collateral Token available to redeem [N]
      * @param tpAvailableToMint_ amount of Pegged Token available to mint [N]
      * @dev
@@ -541,7 +518,6 @@ abstract contract MocCore is MocCommons {
      */
     function _swapTCforTPto(
         SwapTCforTPParams memory params_,
-        uint256 combinedCglb_,
         uint256 tcAvailableToRedeem_,
         uint256 tpAvailableToMint_
     )
@@ -552,7 +528,7 @@ abstract contract MocCore is MocCommons {
     {
         bytes memory payload = abi.encodeCall(
             MocCoreExpansion(mocCoreExpansion).swapTCforTPto,
-            (params_, combinedCglb_, tcAvailableToRedeem_, tpAvailableToMint_)
+            (params_, tcAvailableToRedeem_, tpAvailableToMint_)
         );
         (qACSurcharges, qTPtoMint, qFeeTokenTotalNeeded, feeCalcs) = abi.decode(
             Address.functionDelegateCall(mocCoreExpansion, payload),
@@ -579,7 +555,7 @@ abstract contract MocCore is MocCommons {
         address recipient_
     ) internal notPaused returns (uint256 qACRedeemed) {
         bytes memory payload = abi.encodeCall(
-            MocCoreExpansion(mocCoreExpansion).liqRedeemTPTo,
+            MocCoreExpansion(mocCoreExpansion).liqRedeemTP,
             (tp_, sender_, recipient_, acBalanceOf(address(this)))
         );
         qACRedeemed = abi.decode(Address.functionDelegateCall(mocCoreExpansion, payload), (uint256));
@@ -647,20 +623,10 @@ abstract contract MocCore is MocCommons {
      * @notice Allow redeem on liquidation state, user Peg balance gets burned and he receives
      * the equivalent AC given the liquidation frozen price.
      * @param tp_ Pegged Token address
-     * @return qACRedeemed amount of AC sent to sender
-     */
-    function liqRedeemTP(address tp_) external returns (uint256 qACRedeemed) {
-        return _liqRedeemTPTo(tp_, msg.sender, msg.sender);
-    }
-
-    /**
-     * @notice Allow redeem on liquidation state, user Peg balance gets burned and he receives
-     * the equivalent AC given the liquidation frozen price.
-     * @param tp_ Pegged Token address
      * @param recipient_ address who receives the AC
      * @return qACRedeemed amount of AC sent to `recipient_`
      */
-    function liqRedeemTPto(address tp_, address recipient_) external returns (uint256 qACRedeemed) {
+    function liqRedeemTP(address tp_, address recipient_) external returns (uint256 qACRedeemed) {
         return _liqRedeemTPTo(tp_, msg.sender, recipient_);
     }
 

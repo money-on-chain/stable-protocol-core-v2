@@ -86,6 +86,8 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
           mocMultiCollateralGuard.getCombinedCglb(),
           mocMultiCollateralGuard.getCombinedCtargemaCA(),
         ]);
+        console.log(combinedCglb);
+        console.log(combinedCtargemaCA);
         expect(bucket0LocalCglb).be.greaterThanOrEqual(bucket0CtargemaCA);
         expect(bucket1LocalCglb).be.greaterThanOrEqual(bucket1CtargemaCA);
         expect(combinedCglb).be.greaterThanOrEqual(combinedCtargemaCA);
@@ -138,12 +140,15 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
       });
       describe("WHEN tries to mint 51746 TP 0 + 1 on bucket 0", () => {
         it("THEN Operations fails as there is not enough TP to mint, and Operation Error event is emitted", async () => {
-          await expectFail(bucket0, mocFunctions[0].mintTP({ tp: tp0.address, qTP: "51746.074603306471719860" }));
+          await expectFail(
+            bucket0,
+            mocFunctions[0].mintTP({ from: deployer, tp: tp0.address, qTP: "51746.074603306471719860" }),
+          );
         });
       });
       describe("WHEN mints 51746 TP 0 on bucket 0", () => {
         beforeEach(async () => {
-          await mocFunctions[0].mintTP({ tp: tp0.address, qTP: "51746.074603306471719859" });
+          await mocFunctions[0].mintTP({ from: deployer, tp: tp0.address, qTP: "51746.074603306471719859" });
         });
         it("THEN there are TP 0 available to mint: 0 on bucket 0 and 25873 on bucket 1", async () => {
           await assertTPAvailableToMint(bucket0, tp0, 0, undefined, 10);
@@ -155,12 +160,15 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
       });
       describe("WHEN tries to mint 25873 TP 0 + 1 on bucket 1", () => {
         it("THEN Operations fails as there is not enough TP to mint, and Operation Error event is emitted", async () => {
-          await expectFail(bucket1, mocFunctions[1].mintTP({ tp: tp0.address, qTP: "25873.037301653235859930" }));
+          await expectFail(
+            bucket1,
+            mocFunctions[1].mintTP({ from: deployer, tp: tp0.address, qTP: "25873.037301653235859930" }),
+          );
         });
       });
       describe("WHEN mints 25873 TP 0 on bucket 1", () => {
         beforeEach(async () => {
-          await mocFunctions[1].mintTP({ tp: tp0.address, qTP: "25873.037301653235859929" });
+          await mocFunctions[1].mintTP({ from: deployer, tp: tp0.address, qTP: "25873.037301653235859929" });
         });
         it("THEN there are TP 0 available to mint: 51746 on bucket 0 and 0 on bucket 1", async () => {
           await assertTPAvailableToMint(bucket0, tp0, "51746.074603306471719859");
@@ -171,9 +179,10 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
         });
         describe("AND mints 51746 TP 0 on bucket 0", () => {
           beforeEach(async () => {
-            await mocFunctions[0].mintTP({ tp: tp0.address, qTP: "51746.074603306471719859" });
+            await mocFunctions[0].mintTP({ from: deployer, tp: tp0.address, qTP: "51746.074603306471719859" });
           });
           it("THEN there are not TP 0 available to mint on any bucket", async () => {
+            await verifyCoverage();
             await assertTPAvailableToMint(bucket0, tp0, 0, undefined, 10);
             await assertTPAvailableToMint(bucket1, tp0, 0, undefined, 200);
           });

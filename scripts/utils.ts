@@ -17,8 +17,9 @@ export const DEFAULT_ADMIN_ROLE = "0x0000000000000000000000000000000000000000000
 export const MINTER_ROLE = ethers.utils.keccak256(ethers.utils.toUtf8Bytes("MINTER_ROLE"));
 export const BURNER_ROLE = ethers.utils.keccak256(ethers.utils.toUtf8Bytes("BURNER_ROLE"));
 export const PAUSER_ROLE = ethers.utils.keccak256(ethers.utils.toUtf8Bytes("PAUSER_ROLE"));
-export const EXECUTOR_ROLE = ethers.utils.keccak256(ethers.utils.toUtf8Bytes("EXECUTOR_ROLE"));
 export const ENQUEUER_ROLE = ethers.utils.keccak256(ethers.utils.toUtf8Bytes("ENQUEUER_ROLE"));
+
+export const noVendor = CONSTANTS.ZERO_ADDRESS;
 
 export const waitForTxConfirmation = async (
   tx: Promise<ContractTransaction>,
@@ -111,28 +112,15 @@ export const deployQueue = async (
 };
 
 export const deployMultiCollateralGuard = (artifactBaseName: string) => async (hre: HardhatRuntimeEnvironment) => {
-  const { getNamedAccounts } = hre;
-  const { deployer } = await getNamedAccounts();
   const { queueParams, mocAddresses } = getNetworkDeployParams(hre);
   const governorAddress = await getGovernorAddresses(hre);
-  const signer = ethers.provider.getSigner();
 
-  const mocMultiCollateralGuard = await deployUUPSArtifact({
+  await deployUUPSArtifact({
     hre,
     artifactBaseName,
     contract: "MocMultiCollateralGuard",
     initializeArgs: [governorAddress, mocAddresses.pauserAddress, queueParams.maxOperPerBatch],
   });
-
-  if (hre.network.tags.testing) {
-    console.log(`[ONLY TESTING] Whitelisting deployer: ${deployer} as executor for ${mocMultiCollateralGuard.address}`);
-    const mocMultiCollateralGuardProxy = await ethers.getContractAt(
-      "MocMultiCollateralGuard",
-      mocMultiCollateralGuard.address,
-      signer,
-    );
-    await waitForTxConfirmation(mocMultiCollateralGuardProxy.grantRole(EXECUTOR_ROLE, deployer));
-  }
 
   return hre.network.live; // prevents re execution on live networks
 };

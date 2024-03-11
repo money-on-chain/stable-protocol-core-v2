@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.20;
 
-import { MocAccessControlled } from "../utils/MocAccessControlled.sol";
+import { MocUpgradable } from "../governance/MocUpgradable.sol";
 import { MocOperations } from "../core/MocOperations.sol";
 import { MocQueue } from "../queue/MocQueue.sol";
 
@@ -9,15 +9,12 @@ import { MocQueue } from "../queue/MocQueue.sol";
 import { ReentrancyGuardUpgradeable } from "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol";
 import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
 
-bytes32 constant EXECUTOR_ROLE = keccak256("EXECUTOR_ROLE");
-bytes32 constant ENQUEUER_ROLE = keccak256("ENQUEUER_ROLE");
-
 /**
  * @title MocMultiCollateralGuard
  * @notice this contract serves as a reference source for all buckets to determine the overall state
  * of the multi-collateral system, allowing only operations that maintain it in a healthy state
  */
-contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradeable {
+contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
     // ------- Custom Errors -------
 
     error NoTPOnBaseBuckets();
@@ -41,7 +38,6 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
     // ------- Initializer -------
 
     function initialize(address governor_, address pauser_, uint256 maxOperPerBatch_) external initializer {
-        __AccessControl_init();
         __MocUpgradable_init(governor_, pauser_);
         __ReentrancyGuard_init();
         maxOperPerBatch = maxOperPerBatch_;
@@ -78,6 +74,14 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
     }
 
     // ------- External Functions -------
+
+    /**
+     * @notice evaluates whether or not the combined coverage is over the combined ctargemaCA
+     * @return coverageOk true if combined coverage is above combined ctargemaCA
+     */
+    function evalCoverage(uint256[] memory normalizationFactors_) external returns (bool coverageOk) {
+        return (calcCombinedCglb(normalizationFactors_) >= calcCombinedCtargemaCA(normalizationFactors_));
+    }
 
     /**
      * @notice return current amount of buckets
@@ -138,7 +142,7 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
      *  combinedCglb = (Σ cglb(i) * lckACNormalized(i)) / Σ lckACNormalized(i)
      * @return combinedCglb combined coverage [PREC]
      */
-    function getCombinedCglb() public view returns (uint256 combinedCglb) {
+    function getCombinedCglb() external view returns (uint256 combinedCglb) {
         return calcCombinedCglb(getNormalizationFactors());
     }
 
@@ -176,6 +180,11 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
             // [PREC] = [PREC] + [PREC]
             den += lckACNormalized;
         }
+        // we must return a default value when all nTP are 0
+        // slither-disable-next-line incorrect-equality
+        if (den == 0) {
+            return buckets[0].protThrld() * 2;
+        }
         // [PREC] = [PREC]² / [PREC]
         combinedCtargemaCA = num / den;
         return combinedCtargemaCA;
@@ -189,7 +198,7 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
      */
     function calcCombinedCtargemaCA(
         uint256[] memory normalizationFactors_
-    ) external returns (uint256 combinedCtargemaCA) {
+    ) public returns (uint256 combinedCtargemaCA) {
         MocOperations[] memory bucketsArray = buckets;
         _updatesCtargemaCA(bucketsArray);
         return _calcCombinedCtargemaCA(bucketsArray, normalizationFactors_);
@@ -282,12 +291,12 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
     }
 
     /**
-     * @notice registered executors can process Operations on every bucket's queue
+     * @notice Processes Operations on every bucket's queue
      * @dev does not revert on Operation failure, throws events according to
      * the Oper type and result
      * @param executionFeeRecipient_ address who receives all the execution fee
      */
-    function execute(address payable executionFeeRecipient_) external notPaused nonReentrant onlyRole(EXECUTOR_ROLE) {
+    function execute(address payable executionFeeRecipient_) external notPaused nonReentrant {
         uint256[] memory normalizationFactors = getNormalizationFactors();
         uint256 bucketsIndex;
         uint256 totalExecutionFee;
@@ -308,6 +317,9 @@ contract MocMultiCollateralGuard is MocAccessControlled, ReentrancyGuardUpgradea
             }
         }
         if (totalExecutionFee > 0) {
+            // if execution fees were increased before the execution, the balance could not be enough
+            // to pay the required, so, the recipient will receive everything that the contract has
+            if (totalExecutionFee > address(this).balance) totalExecutionFee = address(this).balance;
             // solhint-disable-next-line avoid-low-level-calls
             (bool success, ) = executionFeeRecipient_.call{ value: totalExecutionFee }("");
             if (!success) revert ExecutionFeePaymentFailed();

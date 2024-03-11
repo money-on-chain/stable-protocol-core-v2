@@ -12,11 +12,12 @@ timedDescribe("Feature: multicollateral max operations per batch", function () {
   const { execFeeParams } = getNetworkDeployParams(hre).queueParams;
   let mocFunctions = new Array<any>(3);
   let buckets = new Array<any>(3);
+  let deployer: Address;
   let executor: Address;
 
   describe("GIVEN 3 Moc implementations deployed", function () {
     before(async function () {
-      ({ charlie: executor } = await getNamedAccounts());
+      ({ deployer, charlie: executor } = await getNamedAccounts());
       const mocContracts = await loadFixture(fixtureCase1);
       ({ mocBucketContracts: buckets } = mocContracts);
       mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], ...mocContracts });
@@ -30,7 +31,9 @@ timedDescribe("Feature: multicollateral max operations per batch", function () {
       const operEnqueued = 20;
       before(async function () {
         await Promise.all(
-          Array.from(Array(operEnqueued).keys()).map(i => mocFunctions[i % 2].mintTC({ qTC: i, execute: false })),
+          Array.from(Array(operEnqueued).keys()).map(i =>
+            mocFunctions[i % 2].mintTC({ from: deployer, qTC: i, execute: false }),
+          ),
         );
       });
       describe("AND queues are executed", function () {

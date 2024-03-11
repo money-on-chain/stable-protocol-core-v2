@@ -2,7 +2,7 @@ import { ethers, getNamedAccounts } from "hardhat";
 import { expect } from "chai";
 import { Address } from "hardhat-deploy/types";
 import { MocMultiCollateralGuard, ReentrancyAttackerMock } from "../../typechain";
-import { ERRORS, EXECUTOR_ROLE, timedDescribe, tpParams } from "../helpers/utils";
+import { ERRORS, timedDescribe, tpParams } from "../helpers/utils";
 import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 
@@ -24,8 +24,6 @@ timedDescribe("Feature: mocMultiCollateralGuard reentrance tests", () => {
       ({ mocMultiCollateralGuard } = mocContracts);
       const factory = await ethers.getContractFactory("ReentrancyAttackerMock");
       reentrancyAttacker = await factory.deploy();
-      // The attacker needs to be an executor
-      await mocMultiCollateralGuard.grantRole(EXECUTOR_ROLE, reentrancyAttacker.address);
       reentracyAttack = (op: string) => reentrancyAttacker.forward(mocMultiCollateralGuard.address, op, false);
     });
 

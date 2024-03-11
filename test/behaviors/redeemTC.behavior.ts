@@ -14,6 +14,7 @@ import {
   getNetworkDeployParams,
   finalFixturedDescribe,
   BaseSetupFunction,
+  noVendor,
 } from "../helpers/utils";
 import { MocCACoinbase, MocCARC20 } from "../../typechain";
 
@@ -26,7 +27,6 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
   let vendor: Address;
   let expectEvent: any;
   let assertACResult: any;
-  const noVendor = CONSTANTS.ZERO_ADDRESS;
   const TP_0 = 0;
   const TP_1 = 1;
   const {

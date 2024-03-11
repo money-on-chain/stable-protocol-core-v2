@@ -16,7 +16,6 @@ timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
   let governorMock: GovernorMock;
   let pauser: Address;
   let alice: Address;
-  let pauserSig: any;
 
   const expectPauseRevert = async (result: any) =>
     expect(result).to.be.revertedWithCustomError(mocImpl, ERRORS.NOT_WHEN_PAUSED);
@@ -25,13 +24,14 @@ timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
     mocContracts = await fixtureDeploy();
     ({ mocImpl } = mocContracts);
     mocFunctions = await mocFunctionsCoinbase(mocContracts);
-    ({ pauser, alice } = await getNamedAccounts());
-    pauserSig = await ethers.getSigner(pauser);
+
+    ({ deployer: pauser, alice } = await getNamedAccounts());
     const governorAddress = await mocImpl.governor();
     governorMock = GovernorMock__factory.connect(governorAddress, ethers.provider.getSigner());
     await governorMock.setIsAuthorized(true);
     await mocImpl.setPauser(pauser);
     await mocImpl.makeStoppable();
+    await governorMock.setIsAuthorized(false);
     await mocFunctions.mintTC({ from: alice, qTC: 10 });
     await mocFunctions.mintTP({ from: alice, qTP: 3 });
   });
@@ -40,20 +40,17 @@ timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
     let pauseTx: ContractTransaction, unPauseTx: ContractTransaction;
     describe(`WHEN the pauser pauses it`, () => {
       before(async () => {
-        pauseTx = await mocImpl.connect(pauserSig).pause();
+        pauseTx = await mocImpl.pause();
       });
       it("THEN it is paused", async function () {
-        await expect(await mocImpl.paused()).to.be.true;
+        expect(await mocImpl.paused()).to.be.true;
       });
       it("THEN a pause event is emitted", async function () {
         await expect(pauseTx).to.emit(mocImpl, "Paused").withArgs(pauser);
       });
       describe(`WHEN the pauser tries to pause it again`, () => {
         it("THEN it fails as is already paused", async function () {
-          await expect(mocImpl.connect(pauserSig).pause()).to.be.revertedWithCustomError(
-            mocImpl,
-            ERRORS.NOT_WHEN_PAUSED,
-          );
+          await expect(mocImpl.pause()).to.be.revertedWithCustomError(mocImpl, ERRORS.NOT_WHEN_PAUSED);
         });
       });
       describe(`WHEN someone else tries to unpause`, () => {
@@ -64,19 +61,26 @@ timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
           );
         });
       });
+      describe(`WHEN a governor authorized user unpaused it`, () => {
+        it("THEN it gets unpaused", async function () {
+          await governorMock.setIsAuthorized(true);
+          unPauseTx = await mocImpl.connect(await ethers.getSigner(alice)).unpause();
+          // Pause it again for following tests
+          await mocImpl.pause();
+          await governorMock.setIsAuthorized(false);
+          await expect(unPauseTx).to.emit(mocImpl, "Unpaused").withArgs(alice);
+        });
+      });
       describe(`WHEN the pauser unpause it`, () => {
         before(async () => {
-          unPauseTx = await mocImpl.connect(pauserSig).unpause();
+          unPauseTx = await mocImpl.unpause();
         });
         it("THEN a unpause event is emitted", async function () {
           await expect(unPauseTx).to.emit(mocImpl, "Unpaused").withArgs(pauser);
         });
         describe(`WHEN the pauser tries to unpause it again`, () => {
           it("THEN it fails at is already unpaused", async function () {
-            await expect(mocImpl.connect(pauserSig).unpause()).to.be.revertedWithCustomError(
-              mocImpl,
-              ERRORS.ONLY_WHILE_PAUSED,
-            );
+            await expect(mocImpl.unpause()).to.be.revertedWithCustomError(mocImpl, ERRORS.ONLY_WHILE_PAUSED);
           });
         });
       });
@@ -92,24 +96,41 @@ timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
   });
   describe("GIVEN the system is unstoppable", () => {
     before(async () => {
+      await governorMock.setIsAuthorized(true);
       await mocImpl.makeUnstoppable();
     });
     after(async () => {
       await mocImpl.makeStoppable();
+      await governorMock.setIsAuthorized(false);
     });
     describe(`WHEN the Pauser tries to pause`, () => {
       it("THEN it fails, as while unstoppable, even the pauser can't", async function () {
-        await expect(mocImpl.connect(pauserSig).pause()).to.be.revertedWithCustomError(mocImpl, ERRORS.UNSTOPPABLE);
+        await expect(mocImpl.pause()).to.be.revertedWithCustomError(mocImpl, ERRORS.UNSTOPPABLE);
       });
     });
   });
-
   describe("GIVEN the Pauser, pauses the system", () => {
     before(async () => {
-      await mocImpl.connect(pauserSig).pause();
+      await mocImpl.pause();
+    });
+    describe("AND the system is unstoppable", () => {
+      before(async () => {
+        await governorMock.setIsAuthorized(true);
+        await mocImpl.makeUnstoppable();
+      });
+      after(async () => {
+        await mocImpl.makeStoppable();
+        await governorMock.setIsAuthorized(false);
+      });
+      describe(`WHEN the Pauser tries to unpause`, () => {
+        it("THEN it fails, as while unstoppable, even the pauser can't", async function () {
+          await expect(mocImpl.unpause()).to.be.revertedWithCustomError(mocImpl, ERRORS.UNSTOPPABLE);
+        });
+      });
     });
     describe(`AND liquidation conditions are met`, () => {
       before(async () => {
+        await governorMock.setIsAuthorized(true);
         await mocImpl.setLiqEnabled(true);
         await mocContracts.priceProviders[0].poke(pEth(0.1));
       });
@@ -128,9 +149,9 @@ timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
       });
       describe(`AND the system gets unpaused`, () => {
         it("THEN he can mintTC again", async function () {
-          await mocImpl.connect(pauserSig).unpause();
+          await mocImpl.unpause();
           await mocFunctions.mintTC({ from: alice, qTC: 10 });
-          await mocImpl.connect(pauserSig).pause();
+          await mocImpl.pause();
         });
       });
     });
