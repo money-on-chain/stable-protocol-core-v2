@@ -12,12 +12,16 @@ import {
   OperId,
   OperType,
   BaseSetupFunction,
+  noVendor,
+  ERRORS,
+  pEth,
 } from "../../helpers/utils";
-import { MocCACoinbase, MocCARC20, MocQueue } from "../../../typechain";
+import { MocCACoinbase, MocCARC20, MocQueue, MocRC20 } from "../../../typechain";
 
 const swapTPforTPQueueBehavior = function (setup: BaseSetupFunction) {
   let mocFunctions: any;
   let mocImpl: MocCACoinbase | MocCARC20;
+  let tps: MocRC20[];
   let mocQueue: MocQueue;
   let operId: OperId;
   let executor: Address;
@@ -35,7 +39,7 @@ const swapTPforTPQueueBehavior = function (setup: BaseSetupFunction) {
     async function fixture() {
       let mocContracts;
       ({ mocFunctions, mocContracts } = await loadFixture(setup));
-      ({ mocImpl, mocQueue } = mocContracts);
+      ({ mocImpl, mocQueue, mocPeggedTokens: tps } = mocContracts);
       ({ alice, bob, deployer: executor } = await getNamedAccounts());
       assertACResult = mocFunctions.assertACResult(-swapTPforTPExecFee);
     }
@@ -47,6 +51,25 @@ const swapTPforTPQueueBehavior = function (setup: BaseSetupFunction) {
       beforeEach(async function () {
         await mocFunctions.mintTC({ from: bob, qTC: 3000 });
         await mocFunctions.mintTP({ from: alice, qTP: 20 });
+      });
+      describe("WHEN an user tries to execute a swap TP for TP operation without the queue", function () {
+        it("THEN tx reverts only MocQueue can execute operations", async function () {
+          const swapTPforTPParams = {
+            tpFrom: tps[0].address,
+            tpTo: tps[0].address,
+            qTP: 1,
+            qTPmin: 1,
+            qACmax: 1,
+            sender: alice,
+            recipient: alice,
+            vendor: noVendor,
+          };
+          const tpAvailableToMint = pEth(100);
+          await expect(mocImpl.execSwapTPforTP(swapTPforTPParams, tpAvailableToMint)).to.be.revertedWithCustomError(
+            mocImpl,
+            ERRORS.ONLY_QUEUE,
+          );
+        });
       });
       describe("WHEN she registers an Operation to swap 12 TP0 for TP1", function () {
         beforeEach(async function () {

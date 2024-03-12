@@ -55,19 +55,18 @@ export function pEth(eth: string | number): BigNumber {
 const { coreParams, feeParams, settlementParams, mocAddresses, queueParams } = getNetworkDeployParams(hre);
 
 export function mocInitialize(
-  mocCARC20: MocCARC20,
-  acToken: Address,
+  mocCore: any, // MocCARC20 | MocCACoinbase,
   mocTC: Address,
   mocCoreExpansion: Address,
   mocVendors: Address,
   mocQueue: Address,
+  extraArgs: { acTokenAddress?: Address; transferMaxGas?: BigNumberish; coinbaseFailedTransferFallback?: Address },
 ) {
   return ({
     mocGovernorAddress = mocAddresses.governorAddress,
     mocPauserAddress = mocAddresses.pauserAddress,
     feeTokenAddress = mocAddresses.feeTokenAddress,
     feeTokenPriceProviderAddress = mocAddresses.feeTokenPriceProviderAddress,
-    acTokenAddress = acToken,
     mocTCAddress = mocTC,
     mocCoreExpansionAddress = mocCoreExpansion,
     feeFlowAddress = mocAddresses.mocFeeFlowAddress,
@@ -100,7 +99,6 @@ export function mocInitialize(
     mocPauserAddress?: Address;
     feeTokenAddress?: Address;
     feeTokenPriceProviderAddress?: Address;
-    acTokenAddress?: Address;
     mocTCAddress?: Address;
     mocCoreExpansionAddress?: Address;
     feeFlowAddress?: Address;
@@ -129,7 +127,7 @@ export function mocInitialize(
     maxOpDiffProviderAddress?: Address;
     decayBlockSpan?: BigNumberish;
   } = {}) => {
-    return mocCARC20.initialize({
+    return mocCore.initialize({
       initializeCoreParams: {
         initializeBaseBucketParams: {
           mocQueueAddress,
@@ -165,7 +163,7 @@ export function mocInitialize(
         emaCalculationBlockSpan,
         mocVendors: mocVendorsAddress,
       },
-      acTokenAddress,
+      ...extraArgs,
     });
   };
 }
@@ -244,9 +242,9 @@ export async function deployBucket({
 }): Promise<{ mocCARC20: MocCARC20; mocQueue: MocQueue; acToken: ERC20Mock; tcToken: MocTC }> {
   const { deployer, pauser } = await getNamedAccounts();
   const factory = await ethers.getContractFactory("MocCARC20");
-  const mocCARC20DeferredImpl = await factory.deploy();
+  const mocCARC20Impl = await factory.deploy();
   const erc1967ProxyFactory = await ethers.getContractFactory("ERC1967Proxy");
-  const erc1967Proxy = await erc1967ProxyFactory.deploy(mocCARC20DeferredImpl.address, "0x");
+  const erc1967Proxy = await erc1967ProxyFactory.deploy(mocCARC20Impl.address, "0x");
 
   const mocCARC20 = MocCARC20__factory.connect(erc1967Proxy.address, ethers.provider.getSigner());
   const acToken = await deployAsset();
@@ -256,14 +254,9 @@ export async function deployBucket({
   const DataProviderMockFactory = await ethers.getContractFactory("DataProviderMock");
   const maxAbsoluteOpProviderAddress = (await DataProviderMockFactory.deploy(CONSTANTS.MAX_UINT256)).address;
   const maxOpDiffProviderAddress = (await DataProviderMockFactory.deploy(CONSTANTS.MAX_UINT256)).address;
-  await mocInitialize(
-    mocCARC20,
-    acToken.address,
-    tcToken.address,
-    mocCoreExpansionAddress,
-    mocVendorsAddress,
-    mocQueue.address,
-  )({
+  await mocInitialize(mocCARC20, tcToken.address, mocCoreExpansionAddress, mocVendorsAddress, mocQueue.address, {
+    acTokenAddress: acToken.address,
+  })({
     mocGovernorAddress: governorAddress,
     feeTokenAddress,
     feeTokenPriceProviderAddress,
@@ -466,6 +459,7 @@ export const ERRORS = {
   INVALID_FLUX_CAPACITOR_OPERATION: "InvalidFluxCapacitorOperation",
   MISSING_PROVIDER_DATA: "MissingProviderData",
   BUCKET_ALREADY_REGISTERED: "BucketAlreadyRegistered",
+  ONLY_QUEUE: "OnlyQueue",
   NOT_BUCKET: "NotMocBucket",
   TP_NOT_IN_BASE_BUCKET: "TpNotInBaseBucket",
   BUCKET_ALREADY_EXISTS: "BucketAlreadyExists",
@@ -487,6 +481,8 @@ export const ERROR_SELECTOR = {
   QTC_BELOW_MINIMUM: getSelectorFor(ERRORS.QTC_BELOW_MINIMUM + "(uint256,uint256)"),
   INVALID_FLUX_CAPACITOR_OPERATION: getSelectorFor(ERRORS.INVALID_FLUX_CAPACITOR_OPERATION + "()"),
   TRANSFER_FAILED: getSelectorFor(ERRORS.TRANSFER_FAIL + "()"),
+  LIQUIDATED: getSelectorFor(ERRORS.LIQUIDATED + "()"),
+  PAUSED: getSelectorFor(ERRORS.NOT_WHEN_PAUSED + "()"),
 };
 
 export function mineNBlocks(blocks: number, secondsPerBlock: number = 1): Promise<any> {

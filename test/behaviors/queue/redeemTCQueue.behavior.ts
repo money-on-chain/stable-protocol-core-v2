@@ -15,6 +15,9 @@ import {
   MoCFunctions,
   BaseSetupFunction,
   finalFixturedDescribe,
+  ERRORS,
+  noVendor,
+  pEth,
 } from "../../helpers/utils";
 import { MocCACoinbase, MocCARC20, MocQueue } from "../../../typechain";
 
@@ -43,6 +46,23 @@ const redeemTCQueueBehavior = function (setup: BaseSetupFunction) {
         await loadFixture(baseSetup);
         await mocFunctions.mintTC({ from: alice, qTC: 20 });
       }
+      describe("WHEN an user tries to execute a redeem TC operation without the queue", function () {
+        it("THEN tx reverts only MocQueue can execute operations", async function () {
+          await loadFixture(baseSetup);
+          const redeemTCParams = {
+            qTC: 1,
+            qACmin: 1,
+            sender: deployer,
+            recipient: deployer,
+            vendor: noVendor,
+          };
+          const tcAvailableToRedeem = pEth(100);
+          await expect(mocImpl.execRedeemTC(redeemTCParams, tcAvailableToRedeem)).to.be.revertedWithCustomError(
+            mocImpl,
+            ERRORS.ONLY_QUEUE,
+          );
+        });
+      });
       describe("WHEN alice registers a redeems 20 TC Operation, expecting at least 21 AC", function () {
         before(async function () {
           await loadFixture(aliceHasTCSetup);
