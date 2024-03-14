@@ -1,4 +1,4 @@
-import hre, { getNamedAccounts, ethers } from "hardhat";
+import hre, { getNamedAccounts } from "hardhat";
 import { ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
@@ -176,14 +176,6 @@ const mintTCQueueBehavior = function () {
       });
     });
     describe("WHEN alice registers a mint 10 TC to the zero address", function () {
-      const functionSelector = ethers.utils.id("Error(string)").slice(0, 10);
-      const encodedMintToZeroMessage = ethers.utils.defaultAbiCoder.encode(
-        ["string"],
-        [ERRORS.ERC20_MINT_TO_ZERO_ADDRESS],
-      );
-      // Concatenate function selector and encoded message
-      const encodedMintToZeroAddressError = functionSelector + encodedMintToZeroMessage.slice(2);
-
       beforeEach(async function () {
         operId = await mocQueue.operIdCount();
         await mocFunctions.mintTC({ from: alice, to: CONSTANTS.ZERO_ADDRESS, qTC: 10, qACmax: 10.5, execute: false });
@@ -194,7 +186,9 @@ const mintTCQueueBehavior = function () {
           execTx = await mocFunctions.executeQueue();
         });
         it("THEN Operations fails with Unhandled Error", async function () {
-          await expect(execTx).to.emit(mocQueue, "UnhandledError").withArgs(operId, encodedMintToZeroAddressError);
+          await expect(execTx)
+            .to.emit(mocQueue, "UnhandledError")
+            .withArgs(operId, ERROR_SELECTOR.ERC20_MINT_TO_ZERO_ADDRESS);
         });
         it("THEN AC is returned", async function () {
           assertPrec(await mocImpl.qACLockedInPending(), 0);
