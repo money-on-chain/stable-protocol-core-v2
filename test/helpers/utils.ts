@@ -468,6 +468,13 @@ export const ERRORS = {
 
 const getSelectorFor = (error: string) => ethers.utils.hexDataSlice(ethers.utils.id(error), 0, 4);
 
+const getErrorSelectorFor = (error: string) => {
+  const functionSelector = ethers.utils.id("Error(string)").slice(0, 10);
+  const encodedErrorMessage = ethers.utils.defaultAbiCoder.encode(["string"], [error]);
+  // Concatenate function selector and encoded message
+  return functionSelector + encodedErrorMessage.slice(2);
+};
+
 export const ERROR_SELECTOR = {
   LOW_COVERAGE: getSelectorFor(ERRORS.LOW_COVERAGE + "(uint256,uint256)"),
   INSUFFICIENT_QAC_SENT: getSelectorFor(ERRORS.INSUFFICIENT_QAC_SENT + "(uint256,uint256)"),
@@ -483,6 +490,7 @@ export const ERROR_SELECTOR = {
   TRANSFER_FAILED: getSelectorFor(ERRORS.TRANSFER_FAIL + "()"),
   LIQUIDATED: getSelectorFor(ERRORS.LIQUIDATED + "()"),
   PAUSED: getSelectorFor(ERRORS.NOT_WHEN_PAUSED + "()"),
+  ERC20_MINT_TO_ZERO_ADDRESS: getErrorSelectorFor(ERRORS.ERC20_MINT_TO_ZERO_ADDRESS),
 };
 
 export function mineNBlocks(blocks: number, secondsPerBlock: number = 1): Promise<any> {
