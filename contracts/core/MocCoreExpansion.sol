@@ -309,6 +309,7 @@ contract MocCoreExpansion is MocCommons {
      * @dev This function is called by MocCore contract using it's context with delegate call
      * @param params_ swap TP for TP function parameters
      * @param tpAvailableToMint_ amount of Pegged Token available to mint [N]
+     * @param ctargemaTPRelation_ true if ctargemaTPto > ctargemaTPfrom
      * @dev
      *      iFrom_ owned Pegged Token index
      *      iTo_ target Pegged Token index
@@ -330,7 +331,8 @@ contract MocCoreExpansion is MocCommons {
      */
     function swapTPforTPto(
         SwapTPforTPParams memory params_,
-        uint256 tpAvailableToMint_
+        uint256 tpAvailableToMint_,
+        bool ctargemaTPRelation_
     )
         external
         payable
@@ -352,7 +354,7 @@ contract MocCoreExpansion is MocCommons {
         if (qTPtoMint < params_.qTPmin || qTPtoMint == 0) revert QtpBelowMinimumRequired(params_.qTPmin, qTPtoMint);
 
         // if ctargemaTPto > ctargemaTPfrom we need to check coverage
-        if (_getCtargemaTP(iTo, pACtpTo) > _getCtargemaTP(iFrom, pACtpFrom)) {
+        if (ctargemaTPRelation_) {
             (uint256 ctargemaCA, uint256[] memory pACtps) = _updateEmasAndCalcCtargemaCA();
             // evaluates whether or not the system coverage is healthy enough to mint TP
             // given the target coverage adjusted by the moving average, reverts if it's not

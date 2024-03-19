@@ -537,13 +537,14 @@ abstract contract MocOperations is MocCore {
      */
     function execSwapTPforTP(
         SwapTPforTPParams calldata params_,
-        uint256 tpAvailableToMint_
+        uint256 tpAvailableToMint_,
+        bool ctargemaTPRelation_
     )
         external
         onlyMocQueue
         returns (uint256 qACSurcharges, uint256 qTPMinted, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        return _swapTPforTPto(params_, tpAvailableToMint_);
+        return _swapTPforTPto(params_, tpAvailableToMint_, ctargemaTPRelation_);
     }
 
     /**
