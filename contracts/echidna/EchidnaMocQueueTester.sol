@@ -63,7 +63,7 @@ contract EchidnaMocQueueTester {
         // initialize mocCore
         MocBaseBucket.InitializeBaseBucketParams memory initializeBaseBucketParams = MocBaseBucket
             .InitializeBaseBucketParams({
-                mocQueueAddress: address(mocQueue),
+                mocQueueAddress: payable(address(mocQueue)),
                 feeTokenAddress: address(feeToken),
                 feeTokenPriceProviderAddress: address(feeTokenPriceProvider),
                 tcTokenAddress: address(tcToken),
