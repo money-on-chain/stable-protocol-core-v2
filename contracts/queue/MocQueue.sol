@@ -1151,7 +1151,7 @@ contract MocQueue is MocQueueExecFees {
      * @param minOperWaitingBlk_ minimum amount of blocks an operation needs to remain in the
      * queue before it can be executed
      */
-    function setMinOperWaitingBlk(uint128 minOperWaitingBlk_) external onlyAuthorizedChanger {
+    function setMinOperWaitingBlk(uint256 minOperWaitingBlk_) external onlyAuthorizedChanger {
         minOperWaitingBlk = minOperWaitingBlk_;
     }
 

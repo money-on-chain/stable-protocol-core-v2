@@ -367,7 +367,7 @@ contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
      * @param maxOperPerBatch_ maximum amount of operations allowed on a batch to avoid going over
      * the block gas limit
      */
-    function setMaxOperPerBatch(uint128 maxOperPerBatch_) external onlyAuthorizedChanger {
+    function setMaxOperPerBatch(uint256 maxOperPerBatch_) external onlyAuthorizedChanger {
         maxOperPerBatch = maxOperPerBatch_;
     }
 
