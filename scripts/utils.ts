@@ -397,6 +397,7 @@ export const deployCARC20With = async (
           maxAbsoluteOpProviderAddress,
           maxOpDiffProviderAddress,
           decayBlockSpan: coreParams.decayBlockSpan,
+          allowDifferentRecipient: coreParams.allowDifferentRecipient,
         },
         governorAddress,
         pauserAddress,
