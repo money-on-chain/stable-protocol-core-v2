@@ -111,7 +111,7 @@
     "storage-layout": "npx ts-node ./scripts/storage-layout.ts",
     "storage-layout-compare:MocCoreExpansion": "hardhat storage-layout-compare --a contracts/core/MocCore.sol:MocCore --b contracts/core/MocCoreExpansion.sol:MocCoreExpansion",
     "export": "rm -rf export/ && hardhat export-artifacts export/artifacts && rm -rf dist/ && tsc && npm run copy-dist",
-    "copy-dist": "copyfiles -u 1 dist/deploy/**/*.js export && copyfiles -u 1 dist/scripts/**/* export",
+    "copy-dist": "copyfiles -u 1 'dist/deploy/**/*.js' 'dist/scripts/**/*' export",
     "mythril:MocCACoinbase": "myth analyze ./contracts/collateral/coinbase/MocCACoinbase.sol --solc-json mythril.config.json --execution-timeout 3600",
     "mythril:MocCARC20": "myth analyze ./contracts/collateral/rc20/MocCARC20.sol --solc-json mythril.config.json --execution-timeout 3600",
     "mythril:MocCoreExpansion": "myth analyze ./contracts/core/MocCoreExpansion.sol --solc-json mythril.config.json --execution-timeout 3600",

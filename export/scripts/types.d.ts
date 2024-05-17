@@ -1,9 +1,9 @@
 import { BigNumber } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 export type TPParams = {
-    name: string;
-    symbol: string;
-    priceProvider: Address;
+    name?: string;
+    symbol?: string;
+    priceProvider?: Address;
     ctarg: BigNumber;
     mintFee: BigNumber;
     redeemFee: BigNumber;

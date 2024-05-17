@@ -61,7 +61,7 @@ async function main() {
   const mocCore = await ethers.getContractAt("MocCARC20", mocCARC20.address, signer);
 
   const { tpParams, gasLimit } = addBucketConfig;
-  for (let i = 0; i < baseBucketTPAmount; i++) {
+  for (let i = 0; i < baseBucketTPAmount.toNumber(); i++) {
     const tpAddress = await bucket0.tpTokens(i);
     if (!tpParams || !tpParams.tpParams[i]) throw new Error(`No params for the given TP ${i}, ${tpAddress}.`);
 
@@ -72,7 +72,7 @@ async function main() {
       mocCore.addPeggedToken(
         {
           tpTokenAddress: tpAddress,
-          priceProviderAddress: tpParams.tpParams[i].priceProvider,
+          priceProviderAddress: tpParams.tpParams[i].priceProvider!,
           tpCtarg: tpParams.tpParams[i].ctarg,
           tpMintFee: tpParams.tpParams[i].mintFee,
           tpRedeemFee: tpParams.tpParams[i].redeemFee,
