@@ -6,6 +6,9 @@ This script, allows you to deploy and add a new RC20 bucket on the existent depl
 It will deploy a new bucket from scratch based on the [configuration](./add-bucket.config.ts) provided, including the Collateral Token, queue and it will link all base bucket existent TPs on this new bucket.
 Finally, it will deploy an execute a changer contract to add this new bucket to the multiCollateralGuard contract, if no `mocMultiCollateralGuard` config is provided, it will use network deployments default one.
 
+WARNING!!
+The new bucket and the new queue will be deployed with a Governor Mock.
+
 ## Usage on localhost
 
 - Start a node instance on localhost

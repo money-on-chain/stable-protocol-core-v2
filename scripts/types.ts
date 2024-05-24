@@ -2,6 +2,8 @@ import { BigNumber } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 
 export type TPParams = {
+  // if it is needed to deploy a TP contract, use this artifact. By default MocRC20
+  artifact?: string;
   // token name, optional for existent TP
   name?: string;
   // token symbol, optional for existent TP

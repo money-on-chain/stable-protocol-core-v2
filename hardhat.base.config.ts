@@ -109,7 +109,7 @@ const baseDeployParams = {
     symbol: "CT",
   },
   mocAddresses: {
-    governorAddress: "0x26a00af444928d689dDEc7B4D17C0e4A8c9D407A",
+    governorAddress: "", // if not provided a new GovernorMock.sol is deployed
     pauserAddress: "0x26a00aF444928D689DDec7B4D17C0e4a8c9d407b",
     feeTokenAddress: "0x26a00AF444928d689DDeC7b4d17c0e4A8c9D4060",
     feeTokenPriceProviderAddress: "0x26A00AF444928d689ddec7b4d17c0E4A8C9D4061",

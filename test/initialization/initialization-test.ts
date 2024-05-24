@@ -17,6 +17,7 @@ import {
   mocInitialize,
   timedDescribe,
   getNetworkDeployParams,
+  getGovernorAddresses,
 } from "../helpers/utils";
 import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 import { fixtureDeployedMocCoinbase } from "../coinbase/fixture";
@@ -43,6 +44,9 @@ timedDescribe("Feature: MocCARC20 initialization", function () {
       mocPeggedTokens,
       mocMultiCollateralGuard,
     } = await fixtureDeployedMocRC20(1)());
+
+    mocAddresses.governorAddress = (await getGovernorAddresses(hre)).governorAddress;
+
     mocInit = mocInitialize(
       mocProxy,
       mocCollateralToken.address,
