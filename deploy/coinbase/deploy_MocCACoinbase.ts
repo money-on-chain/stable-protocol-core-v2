@@ -45,7 +45,7 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
     coinbaseFailedTransferFallback,
   } = mocAddresses;
 
-  const { governorAddress, governorMock, governorProvided } = await getGovernorAddresses(hre);
+  const { governorAddress, interimGovernor } = await getGovernorAddresses(hre);
 
   // for tests we deploy a FeeToken mock and its price provider
   if (hre.network.tags.testing) {
@@ -62,7 +62,6 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
     pauserAddress = pauser;
   }
 
-  console.log("[WARNING] Using GovernorMock for MocCore:", governorMock);
   const mocCACoinbase = await deployUUPSArtifact({
     hre,
     contract: "MocCACoinbase",
@@ -98,7 +97,7 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
             decayBlockSpan: coreParams.decayBlockSpan,
             allowDifferentRecipient: coreParams.allowDifferentRecipient,
           },
-          governorAddress: governorMock, // use mock to add TPs
+          governorAddress: tpParams ? interimGovernor : governorAddress, // use interimGovernor to add TPs
           pauserAddress,
           mocCoreExpansion: deployedMocExpansionContract.address,
           emaCalculationBlockSpan: coreParams.emaCalculationBlockSpan,
@@ -124,6 +123,8 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
   if (tpParams) {
     await addMissingPriceProviders({ hre, tpParams: tpParams.tpParams, gasLimit });
     await addPeggedTokens(hre, governorAddress, mocCore, tpParams);
+    console.log(`[ATTENTION] Changing governor for MocCore. Governor address: ${governorAddress}`);
+    await waitForTxConfirmation(mocCore.changeGovernor(governorAddress));
   }
 
   const mocQueue = await ethers.getContractAt("MocQueue", deployedMocQueue.address, signer);
@@ -138,14 +139,11 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
 
   await mocMultiCollateralGuard.addBucket(mocCACoinbase.address);
 
-  if (governorProvided) {
-    console.log(
-      `[ATTENTION] Changing governor for MocCore, MocQueue and MocMultiCollateralGuard. Governor address: ${governorAddress}`,
-    );
-    await waitForTxConfirmation(mocCore.changeGovernor(governorAddress));
-    await waitForTxConfirmation(mocQueue.changeGovernor(governorAddress));
-    await waitForTxConfirmation(mocMultiCollateralGuard.changeGovernor(governorAddress));
-  }
+  console.log(
+    `[ATTENTION] Changing governor for MocQueue and MocMultiCollateralGuard. Governor address: ${governorAddress}`,
+  );
+  await waitForTxConfirmation(mocQueue.changeGovernor(governorAddress));
+  await waitForTxConfirmation(mocMultiCollateralGuard.changeGovernor(governorAddress));
 
   return hre.network.live; // prevents re execution on live networks
 };

@@ -7,7 +7,7 @@ It will deploy a new bucket from scratch based on the [configuration](./add-buck
 Finally, it will deploy an execute a changer contract to add this new bucket to the multiCollateralGuard contract, if no `mocMultiCollateralGuard` config is provided, it will use network deployments default one.
 
 WARNING!!
-The new bucket and the new queue will be deployed with a Governor Mock.
+The new bucket and the new queue will be deployed with a InterimGovernor that allow the deployer to execute any protected function.
 
 ## Usage on localhost
 
