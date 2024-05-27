@@ -91,7 +91,7 @@ async function main() {
   );
   const addBucketChangerDeploy = await deployments.deploy("AddBucketChangerTemplate", {
     from: deployer,
-    args: [addBucketParams.mocMultiCollateralGuard, mocCARC20.address],
+    args: [mocMultiCollateralGuardAddress, mocCARC20.address],
     gasLimit,
   });
   const addBucketChanger = await ethers.getContractAt(

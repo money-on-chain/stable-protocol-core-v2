@@ -150,7 +150,7 @@ function main() {
                     console.log("Deploying AddBucket changer for mocMultiCollateralGuard: ".concat(mocMultiCollateralGuardAddress, " and bucket: ").concat(mocCARC20.address));
                     return [4 /*yield*/, deployments.deploy("AddBucketChangerTemplate", {
                             from: deployer,
-                            args: [addBucketParams.mocMultiCollateralGuard, mocCARC20.address],
+                            args: [mocMultiCollateralGuardAddress, mocCARC20.address],
                             gasLimit: gasLimit,
                         })];
                 case 20:

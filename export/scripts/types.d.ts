@@ -1,6 +1,7 @@
 import { BigNumber } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 export type TPParams = {
+    artifact?: string;
     name?: string;
     symbol?: string;
     priceProvider?: Address;

@@ -39,73 +39,73 @@ Object.defineProperty(exports, "__esModule", { value: true });
 var hardhat_1 = require("hardhat");
 var utils_1 = require("../../scripts/utils");
 var deployFunc = function (hre) { return __awaiter(void 0, void 0, void 0, function () {
-    var deployments, getNamedAccounts, pauser, _a, coreParams, settlementParams, feeParams, tpParams, mocAddresses, signer, deployedMocExpansionContract, deployedTCContract, CollateralToken, deployedMocVendors, deployedMocQueue, deployedMocMultiCollateralGuard, pauserAddress, feeTokenAddress, feeTokenPriceProviderAddress, mocFeeFlowAddress, mocAppreciationBeneficiaryAddress, tcInterestCollectorAddress, maxAbsoluteOpProviderAddress, maxOpDiffProviderAddress, coinbaseFailedTransferFallback, governorAddress, rc20MockFactory, priceProviderMockFactory, DataProviderMockFactory, mocCACoinbase, mocCore, mocQueue, mocMultiCollateralGuard;
-    return __generator(this, function (_b) {
-        switch (_b.label) {
+    var deployments, getNamedAccounts, pauser, _a, coreParams, settlementParams, feeParams, tpParams, mocAddresses, gasLimit, signer, deployedMocExpansionContract, deployedTCContract, CollateralToken, deployedMocVendors, deployedMocQueue, deployedMocMultiCollateralGuard, pauserAddress, feeTokenAddress, feeTokenPriceProviderAddress, mocFeeFlowAddress, mocAppreciationBeneficiaryAddress, tcInterestCollectorAddress, maxAbsoluteOpProviderAddress, maxOpDiffProviderAddress, coinbaseFailedTransferFallback, _b, governorAddress, interimGovernor, rc20MockFactory, priceProviderMockFactory, DataProviderMockFactory, mocCACoinbase, mocCore, mocQueue, mocMultiCollateralGuard;
+    return __generator(this, function (_c) {
+        switch (_c.label) {
             case 0:
                 deployments = hre.deployments, getNamedAccounts = hre.getNamedAccounts;
                 return [4 /*yield*/, getNamedAccounts()];
             case 1:
-                pauser = (_b.sent()).pauser;
-                _a = (0, utils_1.getNetworkDeployParams)(hre), coreParams = _a.coreParams, settlementParams = _a.settlementParams, feeParams = _a.feeParams, tpParams = _a.tpParams, mocAddresses = _a.mocAddresses;
+                pauser = (_c.sent()).pauser;
+                _a = (0, utils_1.getNetworkDeployParams)(hre), coreParams = _a.coreParams, settlementParams = _a.settlementParams, feeParams = _a.feeParams, tpParams = _a.tpParams, mocAddresses = _a.mocAddresses, gasLimit = _a.gasLimit;
                 signer = hardhat_1.ethers.provider.getSigner();
                 return [4 /*yield*/, deployments.getOrNull("MocCACoinbaseExpansion")];
             case 2:
-                deployedMocExpansionContract = _b.sent();
+                deployedMocExpansionContract = _c.sent();
                 if (!deployedMocExpansionContract)
                     throw new Error("No MocCACoinbaseExpansion deployed.");
                 return [4 /*yield*/, deployments.getOrNull("CollateralTokenCoinbaseProxy")];
             case 3:
-                deployedTCContract = _b.sent();
+                deployedTCContract = _c.sent();
                 if (!deployedTCContract)
                     throw new Error("No CollateralTokenCoinbaseProxy deployed.");
                 return [4 /*yield*/, hardhat_1.ethers.getContractAt("MocTC", deployedTCContract.address, signer)];
             case 4:
-                CollateralToken = _b.sent();
+                CollateralToken = _c.sent();
                 return [4 /*yield*/, deployments.getOrNull("MocVendorsCACoinbaseProxy")];
             case 5:
-                deployedMocVendors = _b.sent();
+                deployedMocVendors = _c.sent();
                 if (!deployedMocVendors)
                     throw new Error("No MocVendors deployed.");
                 return [4 /*yield*/, deployments.getOrNull("MocQueueCoinbaseProxy")];
             case 6:
-                deployedMocQueue = _b.sent();
+                deployedMocQueue = _c.sent();
                 if (!deployedMocQueue)
                     throw new Error("No MocQueue deployed.");
                 return [4 /*yield*/, deployments.getOrNull("MocMultiCollateralGuardCoinbaseProxy")];
             case 7:
-                deployedMocMultiCollateralGuard = _b.sent();
+                deployedMocMultiCollateralGuard = _c.sent();
                 if (!deployedMocMultiCollateralGuard)
                     throw new Error("No MocMultiCollateralGuard deployed.");
                 pauserAddress = mocAddresses.pauserAddress, feeTokenAddress = mocAddresses.feeTokenAddress, feeTokenPriceProviderAddress = mocAddresses.feeTokenPriceProviderAddress, mocFeeFlowAddress = mocAddresses.mocFeeFlowAddress, mocAppreciationBeneficiaryAddress = mocAddresses.mocAppreciationBeneficiaryAddress, tcInterestCollectorAddress = mocAddresses.tcInterestCollectorAddress, maxAbsoluteOpProviderAddress = mocAddresses.maxAbsoluteOpProviderAddress, maxOpDiffProviderAddress = mocAddresses.maxOpDiffProviderAddress, coinbaseFailedTransferFallback = mocAddresses.coinbaseFailedTransferFallback;
                 return [4 /*yield*/, (0, utils_1.getGovernorAddresses)(hre)];
             case 8:
-                governorAddress = _b.sent();
+                _b = _c.sent(), governorAddress = _b.governorAddress, interimGovernor = _b.interimGovernor;
                 if (!hre.network.tags.testing) return [3 /*break*/, 16];
                 return [4 /*yield*/, hardhat_1.ethers.getContractFactory("ERC20Mock")];
             case 9:
-                rc20MockFactory = _b.sent();
+                rc20MockFactory = _c.sent();
                 return [4 /*yield*/, rc20MockFactory.deploy()];
             case 10:
-                feeTokenAddress = (_b.sent()).address;
+                feeTokenAddress = (_c.sent()).address;
                 return [4 /*yield*/, hardhat_1.ethers.getContractFactory("PriceProviderMock")];
             case 11:
-                priceProviderMockFactory = _b.sent();
+                priceProviderMockFactory = _c.sent();
                 return [4 /*yield*/, priceProviderMockFactory.deploy(hardhat_1.ethers.utils.parseEther("1"))];
             case 12:
-                feeTokenPriceProviderAddress = (_b.sent()).address;
+                feeTokenPriceProviderAddress = (_c.sent()).address;
                 return [4 /*yield*/, hardhat_1.ethers.getContractFactory("DataProviderMock")];
             case 13:
-                DataProviderMockFactory = _b.sent();
+                DataProviderMockFactory = _c.sent();
                 return [4 /*yield*/, DataProviderMockFactory.deploy(utils_1.CONSTANTS.MAX_UINT256)];
             case 14:
-                maxAbsoluteOpProviderAddress = (_b.sent()).address;
+                maxAbsoluteOpProviderAddress = (_c.sent()).address;
                 return [4 /*yield*/, DataProviderMockFactory.deploy(utils_1.CONSTANTS.MAX_UINT256)];
             case 15:
-                maxOpDiffProviderAddress = (_b.sent()).address;
+                maxOpDiffProviderAddress = (_c.sent()).address;
                 // While testing, we use pauser account
                 pauserAddress = pauser;
-                _b.label = 16;
+                _c.label = 16;
             case 16: return [4 /*yield*/, (0, utils_1.deployUUPSArtifact)({
                     hre: hre,
                     contract: "MocCACoinbase",
@@ -141,7 +141,7 @@ var deployFunc = function (hre) { return __awaiter(void 0, void 0, void 0, funct
                                     decayBlockSpan: coreParams.decayBlockSpan,
                                     allowDifferentRecipient: coreParams.allowDifferentRecipient,
                                 },
-                                governorAddress: governorAddress,
+                                governorAddress: tpParams ? interimGovernor : governorAddress,
                                 pauserAddress: pauserAddress,
                                 mocCoreExpansion: deployedMocExpansionContract.address,
                                 emaCalculationBlockSpan: coreParams.emaCalculationBlockSpan,
@@ -153,38 +153,50 @@ var deployFunc = function (hre) { return __awaiter(void 0, void 0, void 0, funct
                     ],
                 })];
             case 17:
-                mocCACoinbase = _b.sent();
+                mocCACoinbase = _c.sent();
                 console.log("Delegating CT roles to Moc");
                 // Assign TC Roles, and renounce deployer ADMIN
                 return [4 /*yield*/, (0, utils_1.waitForTxConfirmation)(CollateralToken.transferAllRoles(mocCACoinbase.address))];
             case 18:
                 // Assign TC Roles, and renounce deployer ADMIN
-                _b.sent();
-                if (!hre.network.tags.testnet) return [3 /*break*/, 21];
+                _c.sent();
+                console.log("initialization completed!");
                 return [4 /*yield*/, hardhat_1.ethers.getContractAt("MocCACoinbase", mocCACoinbase.address, signer)];
             case 19:
-                mocCore = _b.sent();
-                return [4 /*yield*/, (0, utils_1.addPeggedTokensAndChangeGovernor)(hre, mocAddresses.governorAddress, mocCore, tpParams)];
+                mocCore = _c.sent();
+                if (!tpParams) return [3 /*break*/, 23];
+                return [4 /*yield*/, (0, utils_1.addMissingPriceProviders)({ hre: hre, tpParams: tpParams.tpParams, gasLimit: gasLimit })];
             case 20:
-                _b.sent();
-                _b.label = 21;
+                _c.sent();
+                return [4 /*yield*/, (0, utils_1.addPeggedTokens)(hre, governorAddress, mocCore, tpParams)];
             case 21:
-                if (!hre.network.tags.testing) return [3 /*break*/, 26];
-                return [4 /*yield*/, hardhat_1.ethers.getContractAt("MocQueue", deployedMocQueue.address, signer)];
+                _c.sent();
+                console.log("[ATTENTION] Changing governor for MocCore. Governor address: ".concat(governorAddress));
+                return [4 /*yield*/, (0, utils_1.waitForTxConfirmation)(mocCore.changeGovernor(governorAddress))];
             case 22:
-                mocQueue = _b.sent();
+                _c.sent();
+                _c.label = 23;
+            case 23: return [4 /*yield*/, hardhat_1.ethers.getContractAt("MocQueue", deployedMocQueue.address, signer)];
+            case 24:
+                mocQueue = _c.sent();
                 console.log("Registering mocCoinbase bucket as enqueuer: ".concat(mocCACoinbase.address));
                 return [4 /*yield*/, mocQueue.registerBucket(mocCACoinbase.address)];
-            case 23:
-                _b.sent();
-                return [4 /*yield*/, hardhat_1.ethers.getContractAt("MocMultiCollateralGuard", deployedMocMultiCollateralGuard.address, signer)];
-            case 24:
-                mocMultiCollateralGuard = _b.sent();
-                return [4 /*yield*/, mocMultiCollateralGuard.addBucket(mocCACoinbase.address)];
             case 25:
-                _b.sent();
-                _b.label = 26;
-            case 26: return [2 /*return*/, hre.network.live]; // prevents re execution on live networks
+                _c.sent();
+                return [4 /*yield*/, hardhat_1.ethers.getContractAt("MocMultiCollateralGuard", deployedMocMultiCollateralGuard.address, signer)];
+            case 26:
+                mocMultiCollateralGuard = _c.sent();
+                return [4 /*yield*/, mocMultiCollateralGuard.addBucket(mocCACoinbase.address)];
+            case 27:
+                _c.sent();
+                console.log("[ATTENTION] Changing governor for MocQueue and MocMultiCollateralGuard. Governor address: ".concat(governorAddress));
+                return [4 /*yield*/, (0, utils_1.waitForTxConfirmation)(mocQueue.changeGovernor(governorAddress))];
+            case 28:
+                _c.sent();
+                return [4 /*yield*/, (0, utils_1.waitForTxConfirmation)(mocMultiCollateralGuard.changeGovernor(governorAddress))];
+            case 29:
+                _c.sent();
+                return [2 /*return*/, hre.network.live]; // prevents re execution on live networks
         }
     });
 }); };

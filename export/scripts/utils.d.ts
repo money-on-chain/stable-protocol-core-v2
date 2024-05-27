@@ -26,7 +26,10 @@ export declare const deployUUPSArtifact: ({ hre, artifactBaseName, contract, ini
 export declare const deployCollateralToken: (artifactBaseName: string) => (hre: HardhatRuntimeEnvironment) => Promise<boolean>;
 export declare const deployQueue: (hre: HardhatRuntimeEnvironment, artifactBaseName: string, mocMultiCollateralGuard: Address) => Promise<import("hardhat-deploy/dist/types").DeployResult>;
 export declare const deployMultiCollateralGuard: (artifactBaseName: string) => (hre: HardhatRuntimeEnvironment) => Promise<boolean>;
-export declare const getGovernorAddresses: (hre: HardhatRuntimeEnvironment) => Promise<string>;
+export declare const getGovernorAddresses: (hre: HardhatRuntimeEnvironment) => Promise<{
+    governorAddress: string;
+    interimGovernor: string;
+}>;
 export declare const deployVendors: (artifactBaseName: string) => (hre: HardhatRuntimeEnvironment) => Promise<boolean>;
 export declare const getNetworkDeployParams: (hre: HardhatRuntimeEnvironment) => DeployParameters;
 export declare const addMissingPriceProviders: ({ hre, tpParams, gasLimit, }: {
@@ -34,6 +37,6 @@ export declare const addMissingPriceProviders: ({ hre, tpParams, gasLimit, }: {
     tpParams: TPParams[];
     gasLimit: number;
 }) => Promise<void>;
-export declare const addPeggedTokensAndChangeGovernor: (hre: HardhatRuntimeEnvironment, governorAddress: string, mocCore: any, tpParams: any) => Promise<void>;
+export declare const addPeggedTokens: (hre: HardhatRuntimeEnvironment, governorAddress: string, mocCore: any, tpParams: any) => Promise<void>;
 export declare const deployCARC20: (hre: HardhatRuntimeEnvironment, mocCARC20Variant: string, ctVariant: string, extraInitParams?: {}) => Promise<void>;
 export declare const deployCARC20With: (hre: HardhatRuntimeEnvironment, mocCARC20Variant: string, extraInitParams: {} | undefined, deployParameters: DeployParameters, tcTokenAddress: Address, mocQueueAddress: Address) => Promise<any>;

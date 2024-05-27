@@ -47,7 +47,7 @@ var __generator = (this && this.__generator) || function (thisArg, body) {
     }
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.deployCARC20With = exports.deployCARC20 = exports.addPeggedTokensAndChangeGovernor = exports.addMissingPriceProviders = exports.getNetworkDeployParams = exports.deployVendors = exports.getGovernorAddresses = exports.deployMultiCollateralGuard = exports.deployQueue = exports.deployCollateralToken = exports.deployUUPSArtifact = exports.waitForTxConfirmation = exports.noVendor = exports.ENQUEUER_ROLE = exports.PAUSER_ROLE = exports.BURNER_ROLE = exports.MINTER_ROLE = exports.DEFAULT_ADMIN_ROLE = exports.CONSTANTS = void 0;
+exports.deployCARC20With = exports.deployCARC20 = exports.addPeggedTokens = exports.addMissingPriceProviders = exports.getNetworkDeployParams = exports.deployVendors = exports.getGovernorAddresses = exports.deployMultiCollateralGuard = exports.deployQueue = exports.deployCollateralToken = exports.deployUUPSArtifact = exports.waitForTxConfirmation = exports.noVendor = exports.ENQUEUER_ROLE = exports.PAUSER_ROLE = exports.BURNER_ROLE = exports.MINTER_ROLE = exports.DEFAULT_ADMIN_ROLE = exports.CONSTANTS = void 0;
 var hardhat_1 = require("hardhat");
 var bignumber_1 = require("@ethersproject/bignumber");
 exports.CONSTANTS = {
@@ -124,7 +124,7 @@ var deployCollateralToken = function (artifactBaseName) { return function (hre) 
                 ctParams = (0, exports.getNetworkDeployParams)(hre).ctParams;
                 return [4 /*yield*/, (0, exports.getGovernorAddresses)(hre)];
             case 1:
-                governorAddress = _a.sent();
+                governorAddress = (_a.sent()).governorAddress;
                 return [4 /*yield*/, hre.getNamedAccounts()];
             case 2:
                 deployer = (_a.sent()).deployer;
@@ -147,20 +147,21 @@ var deployCollateralToken = function (artifactBaseName) { return function (hre) 
 }); }; };
 exports.deployCollateralToken = deployCollateralToken;
 var deployQueue = function (hre, artifactBaseName, mocMultiCollateralGuard) { return __awaiter(void 0, void 0, void 0, function () {
-    var _a, queueParams, mocAddresses, governorAddress;
+    var _a, queueParams, mocAddresses, interimGovernor;
     return __generator(this, function (_b) {
         switch (_b.label) {
             case 0:
                 _a = (0, exports.getNetworkDeployParams)(hre), queueParams = _a.queueParams, mocAddresses = _a.mocAddresses;
                 return [4 /*yield*/, (0, exports.getGovernorAddresses)(hre)];
             case 1:
-                governorAddress = _b.sent();
+                interimGovernor = (_b.sent()).interimGovernor;
+                console.log("[WARNING] Using InterimGovernor for MocQueue:", interimGovernor);
                 return [2 /*return*/, (0, exports.deployUUPSArtifact)({
                         hre: hre,
                         artifactBaseName: artifactBaseName,
                         contract: "MocQueue",
                         initializeArgs: [
-                            governorAddress,
+                            interimGovernor,
                             mocAddresses.pauserAddress,
                             mocMultiCollateralGuard,
                             queueParams.minOperWaitingBlk,
@@ -172,19 +173,20 @@ var deployQueue = function (hre, artifactBaseName, mocMultiCollateralGuard) { re
 }); };
 exports.deployQueue = deployQueue;
 var deployMultiCollateralGuard = function (artifactBaseName) { return function (hre) { return __awaiter(void 0, void 0, void 0, function () {
-    var _a, queueParams, mocAddresses, governorAddress;
+    var _a, queueParams, mocAddresses, interimGovernor;
     return __generator(this, function (_b) {
         switch (_b.label) {
             case 0:
                 _a = (0, exports.getNetworkDeployParams)(hre), queueParams = _a.queueParams, mocAddresses = _a.mocAddresses;
                 return [4 /*yield*/, (0, exports.getGovernorAddresses)(hre)];
             case 1:
-                governorAddress = _b.sent();
+                interimGovernor = (_b.sent()).interimGovernor;
+                console.log("[WARNING] Using InterimGovernor for MocMultiCollateralGuard:", interimGovernor);
                 return [4 /*yield*/, (0, exports.deployUUPSArtifact)({
                         hre: hre,
                         artifactBaseName: artifactBaseName,
                         contract: "MocMultiCollateralGuard",
-                        initializeArgs: [governorAddress, mocAddresses.pauserAddress, queueParams.maxOperPerBatch],
+                        initializeArgs: [interimGovernor, mocAddresses.pauserAddress, queueParams.maxOperPerBatch],
                     })];
             case 2:
                 _b.sent();
@@ -194,50 +196,57 @@ var deployMultiCollateralGuard = function (artifactBaseName) { return function (
 }); }; };
 exports.deployMultiCollateralGuard = deployMultiCollateralGuard;
 var getGovernorAddresses = function (hre) { return __awaiter(void 0, void 0, void 0, function () {
-    var _a, governorAddress, gasLimit, deploy, getNamedAccounts, deployer, deployResult;
+    var _a, governorAddress, gasLimit, deploy, getNamedAccounts, deployer, interimGovernor, governorMock;
     return __generator(this, function (_b) {
         switch (_b.label) {
             case 0:
                 _a = (0, exports.getNetworkDeployParams)(hre), governorAddress = _a.mocAddresses.governorAddress, gasLimit = _a.gasLimit;
-                if (!(hre.network.tags.testnet || hre.network.tags.testing)) return [3 /*break*/, 3];
                 deploy = hre.deployments.deploy, getNamedAccounts = hre.getNamedAccounts;
                 return [4 /*yield*/, getNamedAccounts()];
             case 1:
                 deployer = (_b.sent()).deployer;
+                if (!governorAddress && !hre.network.tags.testing)
+                    throw new Error("Governor address param is required for non testing environments.");
+                return [4 /*yield*/, deploy("InterimGovernor", {
+                        contract: "InterimGovernor",
+                        from: deployer,
+                        gasLimit: gasLimit,
+                    })];
+            case 2:
+                interimGovernor = (_b.sent()).address;
+                if (!!governorAddress) return [3 /*break*/, 4];
                 return [4 /*yield*/, deploy("GovernorMock", {
                         contract: "GovernorMock",
                         from: deployer,
                         gasLimit: gasLimit,
                     })];
-            case 2:
-                deployResult = _b.sent();
-                console.log("[ONLY TESTING] Using GovernorMock:", deployResult.address);
-                governorAddress = deployResult.address;
-                _b.label = 3;
-            case 3: return [2 /*return*/, governorAddress];
+            case 3:
+                governorMock = (_b.sent()).address;
+                console.log("[ONLY TESTING] Using GovernorMock:", governorMock);
+                governorAddress = governorMock;
+                _b.label = 4;
+            case 4: return [2 /*return*/, { governorAddress: governorAddress, interimGovernor: interimGovernor }];
         }
     });
 }); };
 exports.getGovernorAddresses = getGovernorAddresses;
 var deployVendors = function (artifactBaseName) { return function (hre) { return __awaiter(void 0, void 0, void 0, function () {
-    var _a, pauserAddress, vendorsGuardianAddress, _b, _c;
-    var _d;
-    return __generator(this, function (_e) {
-        switch (_e.label) {
+    var _a, pauserAddress, vendorsGuardianAddress, governorAddress;
+    return __generator(this, function (_b) {
+        switch (_b.label) {
             case 0:
                 _a = (0, exports.getNetworkDeployParams)(hre).mocAddresses, pauserAddress = _a.pauserAddress, vendorsGuardianAddress = _a.vendorsGuardianAddress;
-                _b = exports.deployUUPSArtifact;
-                _d = {
-                    hre: hre,
-                    artifactBaseName: artifactBaseName,
-                    contract: "MocVendors"
-                };
-                _c = [vendorsGuardianAddress];
                 return [4 /*yield*/, (0, exports.getGovernorAddresses)(hre)];
-            case 1: return [4 /*yield*/, _b.apply(void 0, [(_d.initializeArgs = _c.concat([_e.sent(), pauserAddress]),
-                        _d)])];
+            case 1:
+                governorAddress = (_b.sent()).governorAddress;
+                return [4 /*yield*/, (0, exports.deployUUPSArtifact)({
+                        hre: hre,
+                        artifactBaseName: artifactBaseName,
+                        contract: "MocVendors",
+                        initializeArgs: [vendorsGuardianAddress, governorAddress, pauserAddress],
+                    })];
             case 2:
-                _e.sent();
+                _b.sent();
                 return [2 /*return*/, hre.network.live]; // prevents re execution on live networks
         }
     });
@@ -283,8 +292,8 @@ var addMissingPriceProviders = function (_a) {
     });
 };
 exports.addMissingPriceProviders = addMissingPriceProviders;
-var addPeggedTokensAndChangeGovernor = function (hre, governorAddress, mocCore, tpParams) { return __awaiter(void 0, void 0, void 0, function () {
-    var gasLimit, deployments, i, mocRC20TP, signer, mocRC20Proxy;
+var addPeggedTokens = function (hre, governorAddress, mocCore, tpParams) { return __awaiter(void 0, void 0, void 0, function () {
+    var gasLimit, deployments, i, tpArtifact, mocRC20TP, signer, mocRC20Proxy;
     return __generator(this, function (_a) {
         switch (_a.label) {
             case 0:
@@ -295,7 +304,8 @@ var addPeggedTokensAndChangeGovernor = function (hre, governorAddress, mocCore, 
                 _a.label = 1;
             case 1:
                 if (!(i < tpParams.tpParams.length)) return [3 /*break*/, 9];
-                return [4 /*yield*/, (0, exports.deployUUPSArtifact)({ hre: hre, artifactBaseName: tpParams.tpParams[i].name, contract: "MocRC20" })];
+                tpArtifact = tpParams.tpParams[i].artifact || "MocRC20";
+                return [4 /*yield*/, (0, exports.deployUUPSArtifact)({ hre: hre, artifactBaseName: tpParams.tpParams[i].name, contract: tpArtifact })];
             case 2:
                 _a.sent();
                 return [4 /*yield*/, deployments.getOrNull(tpParams.tpParams[i].name + "Proxy")];
@@ -304,9 +314,9 @@ var addPeggedTokensAndChangeGovernor = function (hre, governorAddress, mocCore, 
                 if (!mocRC20TP)
                     throw new Error("No ".concat(tpParams.tpParams[i].name, " deployed"));
                 signer = hardhat_1.ethers.provider.getSigner();
-                return [4 /*yield*/, hardhat_1.ethers.getContractAt("MocRC20", mocRC20TP.address, signer)];
+                return [4 /*yield*/, hardhat_1.ethers.getContractAt(tpArtifact, mocRC20TP.address, signer)];
             case 4:
-                mocRC20Proxy = _a.sent();
+                mocRC20Proxy = (_a.sent());
                 console.log("Initializing ".concat(tpParams.tpParams[i].name, " PeggedToken..."));
                 return [4 /*yield*/, (0, exports.waitForTxConfirmation)(mocRC20Proxy.initialize(tpParams.tpParams[i].name, tpParams.tpParams[i].symbol, mocCore.address, governorAddress, {
                         gasLimit: gasLimit,
@@ -338,77 +348,85 @@ var addPeggedTokensAndChangeGovernor = function (hre, governorAddress, mocCore, 
         }
     });
 }); };
-exports.addPeggedTokensAndChangeGovernor = addPeggedTokensAndChangeGovernor;
+exports.addPeggedTokens = addPeggedTokens;
 var deployCARC20 = function (hre, mocCARC20Variant, ctVariant, extraInitParams) {
     if (extraInitParams === void 0) { extraInitParams = {}; }
     return __awaiter(void 0, void 0, void 0, function () {
-        var deployments, signer, defaultDeployParams, tpParams, gasLimit, deployedTCContract, collateralToken, deployedMocQueue, deployedMocMultiCollateralGuard, mocCARC20, mocCore, _a, _b, mocQueue, mocMultiCollateralGuard;
-        return __generator(this, function (_c) {
-            switch (_c.label) {
+        var deployments, signer, defaultDeployParams, tpParams, gasLimit, governorAddress, deployedTCContract, collateralToken, deployedMocQueue, deployedMocMultiCollateralGuard, mocCARC20, mocCore, mocQueue, mocMultiCollateralGuard;
+        return __generator(this, function (_a) {
+            switch (_a.label) {
                 case 0:
                     deployments = hre.deployments;
                     signer = hardhat_1.ethers.provider.getSigner();
                     defaultDeployParams = (0, exports.getNetworkDeployParams)(hre);
                     tpParams = defaultDeployParams.tpParams, gasLimit = defaultDeployParams.gasLimit;
-                    return [4 /*yield*/, deployments.getOrNull(ctVariant + "Proxy")];
+                    return [4 /*yield*/, (0, exports.getGovernorAddresses)(hre)];
                 case 1:
-                    deployedTCContract = _c.sent();
+                    governorAddress = (_a.sent()).governorAddress;
+                    return [4 /*yield*/, deployments.getOrNull(ctVariant + "Proxy")];
+                case 2:
+                    deployedTCContract = _a.sent();
                     if (!deployedTCContract)
                         throw new Error("No ".concat(ctVariant, " deployed."));
                     return [4 /*yield*/, hardhat_1.ethers.getContractAt("MocTC", deployedTCContract.address, signer)];
-                case 2:
-                    collateralToken = _c.sent();
-                    return [4 /*yield*/, deployments.getOrNull("MocQueueCARC20Proxy")];
                 case 3:
-                    deployedMocQueue = _c.sent();
+                    collateralToken = _a.sent();
+                    return [4 /*yield*/, deployments.getOrNull("MocQueueCARC20Proxy")];
+                case 4:
+                    deployedMocQueue = _a.sent();
                     if (!deployedMocQueue)
                         throw new Error("No MocQueue deployed.");
                     return [4 /*yield*/, deployments.getOrNull("MocMultiCollateralGuardCARC20Proxy")];
-                case 4:
-                    deployedMocMultiCollateralGuard = _c.sent();
+                case 5:
+                    deployedMocMultiCollateralGuard = _a.sent();
                     if (!deployedMocMultiCollateralGuard)
                         throw new Error("No MocMultiCollateralGuard deployed.");
                     return [4 /*yield*/, (0, exports.deployCARC20With)(hre, mocCARC20Variant, extraInitParams, defaultDeployParams, collateralToken.address, deployedMocQueue.address)];
-                case 5:
-                    mocCARC20 = _c.sent();
+                case 6:
+                    mocCARC20 = _a.sent();
                     console.log("Delegating CT roles to Moc");
                     // Assign TC Roles, and renounce deployer ADMIN
                     return [4 /*yield*/, (0, exports.waitForTxConfirmation)(collateralToken.transferAllRoles(mocCARC20.address))];
-                case 6:
-                    // Assign TC Roles, and renounce deployer ADMIN
-                    _c.sent();
-                    console.log("initialization completed!");
-                    if (!tpParams) return [3 /*break*/, 11];
-                    return [4 /*yield*/, hardhat_1.ethers.getContractAt("MocCARC20", mocCARC20.address, signer)];
                 case 7:
-                    mocCore = _c.sent();
-                    return [4 /*yield*/, (0, exports.addMissingPriceProviders)({ hre: hre, tpParams: tpParams.tpParams, gasLimit: gasLimit })];
+                    // Assign TC Roles, and renounce deployer ADMIN
+                    _a.sent();
+                    console.log("initialization completed!");
+                    return [4 /*yield*/, hardhat_1.ethers.getContractAt("MocCARC20", mocCARC20.address, signer)];
                 case 8:
-                    _c.sent();
-                    _a = exports.addPeggedTokensAndChangeGovernor;
-                    _b = [hre];
-                    return [4 /*yield*/, (0, exports.getGovernorAddresses)(hre)];
-                case 9: return [4 /*yield*/, _a.apply(void 0, _b.concat([_c.sent(), mocCore, tpParams]))];
+                    mocCore = _a.sent();
+                    if (!tpParams) return [3 /*break*/, 12];
+                    return [4 /*yield*/, (0, exports.addMissingPriceProviders)({ hre: hre, tpParams: tpParams.tpParams, gasLimit: gasLimit })];
+                case 9:
+                    _a.sent();
+                    return [4 /*yield*/, (0, exports.addPeggedTokens)(hre, governorAddress, mocCore, tpParams)];
                 case 10:
-                    _c.sent();
-                    _c.label = 11;
+                    _a.sent();
+                    console.log("[ATTENTION] Changing governor for MocCore. Governor address: ".concat(governorAddress));
+                    return [4 /*yield*/, (0, exports.waitForTxConfirmation)(mocCore.changeGovernor(governorAddress))];
                 case 11:
-                    if (!hre.network.tags.testing) return [3 /*break*/, 16];
-                    return [4 /*yield*/, hardhat_1.ethers.getContractAt("MocQueue", deployedMocQueue.address, signer)];
-                case 12:
-                    mocQueue = _c.sent();
+                    _a.sent();
+                    _a.label = 12;
+                case 12: return [4 /*yield*/, hardhat_1.ethers.getContractAt("MocQueue", deployedMocQueue.address, signer)];
+                case 13:
+                    mocQueue = _a.sent();
                     console.log("Registering MocRC20 bucket as enqueuer: ".concat(mocCARC20.address));
                     return [4 /*yield*/, (0, exports.waitForTxConfirmation)(mocQueue.registerBucket(mocCARC20.address))];
-                case 13:
-                    _c.sent();
-                    return [4 /*yield*/, hardhat_1.ethers.getContractAt("MocMultiCollateralGuard", deployedMocMultiCollateralGuard.address, signer)];
                 case 14:
-                    mocMultiCollateralGuard = _c.sent();
-                    return [4 /*yield*/, (0, exports.waitForTxConfirmation)(mocMultiCollateralGuard.addBucket(mocCARC20.address))];
+                    _a.sent();
+                    return [4 /*yield*/, hardhat_1.ethers.getContractAt("MocMultiCollateralGuard", deployedMocMultiCollateralGuard.address, signer)];
                 case 15:
-                    _c.sent();
-                    _c.label = 16;
-                case 16: return [2 /*return*/];
+                    mocMultiCollateralGuard = _a.sent();
+                    return [4 /*yield*/, (0, exports.waitForTxConfirmation)(mocMultiCollateralGuard.addBucket(mocCARC20.address))];
+                case 16:
+                    _a.sent();
+                    console.log("[ATTENTION] Changing governor for MocQueue and MocMultiCollateralGuard. Governor address: ".concat(governorAddress));
+                    return [4 /*yield*/, (0, exports.waitForTxConfirmation)(mocQueue.changeGovernor(governorAddress))];
+                case 17:
+                    _a.sent();
+                    return [4 /*yield*/, (0, exports.waitForTxConfirmation)(mocMultiCollateralGuard.changeGovernor(governorAddress))];
+                case 18:
+                    _a.sent();
+                    return [2 /*return*/];
             }
         });
     });
@@ -417,30 +435,27 @@ exports.deployCARC20 = deployCARC20;
 var deployCARC20With = function (hre, mocCARC20Variant, extraInitParams, deployParameters, tcTokenAddress, mocQueueAddress) {
     if (extraInitParams === void 0) { extraInitParams = {}; }
     return __awaiter(void 0, void 0, void 0, function () {
-        var deployments, getNamedAccounts, _a, deployer, pauser, coreParams, settlementParams, feeParams, mocAddresses, gasLimit, deployedMocExpansionContract, deployedMocVendors, collateralAssetAddress, pauserAddress, feeTokenAddress, feeTokenPriceProviderAddress, mocFeeFlowAddress, mocAppreciationBeneficiaryAddress, tcInterestCollectorAddress, maxAbsoluteOpProviderAddress, maxOpDiffProviderAddress, governorAddress, deploy, initializeArgs, mocCARC20;
-        return __generator(this, function (_b) {
-            switch (_b.label) {
+        var deployments, getNamedAccounts, _a, deployer, pauser, coreParams, settlementParams, feeParams, mocAddresses, tpParams, gasLimit, deployedMocExpansionContract, deployedMocVendors, collateralAssetAddress, pauserAddress, feeTokenAddress, feeTokenPriceProviderAddress, mocFeeFlowAddress, mocAppreciationBeneficiaryAddress, tcInterestCollectorAddress, maxAbsoluteOpProviderAddress, maxOpDiffProviderAddress, deploy, _b, governorAddress, interimGovernor, initializeArgs, mocCARC20;
+        return __generator(this, function (_c) {
+            switch (_c.label) {
                 case 0:
                     deployments = hre.deployments, getNamedAccounts = hre.getNamedAccounts;
                     return [4 /*yield*/, getNamedAccounts()];
                 case 1:
-                    _a = _b.sent(), deployer = _a.deployer, pauser = _a.pauser;
-                    coreParams = deployParameters.coreParams, settlementParams = deployParameters.settlementParams, feeParams = deployParameters.feeParams, mocAddresses = deployParameters.mocAddresses, gasLimit = deployParameters.gasLimit;
+                    _a = _c.sent(), deployer = _a.deployer, pauser = _a.pauser;
+                    coreParams = deployParameters.coreParams, settlementParams = deployParameters.settlementParams, feeParams = deployParameters.feeParams, mocAddresses = deployParameters.mocAddresses, tpParams = deployParameters.tpParams, gasLimit = deployParameters.gasLimit;
                     return [4 /*yield*/, deployments.getOrNull("MocCARC20Expansion")];
                 case 2:
-                    deployedMocExpansionContract = _b.sent();
+                    deployedMocExpansionContract = _c.sent();
                     if (!deployedMocExpansionContract)
                         throw new Error("No MocCARC20Expansion deployed.");
                     return [4 /*yield*/, deployments.getOrNull("MocVendorsCARC20Proxy")];
                 case 3:
-                    deployedMocVendors = _b.sent();
+                    deployedMocVendors = _c.sent();
                     if (!deployedMocVendors)
                         throw new Error("No MocVendors deployed.");
                     collateralAssetAddress = mocAddresses.collateralAssetAddress, pauserAddress = mocAddresses.pauserAddress, feeTokenAddress = mocAddresses.feeTokenAddress, feeTokenPriceProviderAddress = mocAddresses.feeTokenPriceProviderAddress, mocFeeFlowAddress = mocAddresses.mocFeeFlowAddress, mocAppreciationBeneficiaryAddress = mocAddresses.mocAppreciationBeneficiaryAddress, tcInterestCollectorAddress = mocAddresses.tcInterestCollectorAddress, maxAbsoluteOpProviderAddress = mocAddresses.maxAbsoluteOpProviderAddress, maxOpDiffProviderAddress = mocAddresses.maxOpDiffProviderAddress;
-                    return [4 /*yield*/, (0, exports.getGovernorAddresses)(hre)];
-                case 4:
-                    governorAddress = _b.sent();
-                    if (!hre.network.tags.testing) return [3 /*break*/, 10];
+                    if (!hre.network.tags.testing) return [3 /*break*/, 9];
                     deploy = function (artifact, contract, args) { return __awaiter(void 0, void 0, void 0, function () {
                         var deployedArtifact;
                         return __generator(this, function (_a) {
@@ -459,30 +474,32 @@ var deployCARC20With = function (hre, mocCARC20Variant, extraInitParams, deployP
                         });
                     }); };
                     return [4 /*yield*/, deploy("CollateralAssetCARC20", "ERC20Mock")];
-                case 5:
+                case 4:
                     // use deployments.deploy to get contract in fixture using deployments.getOrNull
-                    collateralAssetAddress = _b.sent();
+                    collateralAssetAddress = _c.sent();
                     return [4 /*yield*/, deploy("FeeTokenMock", "ERC20Mock")];
-                case 6:
-                    feeTokenAddress = _b.sent();
+                case 5:
+                    feeTokenAddress = _c.sent();
                     return [4 /*yield*/, deploy("FeeTokenPriceProviderMock", "PriceProviderMock", [
                             hardhat_1.ethers.utils.parseEther("1"),
                         ])];
-                case 7:
-                    feeTokenPriceProviderAddress = _b.sent();
+                case 6:
+                    feeTokenPriceProviderAddress = _c.sent();
                     return [4 /*yield*/, deploy("MaxAbsoluteOpProviderMock", "DataProviderMock", [
                             exports.CONSTANTS.MAX_UINT256,
                         ])];
-                case 8:
-                    maxAbsoluteOpProviderAddress = _b.sent();
+                case 7:
+                    maxAbsoluteOpProviderAddress = _c.sent();
                     return [4 /*yield*/, deploy("MaxOpDiffProviderMock", "DataProviderMock", [exports.CONSTANTS.MAX_UINT256])];
-                case 9:
-                    maxOpDiffProviderAddress = _b.sent();
+                case 8:
+                    maxOpDiffProviderAddress = _c.sent();
                     console.log("[ONLY TESTING] Using Pauser: ".concat(pauser));
                     // While testing, we use deployer as pauser
                     pauserAddress = pauser;
-                    _b.label = 10;
+                    _c.label = 9;
+                case 9: return [4 /*yield*/, (0, exports.getGovernorAddresses)(hre)];
                 case 10:
+                    _b = _c.sent(), governorAddress = _b.governorAddress, interimGovernor = _b.interimGovernor;
                     initializeArgs = [
                         __assign({ initializeCoreParams: {
                                 initializeBaseBucketParams: {
@@ -514,7 +531,7 @@ var deployCARC20With = function (hre, mocCARC20Variant, extraInitParams, deployP
                                     decayBlockSpan: coreParams.decayBlockSpan,
                                     allowDifferentRecipient: coreParams.allowDifferentRecipient,
                                 },
-                                governorAddress: governorAddress,
+                                governorAddress: tpParams ? interimGovernor : governorAddress,
                                 pauserAddress: pauserAddress,
                                 mocCoreExpansion: deployedMocExpansionContract.address,
                                 emaCalculationBlockSpan: coreParams.emaCalculationBlockSpan,
