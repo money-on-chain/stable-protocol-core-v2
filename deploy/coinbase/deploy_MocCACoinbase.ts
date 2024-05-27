@@ -3,17 +3,18 @@ import { DeployFunction } from "hardhat-deploy/types";
 import { ethers } from "hardhat";
 import {
   CONSTANTS,
-  addPeggedTokensAndChangeGovernor,
+  addPeggedTokens,
   deployUUPSArtifact,
   getGovernorAddresses,
   getNetworkDeployParams,
   waitForTxConfirmation,
+  addMissingPriceProviders,
 } from "../../scripts/utils";
 
 const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
   const { deployments, getNamedAccounts } = hre;
   const { pauser } = await getNamedAccounts();
-  const { coreParams, settlementParams, feeParams, tpParams, mocAddresses } = getNetworkDeployParams(hre);
+  const { coreParams, settlementParams, feeParams, tpParams, mocAddresses, gasLimit } = getNetworkDeployParams(hre);
   const signer = ethers.provider.getSigner();
 
   const deployedMocExpansionContract = await deployments.getOrNull("MocCACoinbaseExpansion");
@@ -44,7 +45,8 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
     coinbaseFailedTransferFallback,
   } = mocAddresses;
 
-  const governorAddress = await getGovernorAddresses(hre);
+  const { governorAddress, interimGovernor } = await getGovernorAddresses(hre);
+
   // for tests we deploy a FeeToken mock and its price provider
   if (hre.network.tags.testing) {
     const rc20MockFactory = await ethers.getContractFactory("ERC20Mock");
@@ -95,7 +97,7 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
             decayBlockSpan: coreParams.decayBlockSpan,
             allowDifferentRecipient: coreParams.allowDifferentRecipient,
           },
-          governorAddress,
+          governorAddress: tpParams ? interimGovernor : governorAddress, // use interimGovernor to add TPs
           pauserAddress,
           mocCoreExpansion: deployedMocExpansionContract.address,
           emaCalculationBlockSpan: coreParams.emaCalculationBlockSpan,
@@ -111,26 +113,37 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
   // Assign TC Roles, and renounce deployer ADMIN
   await waitForTxConfirmation(CollateralToken.transferAllRoles(mocCACoinbase.address));
 
-  // for testnet we add some Pegged Token and then transfer governance to the real governor
-  if (hre.network.tags.testnet) {
-    const mocCore = await ethers.getContractAt("MocCACoinbase", mocCACoinbase.address, signer);
-    await addPeggedTokensAndChangeGovernor(hre, mocAddresses.governorAddress, mocCore, tpParams);
+  console.log("initialization completed!");
+
+  // Governor is mocked, and we can:
+  // - add pegged tokens
+  // - register the bucket on the queue
+  // - register the bucket on the multicollateralGuard
+  const mocCore = await ethers.getContractAt("MocCACoinbase", mocCACoinbase.address, signer);
+  if (tpParams) {
+    await addMissingPriceProviders({ hre, tpParams: tpParams.tpParams, gasLimit });
+    await addPeggedTokens(hre, governorAddress, mocCore, tpParams);
+    console.log(`[ATTENTION] Changing governor for MocCore. Governor address: ${governorAddress}`);
+    await waitForTxConfirmation(mocCore.changeGovernor(governorAddress));
   }
 
-  if (hre.network.tags.testing) {
-    // On testing environment, Governor is mocked, and we can register the bucket without changer
-    const mocQueue = await ethers.getContractAt("MocQueue", deployedMocQueue.address, signer);
-    console.log(`Registering mocCoinbase bucket as enqueuer: ${mocCACoinbase.address}`);
-    await mocQueue.registerBucket(mocCACoinbase.address);
+  const mocQueue = await ethers.getContractAt("MocQueue", deployedMocQueue.address, signer);
+  console.log(`Registering mocCoinbase bucket as enqueuer: ${mocCACoinbase.address}`);
+  await mocQueue.registerBucket(mocCACoinbase.address);
 
-    const mocMultiCollateralGuard = await ethers.getContractAt(
-      "MocMultiCollateralGuard",
-      deployedMocMultiCollateralGuard.address,
-      signer,
-    );
+  const mocMultiCollateralGuard = await ethers.getContractAt(
+    "MocMultiCollateralGuard",
+    deployedMocMultiCollateralGuard.address,
+    signer,
+  );
 
-    await mocMultiCollateralGuard.addBucket(mocCACoinbase.address);
-  }
+  await mocMultiCollateralGuard.addBucket(mocCACoinbase.address);
+
+  console.log(
+    `[ATTENTION] Changing governor for MocQueue and MocMultiCollateralGuard. Governor address: ${governorAddress}`,
+  );
+  await waitForTxConfirmation(mocQueue.changeGovernor(governorAddress));
+  await waitForTxConfirmation(mocMultiCollateralGuard.changeGovernor(governorAddress));
 
   return hre.network.live; // prevents re execution on live networks
 };
