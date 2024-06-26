@@ -371,7 +371,6 @@ abstract contract MocCommons is MocEma {
     /**
      * @notice internal common function used to calc max AC allowed to mint or redeem TP
      *  due to accumulators
-     * // TODO: move this function to a MocView contract
      * @param newAbsoluteAccumulator_ absolute accumulator updated by lineal decay factor [N]
      * @param a_ on mint = AA - DA ; on redeem = AA + DA
      * @param b_ on mint = AA + DA ; on redeem = AA - DA
@@ -394,7 +393,6 @@ abstract contract MocCommons is MocEma {
 
     /**
      * @notice gets the max amount of AC allowed to operate to mint TP with, restricted by accumulators
-     * // TODO: move this function to a MocView contract
      * @return maxQAC minimum regarding maxAbsoluteOperation and maxOperationalDifference
      */
     function maxQACToMintTP() external view returns (uint256 maxQAC) {
@@ -412,7 +410,6 @@ abstract contract MocCommons is MocEma {
 
     /**
      * @notice gets the max amount of AC allowed to operate to redeem TP with, restricted by accumulators
-     * // TODO: move this function to a MocView contract
      * @return maxQAC minimum regarding maxAbsoluteOperation and maxOperationalDifference
      */
     function maxQACToRedeemTP() external view returns (uint256 maxQAC) {
