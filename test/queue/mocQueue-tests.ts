@@ -49,6 +49,7 @@ timedDescribe("Feature: MocQueue with a MocCARC20 bucket", function () {
         mocPeggedTokens: [{ address: tp }],
       } = mocContracts);
       commonParams = { sender: alice, recipient: bob, vendor };
+      await mocQueue.initOperId(42, 42);
       expectEnqueuerRevert = queuePromise =>
         expect(queuePromise).to.be.revertedWithCustomError(mocQueue, ERRORS.NOT_BUCKET);
     });

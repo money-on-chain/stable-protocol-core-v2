@@ -1166,6 +1166,19 @@ contract MocQueue is MocQueueExecFees {
     }
 
     /**
+     * @notice allows OperIdCount and firstOperId initialization
+     * @dev useful while migrating from and existing Operation Id count, initialize this
+     * values to avoid IDs duplications. Make sure the queue is paused so no operations
+     * can "front run" this assignment.
+     * @param operIdCount_ value to be assign to OperIdCount
+     * @param firstOperId_ value to be assign to firstOperId
+     */
+    function initOperId(uint256 operIdCount_, uint256 firstOperId_) external onlyAuthorizedChanger {
+        operIdCount = operIdCount_;
+        firstOperId = firstOperId_;
+    }
+
+    /**
      * @dev This empty reserved space is put in place to allow future versions to add new
      * variables without shifting down storage in the inheritance chain.
      * See https://docs.openzeppelin.com/contracts/4.x/upgradeable#storage_gaps
