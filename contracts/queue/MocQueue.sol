@@ -483,7 +483,6 @@ contract MocQueue is MocQueueExecFees {
         try bucket_.execMintTC(params) returns (uint256 _qACtotalNeeded, uint256, MocCore.FeeCalcs memory _feeCalcs) {
             _onDeferredTCMinted(operId_, params, _qACtotalNeeded, _feeCalcs);
         } catch (bytes memory returnData) {
-            // TODO: analyze if it's necessary to decode error params, returnData needs to be
             // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
             bytes4 errorSelector = bytes4(returnData);
             if (errorSelector == MocCommons.InsufficientQacSent.selector) {
@@ -530,7 +529,6 @@ contract MocQueue is MocQueueExecFees {
                 _onDeferredTCRedeemed(operId_, params, _qACRedeemed, _feeCalcs);
             } catch (bytes memory returnData) {
                 unlockFunds = true;
-                // TODO: analyze if it's necessary to decode error params, returnData needs to be
                 // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
                 bytes4 errorSelector = bytes4(returnData);
                 if (errorSelector == MocCommons.InsufficientTCtoRedeem.selector) {
@@ -581,7 +579,6 @@ contract MocQueue is MocQueueExecFees {
                 _onDeferredTPMinted(operId_, params, _qACtotalNeeded, _feeCalcs);
             } catch (bytes memory returnData) {
                 unlockFunds = true;
-                // TODO: analyze if it's necessary to decode error params, returnData needs to be
                 // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
                 bytes4 errorSelector = bytes4(returnData);
                 if (errorSelector == MocCommons.MaxFluxCapacitorOperationReached.selector) {
@@ -620,7 +617,6 @@ contract MocQueue is MocQueueExecFees {
         try bucket_.execRedeemTP(params) returns (uint256 _qACRedeemed, uint256, MocCore.FeeCalcs memory _feeCalcs) {
             _onDeferredTPRedeemed(operId_, params, _qACRedeemed, _feeCalcs);
         } catch (bytes memory returnData) {
-            // TODO: analyze if it's necessary to decode error params, returnData needs to be
             // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
             bytes4 errorSelector = bytes4(returnData);
             if (errorSelector == MocCommons.MaxFluxCapacitorOperationReached.selector) {
@@ -660,7 +656,6 @@ contract MocQueue is MocQueueExecFees {
         ) {
             _onDeferredTCandTPMinted(operId_, params, _qTcMinted, _qACtotalNeeded, _feeCalcs);
         } catch (bytes memory returnData) {
-            // TODO: analyze if it's necessary to decode error params, returnData needs to be
             // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
             bytes4 errorSelector = bytes4(returnData);
             if (errorSelector == MocCommons.MaxFluxCapacitorOperationReached.selector) {
@@ -708,7 +703,6 @@ contract MocQueue is MocQueueExecFees {
         ) {
             _onDeferredTCandTPRedeemed(operId_, params, _qTPRedeemed, _qACRedeemed, _feeCalcs);
         } catch (bytes memory returnData) {
-            // TODO: analyze if it's necessary to decode error params, returnData needs to be
             // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
             bytes4 errorSelector = bytes4(returnData);
             if (errorSelector == MocCommons.MaxFluxCapacitorOperationReached.selector) {
@@ -765,7 +759,6 @@ contract MocQueue is MocQueueExecFees {
                 _onDeferredTCforTPSwapped(operId_, params, qTPMinted, feeCalcs);
             } catch (bytes memory returnData) {
                 unlockFunds = true;
-                // TODO: analyze if it's necessary to decode error params, returnData needs to be
                 // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
                 bytes4 errorSelector = bytes4(returnData);
                 if (errorSelector == MocCommons.MaxFluxCapacitorOperationReached.selector) {
@@ -814,7 +807,6 @@ contract MocQueue is MocQueueExecFees {
         ) {
             _onDeferredTPforTCSwapped(operId_, params, qTCMinted, feeCalcs);
         } catch (bytes memory returnData) {
-            // TODO: analyze if it's necessary to decode error params, returnData needs to be
             // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
             bytes4 errorSelector = bytes4(returnData);
             if (errorSelector == MocCommons.MaxFluxCapacitorOperationReached.selector) {
@@ -872,7 +864,6 @@ contract MocQueue is MocQueueExecFees {
                 _onDeferredTPforTPSwapped(operId_, params, qTPMinted, feeCalcs);
             } catch (bytes memory returnData) {
                 unlockFunds = true;
-                // TODO: analyze if it's necessary to decode error params, returnData needs to be
                 // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
                 bytes4 errorSelector = bytes4(returnData);
                 if (errorSelector == MocCommons.InsufficientTPtoMint.selector) {
@@ -1172,6 +1163,19 @@ contract MocQueue is MocQueueExecFees {
     function registerBucket(MocOperations bucket_) external onlyAuthorizedChanger {
         if (address(mocOperations) != address(0)) revert BucketAlreadyRegistered();
         mocOperations = bucket_;
+    }
+
+    /**
+     * @notice allows OperIdCount and firstOperId initialization
+     * @dev useful while migrating from and existing Operation Id count, initialize this
+     * values to avoid IDs duplications. Make sure the queue is paused so no operations
+     * can "front run" this assignment.
+     * @param operIdCount_ value to be assign to OperIdCount
+     * @param firstOperId_ value to be assign to firstOperId
+     */
+    function initOperId(uint256 operIdCount_, uint256 firstOperId_) external onlyAuthorizedChanger {
+        operIdCount = operIdCount_;
+        firstOperId = firstOperId_;
     }
 
     /**

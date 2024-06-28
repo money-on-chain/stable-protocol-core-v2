@@ -63,6 +63,13 @@ timedDescribe("Feature: Verify all MocQueue config settings are protected by gov
         expect(await mocQueue.mocMultiCollateralGuard()).to.be.equal(otherUser);
       });
     });
+    describe(`WHEN initOperId is invoked`, () => {
+      it("THEN the new values are assigned", async function () {
+        await mocQueue.initOperId(43, 42);
+        expect(await mocQueue.operIdCount()).to.be.equal(43);
+        expect(await mocQueue.firstOperId()).to.be.equal(42);
+      });
+    });
   });
   describe("GIVEN the Governor has not authorized the change", () => {
     let expectRevertNotAuthorized: (it: any) => any;
@@ -83,6 +90,11 @@ timedDescribe("Feature: Verify all MocQueue config settings are protected by gov
     describe("WHEN setMocMultiCollateralGuard is invoked", () => {
       it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
         await expectRevertNotAuthorized(mocQueue.setMocMultiCollateralGuard(otherUser));
+      });
+    });
+    describe("WHEN initOperId is invoked", () => {
+      it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
+        await expectRevertNotAuthorized(mocQueue.initOperId(42, 42));
       });
     });
   });

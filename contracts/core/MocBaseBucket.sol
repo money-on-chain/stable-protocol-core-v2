@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: UNLICENSED
+/* solhint-disable max-states-count */
 pragma solidity 0.8.20;
 
 import { MocTC, IMocRC20 } from "../tokens/MocTC.sol";

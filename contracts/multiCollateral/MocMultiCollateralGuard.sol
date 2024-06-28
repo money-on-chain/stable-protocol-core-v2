@@ -372,6 +372,7 @@ contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
     }
 
     // @notice used to receive executions fee payment
+    /* solhint-disable-next-line no-empty-blocks */
     receive() external payable {}
 
     /**
