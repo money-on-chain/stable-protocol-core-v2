@@ -131,7 +131,6 @@ contract EchidnaMocQueueTester {
 
         // add a Pegged Token
         PeggedTokenParams memory peggedTokenParams = PeggedTokenParams({
-            tpTokenAddress: address(0),
             priceProviderAddress: address(0),
             tpCtarg: 5 * PRECISION,
             tpMintFee: (5 * PRECISION) / 100, // 5%
@@ -158,13 +157,12 @@ contract EchidnaMocQueueTester {
         MocRC20 tpToken = MocRC20(_deployProxy(address(new MocRC20())));
         // initialize Pegged Token
         tpToken.initialize("TPToken", "TP", address(mocCARC20), governor);
-        peggedTokenParams_.tpTokenAddress = address(tpToken);
         peggedTokenParams_.tpMintFee = peggedTokenParams_.tpMintFee % PRECISION;
         peggedTokenParams_.tpRedeemFee = peggedTokenParams_.tpRedeemFee % PRECISION;
         // price not 0
         price_++;
         peggedTokenParams_.priceProviderAddress = address(new PriceProviderMock(price_));
-        mocCARC20.addPeggedToken(peggedTokenParams_);
+        mocCARC20.addPeggedToken(tpToken, peggedTokenParams_);
     }
 
     function pokePrice(uint96 price_) public {

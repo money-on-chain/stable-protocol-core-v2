@@ -3,7 +3,13 @@ import { ethers, getNamedAccounts } from "hardhat";
 import { BigNumberish, BigNumber, Contract, ContractFactory, ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { fixtureDeployedMocCoinbase } from "../../coinbase/fixture";
-import { IChangeContract__factory, MocCACoinbase, MocCore, MocRC20 } from "../../../typechain";
+import {
+  IChangeContract__factory,
+  MocCACoinbase,
+  MocCARC20,
+  MocMultiCollateralGuard,
+  MocRC20,
+} from "../../../typechain";
 import {
   BURNER_ROLE,
   DEFAULT_ADMIN_ROLE,
@@ -20,14 +26,18 @@ import {
 } from "../../helpers/utils";
 import { assertPrec } from "../../helpers/assertHelper";
 
-export function deployChangerClosure(mocProxy: MocCore) {
+export function deployChangerClosure(
+  mocMultiCollateralGuard: MocMultiCollateralGuard,
+  buckets: MocCACoinbase[] | MocCARC20[],
+) {
   return async () => {
     const changerFactory = await ethers.getContractFactory("AddPeggedTokenChangerTemplate");
-    const governorAddress = await mocProxy.governor();
-    const mocPeggedToken = await deployPeggedToken({ adminAddress: mocProxy.address, governorAddress });
+    const governorAddress = await mocMultiCollateralGuard.governor();
+    const mocPeggedToken = await deployPeggedToken({ adminAddress: buckets[0].address, governorAddress });
     const priceProvider = await deployPriceProvider(pEth(1));
 
     const deployAddChanger = ({
+      overwriteBuckets,
       tpTokenAddress = mocPeggedToken.address,
       priceProviderAddress = priceProvider.address,
       tpCtarg = tpParamsDefault.ctarg,
@@ -36,6 +46,7 @@ export function deployChangerClosure(mocProxy: MocCore) {
       tpEma = tpParamsDefault.initialEma,
       tpEmaSf = tpParamsDefault.smoothingFactor,
     }: {
+      overwriteBuckets?: MocCACoinbase[] | MocCARC20[];
       tpTokenAddress?: Address;
       priceProviderAddress?: Address;
       tpCtarg?: BigNumberish;
@@ -44,15 +55,19 @@ export function deployChangerClosure(mocProxy: MocCore) {
       tpEma?: BigNumberish;
       tpEmaSf?: BigNumberish;
     } = {}) => {
-      return changerFactory.deploy(mocProxy.address, {
-        tpTokenAddress,
-        priceProviderAddress,
-        tpCtarg,
-        tpMintFee,
-        tpRedeemFee,
-        tpEma,
-        tpEmaSf,
-      });
+      const bucketsOverwrite = overwriteBuckets ? overwriteBuckets : buckets;
+      const paramsArray = bucketsOverwrite.map(bucket => ({
+        bucket: bucket.address,
+        peggedTokenParams: {
+          priceProviderAddress,
+          tpCtarg,
+          tpMintFee,
+          tpRedeemFee,
+          tpEma,
+          tpEmaSf,
+        },
+      }));
+      return changerFactory.deploy(mocMultiCollateralGuard.address, tpTokenAddress, paramsArray);
     };
     return { mocPeggedToken, priceProvider, deployAddChanger };
   };
@@ -60,6 +75,7 @@ export function deployChangerClosure(mocProxy: MocCore) {
 
 timedDescribe("Feature: Governance protected Pegged Token addition ", () => {
   let mocProxy: MocCACoinbase;
+  let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let governor: Contract;
   let changeContract: Contract;
   let mocPeggedToken: Contract;
@@ -69,13 +85,18 @@ timedDescribe("Feature: Governance protected Pegged Token addition ", () => {
   before(async () => {
     ({ deployer } = await getNamedAccounts());
     const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams);
-    ({ mocImpl: mocProxy } = await fixtureDeploy());
+    ({ mocImpl: mocProxy, mocMultiCollateralGuard } = await fixtureDeploy());
 
     // set a real governor
     governor = await deployAeropagusGovernor(deployer);
     await mocProxy.changeGovernor(governor.address);
+    await mocMultiCollateralGuard.changeGovernor(governor.address);
 
-    ({ deployAddChanger: deployChanger, mocPeggedToken, priceProvider } = await deployChangerClosure(mocProxy)());
+    ({
+      deployAddChanger: deployChanger,
+      mocPeggedToken,
+      priceProvider,
+    } = await deployChangerClosure(mocMultiCollateralGuard, [mocProxy])());
   });
   describe("WHEN trying to setup a Changer with invalid target coverage value", () => {
     it("THEN tx fails because target coverage is below ONE", async () => {
@@ -123,6 +144,18 @@ timedDescribe("Feature: Governance protected Pegged Token addition ", () => {
         await fakePeggedToken.grantRole(role, mocProxy.address);
         await fakePeggedToken.renounceRole(role, deployer);
       };
+    });
+    describe("WHEN mints some TPs before setting the Changer", () => {
+      it("THEN tx fails because TP total supply > 0", async () => {
+        await fakePeggedToken.mint(deployer, 1);
+        await transferRole(MINTER_ROLE);
+        await transferRole(BURNER_ROLE);
+        await transferRole(DEFAULT_ADMIN_ROLE);
+        await expect(deployChanger({ tpTokenAddress: fakePeggedToken.address })).to.be.revertedWithCustomError(
+          changer,
+          ERRORS.TP_TOTAL_SUPPLY_NOT_ZERO,
+        );
+      });
     });
     describe("WHEN trying to setup a Changer without transferring Minter role to MocCore", () => {
       it("THEN tx fails because MocCore hasn't got the Minter roles", async () => {
@@ -225,8 +258,7 @@ timedDescribe("Feature: Governance protected Pegged Token addition ", () => {
       it("THEN the new Pegged Token is added", async function () {
         await expect(execTx)
           .to.emit(mocProxy, "PeggedTokenChange")
-          .withArgs(tpParams.length, [
-            mocPeggedToken.address,
+          .withArgs(tpParams.length, mocPeggedToken.address, [
             priceProvider.address,
             tpParamsDefault.ctarg,
             tpParamsDefault.mintFee,

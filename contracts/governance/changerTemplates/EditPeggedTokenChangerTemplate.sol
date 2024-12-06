@@ -59,8 +59,6 @@ contract EditPeggedTokenChangerTemplate is IChangeContract, MocHelper, Ownable {
 
         // Only edits the priceProvider, all the other values are taken from the contracts itself
         peggedTokenParams = PeggedTokenParams(
-            // tpTokenAddress
-            address(tpToEdit),
             // priceProviderAddress
             priceProvider_,
             // Pegged Token target coverage [PREC]
@@ -90,7 +88,7 @@ contract EditPeggedTokenChangerTemplate is IChangeContract, MocHelper, Ownable {
      */
     function execute() external {
         if (paramSet != PARAMS_CHANGED) revert InvalidParamSetCount();
-        mocCore.editPeggedToken(peggedTokenParams);
+        mocCore.editPeggedToken(tpToEdit, peggedTokenParams);
         // Blocks re-execution
         paramSet++;
     }

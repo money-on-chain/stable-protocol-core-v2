@@ -174,12 +174,16 @@ export const fixtureDeployedMulticollateral = async (
 
 const bucket1TPsToAddCase1 = [
   {
+    index: 1,
+    params: { ...tpParams[1], price: tpParams[1].price.div(2) },
+  },
+  {
     index: 0,
     params: { ...tpParams[0], price: tpParams[0].price.div(2) },
   },
   {
-    index: 1,
-    params: { ...tpParams[1], price: tpParams[1].price.div(2) },
+    index: 2,
+    params: { ...tpParams[2], price: tpParams[2].price.div(2) },
   },
 ];
 const bucket2TPsToAddCase1 = [
@@ -190,6 +194,10 @@ const bucket2TPsToAddCase1 = [
   {
     index: 2,
     params: { ...tpParams[2], price: tpParams[2].price.div(3) },
+  },
+  {
+    index: 1,
+    params: { ...tpParams[1], price: tpParams[1].price.div(3) },
   },
 ];
 

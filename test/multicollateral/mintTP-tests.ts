@@ -34,7 +34,7 @@ timedDescribe("Feature: multicollateral mint Pegged Tokens", function () {
     },
   } = getNetworkDeployParams(hre);
 
-  describe("GIVEN 3 Moc implementations deployed with TP0 added on every buckets", function () {
+  describe("GIVEN 3 Moc implementations deployed with 3 TPs added on every buckets", function () {
     before(async function () {
       ({ alice, bob, charlie, vendor } = await getNamedAccounts());
       const mocContracts = await loadFixture(fixtureCase1);

@@ -16,15 +16,27 @@ import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
  */
 contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
     // ------- Custom Errors -------
-
-    error NoTPOnBaseBuckets();
+    error BucketAlreadyExists();
     // Failure on Executor payment address coinbase transfer
     error ExecutionFeePaymentFailed();
+
+    // ------- Events -------
+    event BucketAdded(uint256 newBucketIndex_, address indexed newBucket_);
+
+    // ------- Structs -------
+    struct BucketIndex {
+        // bucket index
+        uint256 index;
+        // true if bucket exists
+        bool exists;
+    }
 
     // ------- Storage -------
 
     // bucket index 0 is considered the base bucket and used to calculate the normalization factor
     MocOperations[] public buckets;
+    // bucket indexes
+    mapping(address => BucketIndex) public bucketIndex;
 
     // max amount of Operations that can be executed on a single batch,
     // gas restricted batch size to guarantee no gas limit failure
@@ -298,14 +310,14 @@ contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
      */
     function execute(address payable executionFeeRecipient_) external notPaused nonReentrant {
         uint256[] memory normalizationFactors = getNormalizationFactors();
-        uint256 bucketsIndex;
+        uint256 bucketsCounter;
         uint256 totalExecutionFee;
         uint256 remainingOperToExecute = maxOperPerBatch;
         uint256 bucketsLength = buckets.length;
-        while (bucketsIndex < bucketsLength && remainingOperToExecute > 0) {
+        while (bucketsCounter < bucketsLength && remainingOperToExecute > 0) {
             // use block.number as bucket index seed not to start always with the same bucket
-            uint256 bucketIndex = (block.number + bucketsIndex) % bucketsLength;
-            (uint256 executionFee, uint256 operExecuted) = MocQueue(buckets[bucketIndex].mocQueue()).execute(
+            uint256 iBucket = (block.number + bucketsCounter) % bucketsLength;
+            (uint256 executionFee, uint256 operExecuted) = MocQueue(buckets[iBucket].mocQueue()).execute(
                 msg.sender,
                 normalizationFactors,
                 remainingOperToExecute
@@ -313,7 +325,7 @@ contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
             unchecked {
                 totalExecutionFee += executionFee;
                 remainingOperToExecute -= operExecuted;
-                bucketsIndex += 1;
+                bucketsCounter += 1;
             }
         }
         if (totalExecutionFee > 0) {
@@ -336,19 +348,6 @@ contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
         return false;
     }
 
-    /**
-     * @notice validate if TP is already added to the base bucket, reverts if not
-     * @param tp_ Pegged Token address to add
-     */
-    function validatePeggedTokenToAdd(address tp_) external view {
-        // TODO: add this validation on the AddPeggedTokenChanger
-        MocOperations baseBucket = buckets[0];
-        if (address(baseBucket) != msg.sender) {
-            (, bool exists) = baseBucket.peggedTokenIndex(tp_);
-            if (!exists) revert NoTPOnBaseBuckets();
-        }
-    }
-
     // ------- Only Authorized Functions -------
 
     /**
@@ -359,7 +358,13 @@ contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
      *      TPs exists on base bucket (normalization precondition)
      */
     function addBucket(MocOperations bucket_) external onlyAuthorizedChanger {
+        if (bucketIndex[address(bucket_)].exists) revert BucketAlreadyExists();
+        uint256 newBucketIndex = uint256(buckets.length);
+        bucketIndex[address(bucket_)] = BucketIndex({ index: newBucketIndex, exists: true });
+
         buckets.push(bucket_);
+
+        emit BucketAdded(newBucketIndex, address(bucket_));
     }
 
     /**

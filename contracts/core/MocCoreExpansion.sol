@@ -28,45 +28,45 @@ contract MocCoreExpansion is MocCommons {
      *  This function is called by MocCore contract using it's context with delegate call
      *  Checks done there:
      *  -  onlyAuthorizedChanger: the caller must have governance authorization.
-     * @param peggedTokenParams_ params of Pegged Token to add
-     * @dev tpTokenAddress Pegged Token contract address to add
+     * @param tpToken_ Pegged Token contract to add
+     *  peggedTokenParams_ params of Pegged Token to add:
      *      priceProviderAddress Pegged Token price provider contract address
      *      tpCtarg Pegged Token target coverage [PREC]
      *      tpMintFee additional fee pct applied on mint [PREC]
      *      tpRedeemFee additional fee pct applied on redeem [PREC]
      *      tpEma initial Pegged Token exponential moving average [PREC]
      *      tpEmaSf Pegged Token smoothing factor [PREC]
+     * @dev Pegged Token should be added using the corresponding changer template, which
+     *      should guarantee that it is added on all the buckets(mandatory for multiCollateral)
      *
      *  Requirements:
      *
      *  - tpTokenAddress must be a MocRC20, with mint, burn roles already settled
      *  for this contract
      */
-    function addPeggedToken(PeggedTokenParams calldata peggedTokenParams_) external {
-        IMocRC20 tpToken = IMocRC20(peggedTokenParams_.tpTokenAddress);
-
+    function addPeggedToken(IMocRC20 tpToken_, PeggedTokenParams calldata peggedTokenParams_) external {
         IPriceProvider priceProvider = IPriceProvider(peggedTokenParams_.priceProviderAddress);
-        if (peggedTokenIndex[address(tpToken)].exists) revert PeggedTokenAlreadyAdded();
+        if (peggedTokenIndex[address(tpToken_)].exists) revert PeggedTokenAlreadyAdded();
         uint256 newTPindex = uint256(tpTokens.length);
-        peggedTokenIndex[address(tpToken)] = PeggedTokenIndex({ index: newTPindex, exists: true });
+        peggedTokenIndex[address(tpToken_)] = PeggedTokenIndex({ index: newTPindex, exists: true });
 
         // set Pegged Token address
-        tpTokens.push(tpToken);
+        tpTokens.push(tpToken_);
         // set peg container item
         pegContainer.push(PegContainerItem({ nTP: 0, priceProvider: priceProvider }));
         // set target coverage
         tpCtarg.push(peggedTokenParams_.tpCtarg);
         // set mint fee pct
-        tpMintFees[peggedTokenParams_.tpTokenAddress] = peggedTokenParams_.tpMintFee;
+        tpMintFees[address(tpToken_)] = peggedTokenParams_.tpMintFee;
         // set redeem fee pct
-        tpRedeemFees[peggedTokenParams_.tpTokenAddress] = peggedTokenParams_.tpRedeemFee;
+        tpRedeemFees[address(tpToken_)] = peggedTokenParams_.tpRedeemFee;
         // set EMA initial value and smoothing factor
         tpEma.push(EmaItem({ ema: peggedTokenParams_.tpEma, sf: peggedTokenParams_.tpEmaSf }));
         tpiou.push();
         // reverts if price provider is invalid
         pACtpLstop.push(_getPACtp(newTPindex));
         // emit the event
-        emit PeggedTokenChange(newTPindex, peggedTokenParams_);
+        emit PeggedTokenChange(newTPindex, address(tpToken_), peggedTokenParams_);
     }
 
     /**
@@ -75,8 +75,8 @@ contract MocCoreExpansion is MocCommons {
      *  This function is called by MocCore contract using it's context with delegate call
      *  Checks done there:
      *  -  onlyAuthorizedChanger: the caller must have governance authorization.
-     * @param peggedTokenParams_ params of Pegged Token to add
-     * @dev tpTokenAddress Pegged Token contract address to identify the token to edit
+     * @param tpToken_ Pegged Token contract to edit
+     *  peggedTokenParams_ params of Pegged Token to edit:
      *      priceProviderAddress Pegged Token price provider contract address
      *      tpCtarg Pegged Token target coverage [PREC]
      *      tpMintFee additional fee pct applied on mint [PREC]
@@ -88,8 +88,8 @@ contract MocCoreExpansion is MocCommons {
      *
      * - the tpTokenAddress must exists
      */
-    function editPeggedToken(PeggedTokenParams calldata peggedTokenParams_) external {
-        PeggedTokenIndex memory ptIndex = peggedTokenIndex[peggedTokenParams_.tpTokenAddress];
+    function editPeggedToken(IMocRC20 tpToken_, PeggedTokenParams calldata peggedTokenParams_) external {
+        PeggedTokenIndex memory ptIndex = peggedTokenIndex[address(tpToken_)];
         if (!ptIndex.exists) revert InvalidAddress();
         uint256 i = ptIndex.index;
         // if being edited, verifies it is a valid priceProvider
@@ -102,13 +102,13 @@ contract MocCoreExpansion is MocCommons {
         // set target coverage
         tpCtarg[i] = peggedTokenParams_.tpCtarg;
         // set mint fee pct
-        tpMintFees[peggedTokenParams_.tpTokenAddress] = peggedTokenParams_.tpMintFee;
+        tpMintFees[address(tpToken_)] = peggedTokenParams_.tpMintFee;
         // set redeem fee pct
-        tpRedeemFees[peggedTokenParams_.tpTokenAddress] = peggedTokenParams_.tpRedeemFee;
+        tpRedeemFees[address(tpToken_)] = peggedTokenParams_.tpRedeemFee;
         // set EMA initial value and smoothing factor
         tpEma[i].sf = peggedTokenParams_.tpEmaSf;
         // emit the event
-        emit PeggedTokenChange(i, peggedTokenParams_);
+        emit PeggedTokenChange(i, address(tpToken_), peggedTokenParams_);
     }
 
     /**

@@ -10,8 +10,6 @@ import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
 // ------- External Structs -------
 
 struct PeggedTokenParams {
-    // Pegged Token contract address to add
-    address tpTokenAddress;
     // priceProviderAddress Pegged Token price provider contract address
     address priceProviderAddress;
     // Pegged Token target coverage [PREC]
@@ -172,7 +170,7 @@ abstract contract MocCommons is MocEma {
         uint256 qTP_,
         uint256 qAC_
     );
-    event PeggedTokenChange(uint256 i_, PeggedTokenParams peggedTokenParams_);
+    event PeggedTokenChange(uint256 i_, address indexed tpTokenAddress_, PeggedTokenParams peggedTokenParams_);
 
     // ------- Initializer -------
 

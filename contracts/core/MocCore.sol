@@ -3,6 +3,7 @@ pragma solidity 0.8.20;
 
 import { MocCommons, PeggedTokenParams, MocVendors } from "./MocCommons.sol";
 import { MocCoreExpansion } from "./MocCoreExpansion.sol";
+import { IMocRC20 } from "../interfaces/IMocRC20.sol";
 import { Address } from "@openzeppelin/contracts/utils/Address.sol";
 import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
@@ -717,24 +718,31 @@ abstract contract MocCore is MocCommons {
      * @notice add a Pegged Token to the protocol
      * @dev Note that the ema value, should consider `nextEmaCalculation`
      *  This function is implemented in MocCoreExpansion but with this contract context
-     * @param peggedTokenParams_ params of Pegged Token to add
-     * @dev
-     *      tpTokenAddress Pegged Token contract address to add
+     *  @param tpToken_ Pegged Token contract to add
+     *  peggedTokenParams_ params of Pegged Token to add:
      *      priceProviderAddress Pegged Token price provider contract address
      *      tpCtarg Pegged Token target coverage [PREC]
      *      tpMintFee additional fee pct applied on mint [PREC]
      *      tpRedeemFee additional fee pct applied on redeem [PREC]
      *      tpEma initial Pegged Token exponential moving average [PREC]
      *      tpEmaSf Pegged Token smoothing factor [PREC]
+     * @dev Pegged Token should be added using the corresponding changer template, which
+     *      should guarantee that it is added on all the buckets(mandatory for multiCollateral)
      *
      *  Requirements:
      *
      * - the caller must have governance authorization.
-     * - tpTokenAddress must be a MocRC20, with mint, burn roles already settled
+     * - tpToken must be a MocRC20, with mint, burn roles already settled
      *  for this contract
      */
-    function addPeggedToken(PeggedTokenParams calldata peggedTokenParams_) external onlyAuthorizedChanger {
-        bytes memory payload = abi.encodeCall(MocCoreExpansion(mocCoreExpansion).addPeggedToken, (peggedTokenParams_));
+    function addPeggedToken(
+        IMocRC20 tpToken_,
+        PeggedTokenParams calldata peggedTokenParams_
+    ) external onlyAuthorizedChanger {
+        bytes memory payload = abi.encodeCall(
+            MocCoreExpansion(mocCoreExpansion).addPeggedToken,
+            (tpToken_, peggedTokenParams_)
+        );
         // slither-disable-next-line unused-return
         Address.functionDelegateCall(mocCoreExpansion, payload);
     }
@@ -743,9 +751,8 @@ abstract contract MocCore is MocCommons {
      * @notice modifies a Pegged Token of the protocol
      * @dev Note that the ema value, should consider `nextEmaCalculation`
      *  This function is implemented in MocCoreExpansion but with this contract context
-     * @param peggedTokenParams_ params of Pegged Token to add
-     * @dev
-     *      tpTokenAddress Pegged Token contract address to identify the token to edit
+     *  @param tpToken_ Pegged Token contract to edit
+     *  peggedTokenParams_ params of Pegged Token to edit:
      *      priceProviderAddress Pegged Token price provider contract address
      *      tpCtarg Pegged Token target coverage [PREC]
      *      tpMintFee additional fee pct applied on mint [PREC]
@@ -758,8 +765,14 @@ abstract contract MocCore is MocCommons {
      * - the caller must have governance authorization.
      * - the tpTokenAddress must exists
      */
-    function editPeggedToken(PeggedTokenParams calldata peggedTokenParams_) external onlyAuthorizedChanger {
-        bytes memory payload = abi.encodeCall(MocCoreExpansion(mocCoreExpansion).editPeggedToken, (peggedTokenParams_));
+    function editPeggedToken(
+        IMocRC20 tpToken_,
+        PeggedTokenParams calldata peggedTokenParams_
+    ) external onlyAuthorizedChanger {
+        bytes memory payload = abi.encodeCall(
+            MocCoreExpansion(mocCoreExpansion).editPeggedToken,
+            (tpToken_, peggedTokenParams_)
+        );
         // slither-disable-next-line unused-return
         Address.functionDelegateCall(mocCoreExpansion, payload);
     }

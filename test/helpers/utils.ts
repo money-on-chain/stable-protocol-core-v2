@@ -7,7 +7,6 @@ import { Address } from "hardhat-deploy/types";
 import { loadFixture, mineUpTo } from "@nomicfoundation/hardhat-network-helpers";
 import {
   ERC20Mock,
-  MocCore,
   MocRC20,
   MocRC20__factory,
   MocTC,
@@ -20,11 +19,12 @@ import {
   MocCARC20__factory,
   MocCARC20,
   CommissionSplitter__factory,
+  MocCACoinbase,
 } from "../../typechain";
 import { IGovernor } from "../../typechain/contracts/interfaces/IGovernor";
 import { IGovernor__factory } from "../../typechain/factories/contracts/interfaces/IGovernor__factory";
 import GovernorCompiled from "../governance/aeropagusImports/Governor.json";
-import { BURNER_ROLE, CONSTANTS, MINTER_ROLE } from "../../scripts/utils";
+import { BURNER_ROLE, CONSTANTS, DEFAULT_ADMIN_ROLE, MINTER_ROLE } from "../../scripts/utils";
 import { MoCRC20Contracts } from "../rc20/fixture";
 import { MoCCoinbaseContracts } from "../coinbase/fixture";
 import { getNetworkDeployParams, getGovernorAddresses } from "./utils";
@@ -382,7 +382,7 @@ const getTPparams = ({
 };
 
 export async function deployAndAddPeggedToken(
-  mocImpl: MocCore,
+  mocImpl: MocCARC20 | MocCACoinbase,
   tpParams?: any,
   mocPeggedTokenToAdd?: MocRC20,
   assignRoles: boolean = true,
@@ -392,8 +392,7 @@ export async function deployAndAddPeggedToken(
   const mocPeggedToken = mocPeggedTokenToAdd || (await deployPeggedToken({ adminAddress: deployer, governorAddress }));
   const params = tpParams ? getTPparams(tpParams) : getTPparams({});
   const priceProvider = await deployPriceProvider(params.price);
-  await mocImpl.addPeggedToken({
-    tpTokenAddress: mocPeggedToken.address,
+  await mocImpl.addPeggedToken(mocPeggedToken.address, {
     priceProviderAddress: priceProvider.address,
     tpCtarg: params.ctarg,
     tpMintFee: params.mintFee,
@@ -403,6 +402,7 @@ export async function deployAndAddPeggedToken(
   });
   // conditional as Role granting is only possible with mock governor
   if (assignRoles) {
+    await mocPeggedToken.grantRole(DEFAULT_ADMIN_ROLE, mocImpl.address);
     await mocPeggedToken.grantRole(MINTER_ROLE, mocImpl.address);
     await mocPeggedToken.grantRole(BURNER_ROLE, mocImpl.address);
   }
@@ -410,7 +410,7 @@ export async function deployAndAddPeggedToken(
 }
 
 export async function deployAndAddPeggedTokens(
-  mocImpl: MocCore,
+  mocImpl: MocCARC20 | MocCACoinbase,
   amountPegTokens: number,
   tpParams?: any[],
   mocPeggedTokenToAdd?: MocRC20[],
@@ -511,9 +511,14 @@ export const ERRORS = {
   BUCKET_ALREADY_REGISTERED: "BucketAlreadyRegistered",
   ONLY_QUEUE: "OnlyQueue",
   NOT_BUCKET: "NotMocBucket",
+  TP_AMOUNT_UNEQUAL_LENGTH: "TpAmountUnequalLength",
   TP_NOT_IN_BASE_BUCKET: "TpNotInBaseBucket",
+  TP_TOTAL_SUPPLY_NOT_ZERO: "TPTotalSupplyNotZero",
   BUCKET_ALREADY_EXISTS: "BucketAlreadyExists",
   INCOMPATIBLE_BUCKET: "IncompatibleBucket",
+  UNEQUAL_LENGTH: "UnequalLength",
+  BUCKET_DOES_NOT_EXIST: "BucketDoesNotExist",
+  BUCKET_PARAM_DUPLICATED: "BucketParamDuplicated",
 };
 
 const getSelectorFor = (error: string) => ethers.utils.hexDataSlice(ethers.utils.id(error), 0, 4);

@@ -13,10 +13,11 @@ import { MocOperations, MocMultiCollateralGuard, MocQueue } from "../../multiCol
 contract AddBucketChangerTemplate is IChangeContract {
     bytes32 private constant MINTER_ROLE = keccak256("MINTER_ROLE");
     bytes32 private constant BURNER_ROLE = keccak256("BURNER_ROLE");
+    bytes32 private constant DEFAULT_ADMIN_ROLE = 0x00;
 
+    error TpAmountUnequalLength();
     error TpNotInBaseBucket(address tp_);
     error IncompatibleBucket();
-    error BucketAlreadyExists();
 
     // ------- Storage -------
 
@@ -31,6 +32,9 @@ contract AddBucketChangerTemplate is IChangeContract {
     constructor(MocMultiCollateralGuard mocMultiCollateralGuard_, MocOperations bucket_) {
         mocMultiCollateralGuard = mocMultiCollateralGuard_;
         bucket = bucket_;
+
+        // validate changer conditions. Reverts if something is wrong
+        validateChanger(mocMultiCollateralGuard_, bucket_);
     }
 
     /**
@@ -39,34 +43,52 @@ contract AddBucketChangerTemplate is IChangeContract {
      * because it is not its responsibility in the current architecture
      */
     function execute() external {
-        // New bucket queue needs to be paused
-        if (!MocQueue(bucket.mocQueue()).paused()) revert IncompatibleBucket();
-        // New bucket must be empty, no TC minted
-        if (bucket.nTCcb() != 0) revert IncompatibleBucket();
-        // New bucket needs to share same governor
-        if (mocMultiCollateralGuard.governor() != bucket.governor()) revert IncompatibleBucket();
-        // New bucket queue, must be assigned to the given multiCollateralGuard
-        if (MocQueue(bucket.mocQueue()).mocMultiCollateralGuard() != mocMultiCollateralGuard) {
-            revert IncompatibleBucket();
-        }
-        // Every new Bucket TP, needs to be present on base Bucket
-        MocOperations baseBucket = mocMultiCollateralGuard.buckets(0);
+        // validate changer conditions. Reverts if something is wrong
+        validateChanger(mocMultiCollateralGuard, bucket);
+
         for (uint256 i = 0; i < bucket.getTpAmount(); i++) {
             MocRC20 tpi = MocRC20(address(bucket.tpTokens(i)));
-            (, bool exists) = baseBucket.peggedTokenIndex(address(tpi));
-            if (!exists) revert TpNotInBaseBucket(address(tpi));
             // Now the new bucket will be able to mint and redeem this Pegged Token
             tpi.grantRole(MINTER_ROLE, address(bucket));
             tpi.grantRole(BURNER_ROLE, address(bucket));
         }
-        // Bucket cannot be duplicated
-        for (uint256 j = 0; j < mocMultiCollateralGuard.getBucketAmount(); j++) {
-            if (mocMultiCollateralGuard.buckets(j) == bucket) revert BucketAlreadyExists();
-        }
+
         mocMultiCollateralGuard.addBucket(bucket);
+        MocOperations baseBucket = mocMultiCollateralGuard.buckets(0);
         // temporarily switch pausers to be able to unpause
         MocQueue(bucket.mocQueue()).setPauser(address(this));
         MocQueue(bucket.mocQueue()).unpause();
         MocQueue(bucket.mocQueue()).setPauser(baseBucket.pauser());
+    }
+
+    /**
+     * @notice validate changer conditions. Reverts if something is wrong
+     * @param mocMultiCollateralGuard_ Address of the MocMultiCollateralGuard contract
+     *  peggedToken_ Pegged Token to add
+     * @param bucket_ Address of the bucket to be added
+     */
+    function validateChanger(MocMultiCollateralGuard mocMultiCollateralGuard_, MocOperations bucket_) public {
+        // New bucket must be empty, no TC minted
+        if (bucket_.nTCcb() != 0) revert IncompatibleBucket();
+        // New bucket needs to share same governor
+        if (mocMultiCollateralGuard_.governor() != bucket_.governor()) revert IncompatibleBucket();
+        // New bucket queue needs to share same governor
+        if (mocMultiCollateralGuard_.governor() != MocQueue(bucket.mocQueue()).governor()) revert IncompatibleBucket();
+        // New bucket queue, must be assigned to the given multiCollateralGuard
+        if (MocQueue(bucket_.mocQueue()).mocMultiCollateralGuard() != mocMultiCollateralGuard_)
+            revert IncompatibleBucket();
+        // New bucket queue needs to be paused
+        if (!MocQueue(bucket.mocQueue()).paused()) revert IncompatibleBucket();
+        // New bucket queue needs to be empty
+        if (!MocQueue(bucket.mocQueue()).isEmpty()) revert IncompatibleBucket();
+
+        MocOperations baseBucket = mocMultiCollateralGuard.buckets(0);
+        // Every new Bucket TP, needs to be present on base Bucket
+        if (baseBucket.getTpAmount() != bucket.getTpAmount()) revert TpAmountUnequalLength();
+        for (uint256 i = 0; i < bucket.getTpAmount(); i++) {
+            MocRC20 tpi = MocRC20(address(bucket.tpTokens(i)));
+            (, bool exists) = baseBucket.peggedTokenIndex(address(tpi));
+            if (!exists) revert TpNotInBaseBucket(address(tpi));
+        }
     }
 }

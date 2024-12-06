@@ -28,8 +28,7 @@ timedDescribe("Feature: MocCARC20 edit Pegged Token", function () {
       tpEma?: BigNumberish;
       tpEmaSf?: BigNumberish;
     } = {}) => {
-      return mocCARC20.editPeggedToken({
-        tpTokenAddress,
+      return mocCARC20.editPeggedToken(tpTokenAddress, {
         priceProviderAddress,
         tpCtarg,
         tpMintFee,
@@ -78,8 +77,7 @@ timedDescribe("Feature: MocCARC20 edit Pegged Token", function () {
         tx = await mocEditPeggedToken(mocImpl)(editParams);
       });
       it("THEN a PeggedTokenChange event is emitted", async () => {
-        await expect(tx).to.emit(mocImpl, "PeggedTokenChange").withArgs(0, [
-          mocPeggedTokens[0].address,
+        await expect(tx).to.emit(mocImpl, "PeggedTokenChange").withArgs(0, mocPeggedTokens[0].address, [
           priceProviders[1].address,
           editParams.tpCtarg,
           editParams.tpMintFee,

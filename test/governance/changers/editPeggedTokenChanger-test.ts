@@ -8,6 +8,7 @@ import {
   EditPeggedTokenChangerTemplate__factory,
   IChangeContract__factory,
   MocCACoinbase,
+  MocMultiCollateralGuard,
   MocRC20,
   PriceProviderMock,
 } from "../../../typechain";
@@ -24,6 +25,7 @@ import { deployChangerClosure } from "./addPeggedTokenChanger-test";
 
 timedDescribe("Feature: Governance protected Pegged Token edition ", () => {
   let mocProxy: MocCACoinbase;
+  let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let governor: Contract;
   let changeContract: EditPeggedTokenChangerTemplate;
   let mocPeggedToken: MocRC20;
@@ -34,14 +36,17 @@ timedDescribe("Feature: Governance protected Pegged Token edition ", () => {
   before(async () => {
     const { deployer } = await getNamedAccounts();
     const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams);
-    ({ mocImpl: mocProxy } = await fixtureDeploy());
+    ({ mocImpl: mocProxy, mocMultiCollateralGuard } = await fixtureDeploy());
 
     // set a real governor
     governor = await deployAeropagusGovernor(deployer);
     await mocProxy.changeGovernor(governor.address);
+    await mocMultiCollateralGuard.changeGovernor(governor.address);
 
     let deployAddChanger: any;
-    ({ deployAddChanger, mocPeggedToken, priceProvider } = await deployChangerClosure(mocProxy)());
+    ({ deployAddChanger, mocPeggedToken, priceProvider } = await deployChangerClosure(mocMultiCollateralGuard, [
+      mocProxy,
+    ])());
     const addChangerContract = await deployAddChanger();
     governor.executeChange(addChangerContract.address);
 
@@ -106,15 +111,16 @@ timedDescribe("Feature: Governance protected Pegged Token edition ", () => {
           execTx = await governor.executeChange(changeContract.address);
         });
         it("THEN only the Pegged Token Price Provider is changed", async function () {
-          await expect(execTx).to.emit(mocProxy, "PeggedTokenChange").withArgs(tpParams.length, [
-            mocPeggedToken.address,
-            newPriceProvider.address, // <---- New Price Provider
-            tpParamsDefault.ctarg,
-            tpParamsDefault.mintFee,
-            tpParamsDefault.redeemFee,
-            0, // Initial Emma is not set
-            tpParamsDefault.smoothingFactor,
-          ]);
+          await expect(execTx)
+            .to.emit(mocProxy, "PeggedTokenChange")
+            .withArgs(tpParams.length, mocPeggedToken.address, [
+              newPriceProvider.address, // <---- New Price Provider
+              tpParamsDefault.ctarg,
+              tpParamsDefault.mintFee,
+              tpParamsDefault.redeemFee,
+              0, // Initial Emma is not set
+              tpParamsDefault.smoothingFactor,
+            ]);
         });
         it("THEN getPACtp returns the new price", async function () {
           assertPrec(42, await mocProxy.getPACtp(mocPeggedToken.address));

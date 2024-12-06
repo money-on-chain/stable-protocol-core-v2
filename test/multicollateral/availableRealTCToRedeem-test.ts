@@ -33,7 +33,7 @@ timedDescribe("Feature: multicollateral real TC available to redeem", function (
         "Insufficient tc to redeem",
       );
 
-  describe("GIVEN 2 Moc implementations deployed with TP0 added on both buckets", function () {
+  describe("GIVEN 2 Moc implementations deployed with 3 TPs added on every buckets", function () {
     async function fixture() {
       return fixtureDeployedMulticollateral(1, tpParams);
     }
