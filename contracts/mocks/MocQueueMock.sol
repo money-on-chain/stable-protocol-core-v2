@@ -11,19 +11,14 @@ import { UpgradableMock } from "./upgradeability/MocUpgradeMocks.sol";
 contract MocQueueMock is MocQueue, UpgradableMock {
     error LowCoverage(uint256 cglb_, uint256 covThrld_);
 
-    function _executeMintTC(MocOperations bucket_, uint256 operId_) internal override returns (bool executed) {
+    function _executeMintTC(MocOperations bucket_, uint256 operId_) internal override {
         MocCore.MintTCParams memory params = operationsMintTC[operId_];
         delete operationsMintTC[operId_];
         (uint256 _qACtotalNeeded, , MocCore.FeeCalcs memory _feeCalcs) = bucket_.execMintTC(params);
         _onDeferredTCMinted(operId_, params, _qACtotalNeeded, _feeCalcs);
-        return true;
     }
 
-    function _executeRedeemTC(
-        MocOperations bucket_,
-        uint256 operId_,
-        uint256[] memory normFactors_
-    ) internal override returns (bool executed) {
+    function _executeRedeemTC(MocOperations bucket_, uint256 operId_, uint256[] memory normFactors_) internal override {
         MocCore.RedeemTCParams memory params = operationsRedeemTC[operId_];
         delete operationsRedeemTC[operId_];
         uint256 combinedCglb = mocMultiCollateralGuard.calcCombinedCglb(normFactors_);
@@ -35,14 +30,9 @@ contract MocQueueMock is MocQueue, UpgradableMock {
             mocMultiCollateralGuard.calcRealTCAvailableToRedeem(bucket_, normFactors_)
         );
         _onDeferredTCRedeemed(operId_, params, _qACRedeemed, _feeCalcs);
-        return true;
     }
 
-    function _executeMintTP(
-        MocOperations bucket_,
-        uint256 operId_,
-        uint256[] memory normFactors_
-    ) internal override returns (bool executed) {
+    function _executeMintTP(MocOperations bucket_, uint256 operId_, uint256[] memory normFactors_) internal override {
         MocCore.MintTPParams memory params = operationsMintTP[operId_];
         delete operationsMintTP[operId_];
         uint256 combinedCglb = mocMultiCollateralGuard.calcCombinedCglb(normFactors_);
@@ -54,32 +44,29 @@ contract MocQueueMock is MocQueue, UpgradableMock {
             mocMultiCollateralGuard.getRealTPAvailableToMint(bucket_, params.tp)
         );
         _onDeferredTPMinted(operId_, params, _qACtotalNeeded, _feeCalcs);
-        return true;
     }
 
-    function _executeRedeemTP(MocOperations bucket_, uint256 operId_) internal override returns (bool executed) {
+    function _executeRedeemTP(MocOperations bucket_, uint256 operId_) internal override {
         MocCore.RedeemTPParams memory params = operationsRedeemTP[operId_];
         delete operationsRedeemTP[operId_];
         (uint256 _qACRedeemed, , MocCore.FeeCalcs memory _feeCalcs) = bucket_.execRedeemTP(params);
         _onDeferredTPRedeemed(operId_, params, _qACRedeemed, _feeCalcs);
-        return true;
     }
 
-    function _executeMintTCandTP(MocOperations bucket_, uint256 operId_) internal override returns (bool executed) {
+    function _executeMintTCandTP(MocOperations bucket_, uint256 operId_) internal override {
         MocCore.MintTCandTPParams memory params = operationsMintTCandTP[operId_];
         delete operationsMintTCandTP[operId_];
         (uint256 _qACtotalNeeded, uint256 _qTPMinted, , MocCore.FeeCalcs memory _feeCalcs) = bucket_.execMintTCandTP(
             params
         );
         _onDeferredTCandTPMinted(operId_, params, _qTPMinted, _qACtotalNeeded, _feeCalcs);
-        return true;
     }
 
     function _executeRedeemTCandTP(
         MocOperations bucket_,
         uint256 operId_,
         uint256[] memory normFactors_
-    ) internal override returns (bool executed) {
+    ) internal override {
         MocCore.RedeemTCandTPParams memory params = operationsRedeemTCandTP[operId_];
         delete operationsRedeemTCandTP[operId_];
         uint256 combinedCglb = mocMultiCollateralGuard.calcCombinedCglb(normFactors_);
@@ -90,14 +77,13 @@ contract MocQueueMock is MocQueue, UpgradableMock {
             combinedCtargemaCA
         );
         _onDeferredTCandTPRedeemed(operId_, params, _qTPRedeemed, _qACRedeemed, _feeCalcs);
-        return true;
     }
 
     function _executeSwapTCforTP(
         MocOperations bucket_,
         uint256 operId_,
         uint256[] memory normFactors_
-    ) internal override returns (bool executed) {
+    ) internal override {
         MocCore.SwapTCforTPParams memory params = operationsSwapTCforTP[operId_];
         delete operationsSwapTCforTP[operId_];
         uint256 combinedCglb = mocMultiCollateralGuard.calcCombinedCglb(normFactors_);
@@ -110,22 +96,20 @@ contract MocQueueMock is MocQueue, UpgradableMock {
             mocMultiCollateralGuard.getRealTPAvailableToMint(bucket_, params.tp)
         );
         _onDeferredTCforTPSwapped(operId_, params, qTPMinted, _feeCalcs);
-        return true;
     }
 
-    function _executeSwapTPforTC(MocOperations bucket_, uint256 operId_) internal override returns (bool executed) {
+    function _executeSwapTPforTC(MocOperations bucket_, uint256 operId_) internal override {
         MocCore.SwapTPforTCParams memory params = operationsSwapTPforTC[operId_];
         delete operationsSwapTPforTC[operId_];
         (, uint256 qTCMinted, , MocCore.FeeCalcs memory _feeCalcs) = bucket_.execSwapTPforTC(params);
         _onDeferredTPforTCSwapped(operId_, params, qTCMinted, _feeCalcs);
-        return true;
     }
 
     function _executeSwapTPforTP(
         MocOperations bucket_,
         uint256 operId_,
         uint256[] memory normFactors_
-    ) internal override returns (bool executed) {
+    ) internal override {
         MocCore.SwapTPforTPParams memory params = operationsSwapTPforTP[operId_];
         delete operationsSwapTPforTP[operId_];
         uint256 combinedCglb = mocMultiCollateralGuard.calcCombinedCglb(normFactors_);
@@ -139,7 +123,6 @@ contract MocQueueMock is MocQueue, UpgradableMock {
             ctargemaTPRelation
         );
         _onDeferredTPforTPSwapped(operId_, params, qTPMinted, _feeCalcs);
-        return true;
     }
 
     function getCustomMockValue() external view override returns (uint256) {
