@@ -30,10 +30,10 @@ timedDescribe("Feature: multicollateral liquidate validations", () => {
       mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], ...mocContracts });
       mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], ...mocContracts });
       mocFunctions[2] = await mocFunctionsRC20({ ...buckets[2], ...mocContracts });
-      tp0 = tps[0].address;
-      tp1 = tps[1].address;
-      mocCore0 = buckets[0].mocImpl.address;
-      mocCore1 = buckets[1].mocImpl.address;
+      tp0 = tps[0].target.toString();
+      tp1 = tps[1].target.toString();
+      mocCore0 = buckets[0].mocImpl.target.toString();
+      mocCore1 = buckets[1].mocImpl.target.toString();
 
       await Promise.all([
         // add collateral

@@ -2,7 +2,7 @@ import { ethers, getNamedAccounts } from "hardhat";
 import { anyValue } from "@nomicfoundation/hardhat-chai-matchers/withArgs";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Balance, ERRORS, ERROR_SELECTOR, pEth } from "../helpers/utils";
 import {
   MocCACoinbase,
@@ -34,7 +34,7 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
       await mocFunctions.mintTP({ i: 0, from: bob, qTP: 20 });
       await mocFunctions.mintTP({ i: 1, from: charlie, qTP: 10 });
       ({ mocImpl, mocCollateralToken, priceProviders, mocQueue, mocMultiCollateralGuard } = mocContracts);
-      tp1 = mocContracts.mocPeggedTokens[1].address;
+      tp1 = mocContracts.mocPeggedTokens[1].target.toString();
 
       await priceProviders[0].poke(pEth(0.1));
       await priceProviders[1].poke(pEth(0.1));
@@ -48,10 +48,9 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
       });
       describe("WHEN someone evaluates liquidation", function () {
         it("THEN it doesn't have any effect, as liquidation is disabled", async function () {
-          await expect(mocMultiCollateralGuard.execLiquidation(mocImpl.address, alice)).to.be.revertedWithCustomError(
-            mocMultiCollateralGuard,
-            ERRORS.LIQUIDATION_NOT_AVAILABLE,
-          );
+          await expect(
+            mocMultiCollateralGuard.execLiquidation(mocImpl.target.toString(), alice),
+          ).to.be.revertedWithCustomError(mocMultiCollateralGuard, ERRORS.LIQUIDATION_NOT_AVAILABLE);
         });
       });
       describe("WHEN alice tries to liquidate his TP", function () {
@@ -67,21 +66,20 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
           await mocImpl.setLiqEnabled(true);
           await mocFunctions.acTransfer({
             from: alice,
-            to: mocImpl.address,
+            to: mocImpl.target.toString(),
             amount: 1000,
           });
-          await expect(mocMultiCollateralGuard.execLiquidation(mocImpl.address, alice)).to.be.revertedWithCustomError(
-            mocMultiCollateralGuard,
-            ERRORS.LIQUIDATION_NOT_AVAILABLE,
-          );
+          await expect(
+            mocMultiCollateralGuard.execLiquidation(mocImpl.target.toString(), alice),
+          ).to.be.revertedWithCustomError(mocMultiCollateralGuard, ERRORS.LIQUIDATION_NOT_AVAILABLE);
         });
       });
       describe("WHEN liquidation is enabled, and then evaluated", function () {
-        let tx: ContractTransaction;
+        let tx: ContractTransactionResponse;
         before(async function () {
           await baseSetup();
           await mocImpl.setLiqEnabled(true);
-          tx = await mocMultiCollateralGuard.execLiquidation(mocImpl.address, alice);
+          tx = await mocMultiCollateralGuard.execLiquidation(mocImpl.target.toString(), alice);
 
           await priceProviders[0].poke(pEth(1));
           await priceProviders[1].poke(pEth(1));
@@ -184,23 +182,23 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
           it("THEN they receive the corresponding AC amount", async function () {
             // Alice, bob and Charlie contribution at 1:1
             const totalAC = 100 + 20 + 10;
-            const lckAC = 20 + 10;
-            const bobACShare = pEth(20 * totalAC).div(lckAC);
-            const charlieACShare = pEth(10 * totalAC).div(lckAC);
+            const lckAC = 20n + 10n;
+            const bobACShare = pEth(20 * totalAC) / lckAC;
+            const charlieACShare = pEth(10 * totalAC) / lckAC;
             const [bobActualAssetBalance, charlieActualAssetBalance, otherUserActualAssetBalance] = await Promise.all(
               [bob, charlie, otherUser].map(account => mocFunctions.assetBalanceOf(account)),
             );
-            const bobDiff = bobActualAssetBalance.sub(bobPrevAssetBalance);
-            const charlieDiff = charlieActualAssetBalance.sub(charliePrevAssetBalance);
-            const otherUserDiff = otherUserActualAssetBalance.sub(otherUserPrevAssetBalance);
+            const bobDiff = bobActualAssetBalance - bobPrevAssetBalance;
+            const charlieDiff = charlieActualAssetBalance - charliePrevAssetBalance;
+            const otherUserDiff = otherUserActualAssetBalance - otherUserPrevAssetBalance;
             // 1/14th of a reference value as tolerance
-            const tolerance = bobACShare.div(10e14).toNumber();
+            const tolerance = Number(bobACShare / BigInt(10e14));
             assertPrec(bobACShare, bobDiff, "Bob's Asset balance", tolerance);
             assertPrec(0, charlieDiff, "Charlies's Asset balance", tolerance);
             assertPrec(charlieACShare, otherUserDiff, "Charlies's Asset balance", tolerance);
           });
           it("THEN contract balance is zero", async function () {
-            assertPrec(0, await mocFunctions.acBalanceOf(mocImpl.address));
+            assertPrec(0, await mocFunctions.acBalanceOf(mocImpl.target.toString()));
           });
           describe("WHEN Bob tries to redeem again", async function () {
             it("THEN it fails as he has no TPs left", async function () {
@@ -222,7 +220,7 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
       await priceProviders[0].poke(pEth(0.1));
       await priceProviders[1].poke(pEth(0.1));
       await mocImpl.setLiqEnabled(true);
-      await mocMultiCollateralGuard.execLiquidation(mocImpl.address, alice);
+      await mocMultiCollateralGuard.execLiquidation(mocImpl.target.toString(), alice);
       // Reset prices to avoid Low coverage failures
       await priceProviders[0].poke(pEth(1));
       await priceProviders[1].poke(pEth(1));
@@ -241,7 +239,9 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
         });
         describe("WHEN queue is executed", function () {
           it("THEN Operations fails with Unhandled Error", async function () {
-            await expectLiquidatedEvent(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.address, alice));
+            await expectLiquidatedEvent(
+              mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString(), alice),
+            );
             // tokens are returned
             assertPrec(await mocImpl.qACLockedInPending(), 0);
           });
@@ -259,9 +259,11 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
         });
         describe("WHEN queue is executed", function () {
           it("THEN Operations fails with Unhandled Error", async function () {
-            await expectLiquidatedEvent(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.address, alice));
+            await expectLiquidatedEvent(
+              mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString(), alice),
+            );
             // tokens are returned
-            assertPrec(await mocFunctions.tcBalanceOf(mocImpl.address), 0);
+            assertPrec(await mocFunctions.tcBalanceOf(mocImpl.target.toString()), 0);
           });
         });
       });
@@ -277,7 +279,9 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
         });
         describe("WHEN queue is executed", function () {
           it("THEN Operations fails with Unhandled Error", async function () {
-            await expectLiquidatedEvent(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.address, alice));
+            await expectLiquidatedEvent(
+              mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString(), alice),
+            );
             // tokens are returned
             assertPrec(await mocImpl.qACLockedInPending(), 0);
           });
@@ -295,9 +299,11 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
         });
         describe("WHEN queue is executed", function () {
           it("THEN Operations fails with Unhandled Error", async function () {
-            await expectLiquidatedEvent(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.address, alice));
+            await expectLiquidatedEvent(
+              mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString(), alice),
+            );
             // tokens are returned
-            assertPrec(await mocFunctions.tpBalanceOf(0, mocImpl.address), 0);
+            assertPrec(await mocFunctions.tpBalanceOf(0, mocImpl.target.toString()), 0);
           });
         });
       });
@@ -313,9 +319,11 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
         });
         describe("WHEN queue is executed", function () {
           it("THEN Operations fails with Unhandled Error", async function () {
-            await expectLiquidatedEvent(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.address, alice));
+            await expectLiquidatedEvent(
+              mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString(), alice),
+            );
             // tokens are returned
-            assertPrec(await mocFunctions.tpBalanceOf(0, mocImpl.address), 0);
+            assertPrec(await mocFunctions.tpBalanceOf(0, mocImpl.target.toString()), 0);
           });
         });
       });
@@ -331,9 +339,11 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
         });
         describe("WHEN queue is executed", function () {
           it("THEN Operations fails with Unhandled Error", async function () {
-            await expectLiquidatedEvent(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.address, alice));
+            await expectLiquidatedEvent(
+              mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString(), alice),
+            );
             // tokens are returned
-            assertPrec(await mocFunctions.tpBalanceOf(0, mocImpl.address), 0);
+            assertPrec(await mocFunctions.tpBalanceOf(0, mocImpl.target.toString()), 0);
           });
         });
       });
@@ -349,9 +359,11 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
         });
         describe("WHEN queue is executed", function () {
           it("THEN Operations fails with Unhandled Error", async function () {
-            await expectLiquidatedEvent(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.address, alice));
+            await expectLiquidatedEvent(
+              mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString(), alice),
+            );
             // tokens are returned
-            assertPrec(await mocFunctions.tcBalanceOf(mocImpl.address), 0);
+            assertPrec(await mocFunctions.tcBalanceOf(mocImpl.target.toString()), 0);
           });
         });
       });
@@ -369,10 +381,12 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
         });
         describe("WHEN queue is executed", function () {
           it("THEN Operations fails with Unhandled Error", async function () {
-            await expectLiquidatedEvent(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.address, alice));
+            await expectLiquidatedEvent(
+              mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString(), alice),
+            );
             // tokens are returned
-            assertPrec(await mocFunctions.tcBalanceOf(mocImpl.address), 0);
-            assertPrec(await mocFunctions.tpBalanceOf(0, mocImpl.address), 0);
+            assertPrec(await mocFunctions.tcBalanceOf(mocImpl.target.toString()), 0);
+            assertPrec(await mocFunctions.tpBalanceOf(0, mocImpl.target.toString()), 0);
           });
         });
       });
@@ -388,7 +402,9 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
         });
         describe("WHEN queue is executed", function () {
           it("THEN Operations fails with Unhandled Error", async function () {
-            await expectLiquidatedEvent(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.address, alice));
+            await expectLiquidatedEvent(
+              mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString(), alice),
+            );
             // tokens are returned
             assertPrec(await mocImpl.qACLockedInPending(), 0);
           });

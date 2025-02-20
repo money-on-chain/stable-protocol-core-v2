@@ -1,12 +1,13 @@
 import { expect } from "chai";
 import { ethers, getNamedAccounts } from "hardhat";
-import { Contract, ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { fixtureDeployedMocCoinbase } from "../../coinbase/fixture";
 import { assertPrec } from "../../helpers/assertHelper";
 import {
   EditPeggedTokenChangerTemplate,
   EditPeggedTokenChangerTemplate__factory,
   IChangeContract__factory,
+  IGovernor,
   MocCACoinbase,
   MocMultiCollateralGuard,
   MocRC20,
@@ -26,7 +27,7 @@ import { deployChangerClosure } from "./addPeggedTokenChanger-test";
 timedDescribe("Feature: Governance protected Pegged Token edition ", () => {
   let mocProxy: MocCACoinbase;
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
-  let governor: Contract;
+  let governor: IGovernor;
   let changeContract: EditPeggedTokenChangerTemplate;
   let mocPeggedToken: MocRC20;
   let priceProvider: PriceProviderMock;
@@ -40,38 +41,36 @@ timedDescribe("Feature: Governance protected Pegged Token edition ", () => {
 
     // set a real governor
     governor = await deployAeropagusGovernor(deployer);
-    await mocProxy.changeGovernor(governor.address);
-    await mocMultiCollateralGuard.changeGovernor(governor.address);
+    await mocProxy.changeGovernor(governor.target.toString());
+    await mocMultiCollateralGuard.changeGovernor(governor.target.toString());
 
     let deployAddChanger: any;
     ({ deployAddChanger, mocPeggedToken, priceProvider } = await deployChangerClosure(mocMultiCollateralGuard, [
       mocProxy,
     ])());
     const addChangerContract = await deployAddChanger();
-    governor.executeChange(addChangerContract.address);
+    await governor.executeChange(addChangerContract.target.toString());
 
     changerFactory = await ethers.getContractFactory("EditPeggedTokenChangerTemplate");
   });
   describe("WHEN trying to setup an edit Changer with invalid token address value", () => {
     it("THEN tx fails because tp must be a member", async () => {
-      await expect(changerFactory.deploy(mocProxy.address, priceProvider.address)).to.be.revertedWithCustomError(
-        mocProxy,
-        ERRORS.INVALID_ADDRESS,
-      );
+      await expect(
+        changerFactory.deploy(mocProxy.target.toString(), priceProvider.target.toString()),
+      ).to.be.revertedWithCustomError(mocProxy, ERRORS.INVALID_ADDRESS);
     });
   });
 
   describe("GIVEN a Changer contract is set up to edit a Pegged Token", () => {
     beforeEach(async () => {
-      const deployedChanger = await changerFactory.deploy(mocProxy.address, mocPeggedToken.address);
-      changeContract = EditPeggedTokenChangerTemplate__factory.connect(
-        deployedChanger.address,
-        ethers.provider.getSigner(),
-      );
+      const deployedChanger = await changerFactory.deploy(mocProxy.target.toString(), mocPeggedToken.target.toString());
+      const [signer] = await ethers.getSigners();
+
+      changeContract = EditPeggedTokenChangerTemplate__factory.connect(deployedChanger.address, signer);
     });
     describe("WHEN the changer is executed", () => {
       it("THEN it fails as the param is not yet set", async function () {
-        await expect(governor.executeChange(changeContract.address)).to.be.revertedWithCustomError(
+        await expect(governor.executeChange(changeContract.target.toString())).to.be.revertedWithCustomError(
           changeContract,
           "InvalidParamSetCount",
         );
@@ -82,39 +81,39 @@ timedDescribe("Feature: Governance protected Pegged Token edition ", () => {
         newPriceProvider = await deployPriceProvider(pEth(1));
         const { alice } = await getNamedAccounts();
         await expect(
-          changeContract.connect(await ethers.getSigner(alice)).setPriceProvider(newPriceProvider.address),
+          changeContract.connect(await ethers.getSigner(alice)).setPriceProvider(newPriceProvider.target.toString()),
         ).to.be.revertedWith("Ownable: caller is not the owner");
       });
     });
     describe("GIVEN a new PriceProvider is set on the changer", () => {
       beforeEach(async () => {
         newPriceProvider = await deployPriceProvider(pEth(42));
-        await changeContract.setPriceProvider(newPriceProvider.address);
+        await changeContract.setPriceProvider(newPriceProvider.target.toString());
       });
       describe("WHEN deployer tries to set it again", () => {
         it("THEN it fails", async function () {
-          await expect(changeContract.setPriceProvider(newPriceProvider.address)).to.be.revertedWithCustomError(
-            changeContract,
-            "InvalidParamSetCount",
-          );
+          await expect(
+            changeContract.setPriceProvider(newPriceProvider.target.toString()),
+          ).to.be.revertedWithCustomError(changeContract, "InvalidParamSetCount");
         });
       });
       describe("WHEN an unauthorized account executes the changer", () => {
         it("THEN it fails", async function () {
-          const changerTemplate = IChangeContract__factory.connect(changeContract.address, ethers.provider.getSigner());
+          const [signer] = await ethers.getSigners();
+          const changerTemplate = IChangeContract__factory.connect(changeContract.target.toString(), signer);
           await expect(changerTemplate.execute()).to.be.revertedWithCustomError(mocProxy, ERRORS.NOT_AUTH_CHANGER);
         });
       });
       describe("WHEN a the governor executes the changer contract", () => {
-        let execTx: ContractTransaction;
+        let execTx: ContractTransactionResponse;
         beforeEach(async function () {
-          execTx = await governor.executeChange(changeContract.address);
+          execTx = await governor.executeChange(changeContract.target.toString());
         });
         it("THEN only the Pegged Token Price Provider is changed", async function () {
           await expect(execTx)
             .to.emit(mocProxy, "PeggedTokenChange")
-            .withArgs(tpParams.length, mocPeggedToken.address, [
-              newPriceProvider.address, // <---- New Price Provider
+            .withArgs(tpParams.length, mocPeggedToken.target.toString(), [
+              newPriceProvider.target.toString(), // <---- New Price Provider
               tpParamsDefault.ctarg,
               tpParamsDefault.mintFee,
               tpParamsDefault.redeemFee,
@@ -123,11 +122,11 @@ timedDescribe("Feature: Governance protected Pegged Token edition ", () => {
             ]);
         });
         it("THEN getPACtp returns the new price", async function () {
-          assertPrec(42, await mocProxy.getPACtp(mocPeggedToken.address));
+          assertPrec(42, await mocProxy.getPACtp(mocPeggedToken.target.toString()));
         });
         describe("AND the governor tries to execute it again", () => {
           it("THEN it fails", async function () {
-            await expect(governor.executeChange(changeContract.address)).to.be.revertedWithCustomError(
+            await expect(governor.executeChange(changeContract.target.toString())).to.be.revertedWithCustomError(
               changeContract,
               "InvalidParamSetCount",
             );

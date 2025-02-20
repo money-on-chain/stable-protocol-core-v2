@@ -41,11 +41,11 @@ timedDescribe("Feature: MocCARC20 initialization", function () {
 
     mocInit = mocInitialize(
       mocProxy,
-      mocCollateralToken.address,
-      mocCoreExpansion.address,
-      mocVendors.address,
-      mocQueue.address,
-      { acTokenAddress: collateralAsset.address },
+      mocCollateralToken.target.toString(),
+      mocCoreExpansion.target.toString(),
+      mocVendors.target.toString(),
+      mocQueue.target.toString(),
+      { acTokenAddress: collateralAsset.target.toString() },
     );
   });
   describe("GIVEN a MocCARC20 implementation deployed", () => {
@@ -57,18 +57,19 @@ timedDescribe("Feature: MocCARC20 initialization", function () {
     describe("WHEN initialize the moc implementation", async () => {
       let mocImplementation: MocCARC20;
       it("THEN tx fails because contract is already initialized", async () => {
+        const [signer] = await ethers.getSigners();
         mocImplementation = MocCARC20__factory.connect(
           (await deployments.get("MocCARC20Proxy")).implementation!,
-          ethers.provider.getSigner(),
+          signer,
         );
         await expect(
           mocInitialize(
             mocImplementation,
-            mocCollateralToken.address,
-            mocCoreExpansion.address,
-            mocVendors.address,
-            mocQueue.address,
-            { acTokenAddress: collateralAsset.address },
+            mocCollateralToken.target.toString(),
+            mocCoreExpansion.target.toString(),
+            mocVendors.target.toString(),
+            mocQueue.target.toString(),
+            { acTokenAddress: collateralAsset.target.toString() },
           )(),
         ).to.be.revertedWith(ERRORS.CONTRACT_INITIALIZED);
       });
@@ -76,7 +77,7 @@ timedDescribe("Feature: MocCARC20 initialization", function () {
     describe("WHEN initialize mocVendorsProxy again", async () => {
       it("THEN tx fails because contract is already initialized", async () => {
         await expect(
-          mocVendors.initialize(mocProxy.address, mocAddresses.governorAddress, mocAddresses.pauserAddress),
+          mocVendors.initialize(mocProxy.target.toString(), mocAddresses.governorAddress, mocAddresses.pauserAddress),
         ).to.be.revertedWith(ERRORS.CONTRACT_INITIALIZED);
       });
     });
@@ -86,7 +87,7 @@ timedDescribe("Feature: MocCARC20 initialization", function () {
           mocQueue.initialize(
             mocAddresses.governorAddress,
             mocAddresses.pauserAddress,
-            mocMultiCollateralGuard.address,
+            mocMultiCollateralGuard.target.toString(),
             queueParams.minOperWaitingBlk,
             queueParams.maxOperWaitingBlk,
             queueParams.execCostParams,
@@ -116,11 +117,11 @@ timedDescribe("Feature: MocCARC20 initialization", function () {
         const { mocImpl } = await fixtureDeployedMocCoinbase(0)();
         const mocInit = mocInitialize(
           mocImpl,
-          mocCollateralToken.address,
-          mocCoreExpansion.address,
-          mocVendors.address,
-          mocQueue.address,
-          { transferMaxGas: 0, coinbaseFailedTransferFallback: mocVendors.address },
+          mocCollateralToken.target.toString(),
+          mocCoreExpansion.target.toString(),
+          mocVendors.target.toString(),
+          mocQueue.target.toString(),
+          { transferMaxGas: 0n, coinbaseFailedTransferFallback: mocVendors.target.toString() },
         );
         await expect(mocInit()).to.be.revertedWith(ERRORS.CONTRACT_INITIALIZED);
       });

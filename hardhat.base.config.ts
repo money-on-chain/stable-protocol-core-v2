@@ -2,6 +2,8 @@ import "@nomiclabs/hardhat-solhint";
 import "@nomicfoundation/hardhat-toolbox";
 import "@openzeppelin/hardhat-upgrades";
 import "@typechain/hardhat";
+import "@nomicfoundation/hardhat-ethers";
+import "@nomicfoundation/hardhat-chai-matchers";
 import { resolve } from "path";
 import { config as dotenvConfig } from "dotenv";
 import "hardhat-contract-sizer";
@@ -11,7 +13,6 @@ import "hardhat-gas-reporter";
 import { removeConsoleLog } from "hardhat-preprocessor";
 import { HardhatUserConfig } from "hardhat/config";
 import { NetworkUserConfig } from "hardhat/types";
-import { BigNumber } from "ethers";
 import "solidity-coverage";
 import "hardhat-storage-layout";
 import "hardhat-erc1820";
@@ -20,10 +21,10 @@ import "hardhat-storage-layout-diff";
 
 dotenvConfig({ path: resolve(__dirname, "./.env") });
 
-const PCT_BASE = BigNumber.from((1e18).toString());
-const DAY_TIME_SPAN = 24 * 60 * 60;
-const WEEK_TIME_SPAN = DAY_TIME_SPAN * 7;
-const MONTH_TIME_SPAN = DAY_TIME_SPAN * 30;
+const PCT_BASE = BigInt(1e18);
+const DAY_TIME_SPAN = 24n * 60n * 60n;
+const WEEK_TIME_SPAN = DAY_TIME_SPAN * 7n;
+const MONTH_TIME_SPAN = DAY_TIME_SPAN * 30n;
 
 declare module "hardhat/types/config" {
   export interface HardhatNetworkUserConfig {
@@ -79,30 +80,30 @@ const createTestnetConfig = (network: keyof typeof chainIds): NetworkUserConfig 
 
 const baseDeployParams = {
   coreParams: {
-    protThrld: PCT_BASE.mul(2), // 2
-    liqThrld: PCT_BASE.mul(104).div(100), // 1.04
+    protThrld: PCT_BASE * 2n, // 2
+    liqThrld: (PCT_BASE * 104n) / 100n, // 1.04
     emaCalculationTimeSpan: DAY_TIME_SPAN,
-    successFee: PCT_BASE.mul(10).div(100), // 10%
-    appreciationFactor: PCT_BASE.mul(50).div(100), // 50%
-    tcInterestRate: PCT_BASE.mul(5).div(100000), // 0.005% : weekly 0.0025 / 365 * 7
+    successFee: PCT_BASE / 10n, // 10%
+    appreciationFactor: PCT_BASE / 2n, // 50%
+    tcInterestRate: (PCT_BASE * 5n) / 100000n, // 0.005% : weekly 0.0025 / 365 * 7
     tcInterestPaymentTimeSpan: WEEK_TIME_SPAN,
     decayTimeSpan: DAY_TIME_SPAN,
-    transferMaxGas: 3000,
+    transferMaxGas: 3000n,
     allowDifferentRecipient: true,
   },
   settlementParams: {
     settlementTimeSpan: MONTH_TIME_SPAN,
   },
   feeParams: {
-    feeRetainer: PCT_BASE.mul(0), // 0%
-    tcMintFee: PCT_BASE.mul(5).div(100), // 5%
-    tcRedeemFee: PCT_BASE.mul(5).div(100), // 5%
-    swapTPforTPFee: PCT_BASE.mul(1).div(100), // 1%
-    swapTPforTCFee: PCT_BASE.mul(1).div(100), // 1%
-    swapTCforTPFee: PCT_BASE.mul(1).div(100), // 1%
-    redeemTCandTPFee: PCT_BASE.mul(8).div(100), // 8%
-    mintTCandTPFee: PCT_BASE.mul(8).div(100), // 8%
-    feeTokenPct: PCT_BASE.mul(5).div(10), // 50%
+    feeRetainer: 0n, // 0%
+    tcMintFee: (PCT_BASE * 5n) / 100n, // 5%
+    tcRedeemFee: (PCT_BASE * 5n) / 100n, // 5%
+    swapTPforTPFee: (PCT_BASE * 1n) / 100n, // 1%
+    swapTPforTCFee: (PCT_BASE * 1n) / 100n, // 1%
+    swapTCforTPFee: (PCT_BASE * 1n) / 100n, // 1%
+    redeemTCandTPFee: (PCT_BASE * 8n) / 100n, // 8%
+    mintTCandTPFee: (PCT_BASE * 8n) / 100n, // 8%
+    feeTokenPct: PCT_BASE / 2n, // 50%
   },
   ctParams: {
     name: "CollateralToken",
@@ -122,32 +123,32 @@ const baseDeployParams = {
     coinbaseFailedTransferFallback: "0x28A00Af444928D689DDeC7B4d17c0E4a8C9D407f",
   },
   queueParams: {
-    minOperWaitingBlk: 1,
-    maxOperWaitingBlk: 2,
-    maxOperPerBatch: 15,
+    minOperWaitingBlk: 1n,
+    maxOperWaitingBlk: 2n,
+    maxOperPerBatch: 15n,
     useMaxLastPublicationBlock: true,
     execCostParams: {
-      tcMintExecCost: BigNumber.from("1000000"),
-      tcRedeemExecCost: BigNumber.from("1000001"),
-      tpMintExecCost: BigNumber.from("1000002"),
-      tpRedeemExecCost: BigNumber.from("1000003"),
-      mintTCandTPExecCost: BigNumber.from("2000000"),
-      redeemTCandTPExecCost: BigNumber.from("2000001"),
-      swapTPforTPExecCost: BigNumber.from("2000002"),
-      swapTPforTCExecCost: BigNumber.from("1000003"),
-      swapTCforTPExecCost: BigNumber.from("1000004"),
+      tcMintExecCost: 1000000n,
+      tcRedeemExecCost: 1000001n,
+      tpMintExecCost: 1000002n,
+      tpRedeemExecCost: 1000003n,
+      mintTCandTPExecCost: 2000000n,
+      redeemTCandTPExecCost: 2000001n,
+      swapTPforTPExecCost: 2000002n,
+      swapTPforTCExecCost: 1000003n,
+      swapTCforTPExecCost: 1000004n,
     },
   },
   liquidationParams: {
     swapRouterAddress: "",
     coinbaseRC20WrapperAddress: "",
-    microLiquidationExecCost: PCT_BASE.div(100), // 0.01 ether
-    liquidationExecCost: PCT_BASE.div(10), // 0.1 ether
+    microLiquidationExecCost: PCT_BASE / 100n, // 0.01 ether
+    liquidationExecCost: PCT_BASE / 10n, // 0.1 ether
     acCoinbasePriceProviderAddress: "",
     maxACtoSwapProviderAddress: "",
-    rtcThrld: PCT_BASE.mul(18).div(10), // 1.8
-    microLiquidationThrld: PCT_BASE.mul(13).div(10), // 1.3
-    penaltyRate: PCT_BASE.mul(7).div(1000), // 0.7%
+    rtcThrld: (PCT_BASE * 18n) / 10n, // 1.8
+    microLiquidationThrld: (PCT_BASE * 13n) / 10n, // 1.3
+    penaltyRate: (PCT_BASE * 7n) / 1000n, // 0.7%
   },
   gasLimit: 30000000, // high value to avoid coverage issue. https://github.com/NomicFoundation/hardhat/issues/3121
 };
@@ -160,11 +161,11 @@ const localDeployParams = {
         name: "tUSD",
         symbol: "tUSD",
         priceProvider: "", // if not provided a new FakePriceProvider with price = 1 will be deployed
-        ctarg: PCT_BASE.mul(55).div(10), // 5.5
-        mintFee: PCT_BASE.div(100), // 1%
-        redeemFee: PCT_BASE.div(100), // 1%
-        initialEma: PCT_BASE.mul(6790).div(100000), //0.06790
-        smoothingFactor: PCT_BASE.mul(1104).div(100000), // 0.01104
+        ctarg: (PCT_BASE * 55n) / 10n, // 5.5
+        mintFee: PCT_BASE / 100n, // 1%
+        redeemFee: PCT_BASE / 100n, // 1%
+        initialEma: (PCT_BASE * 6790n) / 100000n, //0.06790
+        smoothingFactor: (PCT_BASE * 1104n) / 100000n, // 0.01104
       },
     ],
   },
@@ -257,7 +258,7 @@ const config: HardhatUserConfig = {
   },
   typechain: {
     outDir: "typechain",
-    target: "ethers-v5",
+    target: "ethers-v6",
     alwaysGenerateOverloads: false,
   },
   gasReporter: {

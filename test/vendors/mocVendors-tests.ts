@@ -1,5 +1,5 @@
 import { getNamedAccounts, ethers } from "hardhat";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { expect } from "chai";
 import { pEth, timedDescribe, tpParams } from "../helpers/utils";
@@ -10,7 +10,7 @@ import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 let mocVendors: MocVendors;
 let vendor: Address;
 let vendorsGuardian: Address;
-let tx: ContractTransaction;
+let tx: ContractTransactionResponse;
 
 timedDescribe("Feature: MocCARC20 vendors", function () {
   describe("GIVEN a MocCARC20 implementation deployed", function () {

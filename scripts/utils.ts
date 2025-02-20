@@ -1,29 +1,28 @@
-import { Contract, ContractReceipt, ContractTransaction } from "ethers";
+import { ContractTransactionReceipt, ContractTransactionResponse } from "ethers";
 import { HardhatRuntimeEnvironment } from "hardhat/types/runtime";
 import { ethers } from "hardhat";
 import { Address } from "hardhat-deploy/types";
-import { BigNumber } from "@ethersproject/bignumber";
 import { DeployParameters, TPParams } from "./types";
 
 export const CONSTANTS = {
-  ZERO_ADDRESS: ethers.constants.AddressZero,
-  MAX_UINT256: ethers.constants.MaxUint256,
-  MAX_BALANCE: ethers.constants.MaxUint256.div((1e17).toString()),
-  PRECISION: BigNumber.from((1e18).toString()),
-  ONE: BigNumber.from((1e18).toString()),
-  SWAP_FEE: BigNumber.from(3000),
+  ZERO_ADDRESS: ethers.ZeroAddress,
+  MAX_UINT256: ethers.MaxUint256,
+  MAX_BALANCE: ethers.MaxUint256 / BigInt(1e17),
+  PRECISION: BigInt(1e18),
+  ONE: BigInt(1e18),
+  SWAP_FEE: 3000n,
 };
 
 export const DEFAULT_ADMIN_ROLE = "0x0000000000000000000000000000000000000000000000000000000000000000";
-export const MINTER_ROLE = ethers.utils.keccak256(ethers.utils.toUtf8Bytes("MINTER_ROLE"));
-export const BURNER_ROLE = ethers.utils.keccak256(ethers.utils.toUtf8Bytes("BURNER_ROLE"));
+export const MINTER_ROLE = ethers.keccak256(ethers.toUtf8Bytes("MINTER_ROLE"));
+export const BURNER_ROLE = ethers.keccak256(ethers.toUtf8Bytes("BURNER_ROLE"));
 
 export const noVendor = CONSTANTS.ZERO_ADDRESS;
 
 export const waitForTxConfirmation = async (
-  tx: Promise<ContractTransaction>,
+  tx: Promise<ContractTransactionResponse>,
   confirmations: number = 1,
-): Promise<ContractReceipt> => {
+): Promise<null | ContractTransactionReceipt> => {
   return (await tx).wait(confirmations);
 };
 
@@ -54,6 +53,7 @@ export const deployUUPSArtifact = async ({
       },
     };
   }
+
   const deployResult = await deploy(`${artifactBaseName}Proxy`, {
     contract,
     from: deployer,
@@ -237,7 +237,7 @@ export const addMissingPriceProviders = async ({
     if (!tpParam.priceProvider) {
       const tpPriceProvider = await deploy("PriceProviderMock", {
         from: deployer,
-        args: [ethers.utils.parseEther("1")],
+        args: [ethers.parseEther("1")],
         gasLimit,
       });
       tpParam.priceProvider = tpPriceProvider.address;
@@ -255,14 +255,14 @@ export const addPeggedTokens = async (
   const gasLimit = getNetworkDeployParams(hre).gasLimit;
   if (tpParams) {
     const { deployments } = hre;
+    const [signer] = await ethers.getSigners();
     for (let i = 0; i < tpParams.tpParams.length; i++) {
       const tpArtifact = tpParams.tpParams[i].artifact || "MocRC20";
       await deployUUPSArtifact({ hre, artifactBaseName: tpParams.tpParams[i].name, contract: tpArtifact });
       const mocRC20TP = await deployments.getOrNull(tpParams.tpParams[i].name + "Proxy");
       if (!mocRC20TP) throw new Error(`No ${tpParams.tpParams[i].name} deployed`);
 
-      const signer = ethers.provider.getSigner();
-      const mocRC20Proxy = (await ethers.getContractAt(tpArtifact, mocRC20TP.address, signer)) as Contract;
+      const mocRC20Proxy = await ethers.getContractAt("MocRC20", mocRC20TP.address, signer);
       console.log(`Initializing ${tpParams.tpParams[i].name} PeggedToken...`);
       await waitForTxConfirmation(
         mocRC20Proxy.initialize(
@@ -280,7 +280,7 @@ export const addPeggedTokens = async (
       await waitForTxConfirmation(
         mocCore.addPeggedToken(
           {
-            tpTokenAddress: mocRC20Proxy.address.toLowerCase(),
+            tpTokenAddress: mocRC20Proxy.target.toString(),
             priceProviderAddress: tpParams.tpParams[i].priceProvider,
             tpCtarg: tpParams.tpParams[i].ctarg,
             tpMintFee: tpParams.tpParams[i].mintFee,
@@ -305,7 +305,7 @@ export const deployCARC20 = async (
 ) => {
   const { deployments, getNamedAccounts } = hre;
   const { deployer } = await getNamedAccounts();
-  const signer = ethers.provider.getSigner();
+  const signer = await ethers.getSigner(deployer);
   const defaultDeployParams = getNetworkDeployParams(hre);
 
   const { tpParams, liquidationParams, gasLimit } = defaultDeployParams;
@@ -327,11 +327,11 @@ export const deployCARC20 = async (
     mocCARC20Variant,
     extraInitParams,
     defaultDeployParams,
-    collateralToken.address,
+    await collateralToken.getAddress(),
     deployedMocQueue.address,
   );
 
-  console.log("Delegating CT roles to Moc");
+  console.log("Delegating CT roles to Moc", mocCARC20.address);
   // Assign TC Roles, and renounce deployer ADMIN
   await waitForTxConfirmation(collateralToken.transferAllRoles(mocCARC20.address));
 
@@ -374,10 +374,10 @@ export const deployCARC20 = async (
       return deployedArtifact.address;
     };
     acCoinbasePriceProviderAddress = await deploy("ACCoinbasePriceProviderMock", "PriceProviderMock", [
-      ethers.utils.parseEther("1"),
+      ethers.parseEther("1"),
     ]);
     maxACtoSwapProviderAddress = await deploy("MaxACtoSwapProviderMock", "DataProviderMock", [
-      ethers.utils.parseEther("10000"), // 10k
+      ethers.parseEther("10000"), // 10k
     ]);
   }
 
@@ -447,7 +447,7 @@ export const deployCARC20With = async (
 
     feeTokenAddress = await deploy("FeeTokenMock", "ERC20Mock");
     feeTokenPriceProviderAddress = await deploy("FeeTokenPriceProviderMock", "PriceProviderMock", [
-      ethers.utils.parseEther("1"),
+      ethers.parseEther("1"),
     ]);
     maxAbsoluteOpProviderAddress = await deploy("MaxAbsoluteOpProviderMock", "DataProviderMock", [
       CONSTANTS.MAX_UINT256,

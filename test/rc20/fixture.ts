@@ -46,7 +46,7 @@ export const fixtureDeployedMocRC20 = memoizee(
   ): (() => Promise<MoCRC20Contracts>) => {
     return deployments.createFixture(async ({ ethers }) => {
       await deployments.fixture();
-      const signer = ethers.provider.getSigner();
+      const [signer] = await ethers.getSigners();
 
       const deployedMocContract = await deployments.getOrNull("MocCARC20Proxy");
       if (!deployedMocContract) throw new Error("No MocCARC20Proxy deployed.");
@@ -78,7 +78,10 @@ export const fixtureDeployedMocRC20 = memoizee(
           contractName: queueContract,
           mocMultiCollateralGuardAddress: deployedMocMultiCollateralGuard.address,
         });
-        await Promise.all([mocImpl.setMocQueue(mocQueue.address), mocQueue.registerBucket(mocImpl.address)]);
+        await Promise.all([
+          mocImpl.setMocQueue(mocQueue.target.toString()),
+          mocQueue.registerBucket(mocImpl.target.toString()),
+        ]);
       } else {
         mocQueue = MocQueue__factory.connect(await mocImpl.mocQueue(), signer);
       }

@@ -2,7 +2,7 @@ import { expect } from "chai";
 import hre, { getNamedAccounts, ethers } from "hardhat";
 import { anyValue } from "@nomicfoundation/hardhat-chai-matchers/withArgs";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { assertPrec } from "../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
@@ -17,7 +17,7 @@ timedDescribe("Feature: multicollateral swap Collateral Token for Pegged Token",
   let tps = new Array<any>(3);
   let alicePrevACBalance = new Array<Balance>(3);
   let feeFlowPrevACBalance = new Array<Balance>(3);
-  let executionTx: ContractTransaction;
+  let executionTx: ContractTransactionResponse;
   let feeToken: ERC20Mock;
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let alice: Address;
@@ -50,12 +50,12 @@ timedDescribe("Feature: multicollateral swap Collateral Token for Pegged Token",
 
       // add TPs to alice and charlie
       await Promise.all([
-        mocFunctions[0].mintTP({ tp: tps[0].address, from: alice, qTP: 23500, execute: false }), // 100 AC0
-        mocFunctions[1].mintTP({ tp: tps[1].address, from: alice, qTP: 525, execute: false }), // 200 AC1
-        mocFunctions[2].mintTP({ tp: tps[2].address, from: alice, qTP: 93458, execute: false }), // 300 AC2
-        mocFunctions[0].mintTP({ tp: tps[1].address, from: charlie, qTP: 525, execute: false }), // 100 AC0
-        mocFunctions[1].mintTP({ tp: tps[0].address, from: charlie, qTP: 23500, execute: false }), // 200 AC1
-        mocFunctions[2].mintTP({ tp: tps[0].address, from: charlie, qTP: 23500, execute: false }), // 300 AC2
+        mocFunctions[0].mintTP({ tp: tps[0].target.toString(), from: alice, qTP: 23500, execute: false }), // 100 AC0
+        mocFunctions[1].mintTP({ tp: tps[1].target.toString(), from: alice, qTP: 525, execute: false }), // 200 AC1
+        mocFunctions[2].mintTP({ tp: tps[2].target.toString(), from: alice, qTP: 93458, execute: false }), // 300 AC2
+        mocFunctions[0].mintTP({ tp: tps[1].target.toString(), from: charlie, qTP: 525, execute: false }), // 100 AC0
+        mocFunctions[1].mintTP({ tp: tps[0].target.toString(), from: charlie, qTP: 23500, execute: false }), // 200 AC1
+        mocFunctions[2].mintTP({ tp: tps[0].target.toString(), from: charlie, qTP: 23500, execute: false }), // 300 AC2
       ]);
       await mocFunctions[0].executeQueue();
 
@@ -63,7 +63,9 @@ timedDescribe("Feature: multicollateral swap Collateral Token for Pegged Token",
       // mint FeeToken to charlie
       await Promise.all([
         feeToken.mint(charlie, pEth(10000)),
-        ...buckets.map(bucket => feeToken.connect(charlieSigner).approve(bucket.mocImpl.address, pEth(10000))),
+        ...buckets.map(bucket =>
+          feeToken.connect(charlieSigner).approve(bucket.mocImpl.target.toString(), pEth(10000)),
+        ),
       ]);
 
       alicePrevACBalance = await Promise.all(mocFunctions.map(mocFunction => mocFunction.acBalanceOf(alice)));
@@ -73,12 +75,24 @@ timedDescribe("Feature: multicollateral swap Collateral Token for Pegged Token",
 
       enqueueOperations = async () => {
         await Promise.all([
-          mocFunctions[0].swapTCforTP({ tp: tps[0].address, from: alice, qTC: 100, execute: false }), // 100 AC0
-          mocFunctions[1].swapTCforTP({ tp: tps[1].address, from: alice, to: bob, qTC: 200, execute: false }), // 200 AC1
-          mocFunctions[2].swapTCforTP({ tp: tps[2].address, from: alice, qTC: 300, vendor, execute: false }), // 300 AC2
-          mocFunctions[0].swapTCforTP({ tp: tps[1].address, from: charlie, qTC: 100, execute: false }), // 100 AC0
-          mocFunctions[1].swapTCforTP({ tp: tps[0].address, from: charlie, to: bob, qTC: 200, execute: false }), // 200 AC1
-          mocFunctions[2].swapTCforTP({ tp: tps[0].address, from: charlie, qTC: 300, vendor, execute: false }), // 300 AC2
+          mocFunctions[0].swapTCforTP({ tp: tps[0].target.toString(), from: alice, qTC: 100, execute: false }), // 100 AC0
+          mocFunctions[1].swapTCforTP({ tp: tps[1].target.toString(), from: alice, to: bob, qTC: 200, execute: false }), // 200 AC1
+          mocFunctions[2].swapTCforTP({ tp: tps[2].target.toString(), from: alice, qTC: 300, vendor, execute: false }), // 300 AC2
+          mocFunctions[0].swapTCforTP({ tp: tps[1].target.toString(), from: charlie, qTC: 100, execute: false }), // 100 AC0
+          mocFunctions[1].swapTCforTP({
+            tp: tps[0].target.toString(),
+            from: charlie,
+            to: bob,
+            qTC: 200,
+            execute: false,
+          }), // 200 AC1
+          mocFunctions[2].swapTCforTP({
+            tp: tps[0].target.toString(),
+            from: charlie,
+            qTC: 300,
+            vendor,
+            execute: false,
+          }), // 300 AC2
         ]);
       };
     });
@@ -93,7 +107,7 @@ timedDescribe("Feature: multicollateral swap Collateral Token for Pegged Token",
                 });
                 describe("AND queue is executed", function () {
                   // execution fee are paid on Coinbase that is configured as Collateral on bucket 1
-                  const executionFeeOnAC1 = swapTCforTPExecCost.mul(3);
+                  const executionFeeOnAC1 = swapTCforTPExecCost * 3n;
                   before(async function () {
                     executionTx = await mocFunctions[0].executeQueue();
                   });
@@ -120,30 +134,30 @@ timedDescribe("Feature: multicollateral swap Collateral Token for Pegged Token",
                     assertPrec(1050, await tps[1].balanceOf(charlie));
                   });
                   it("THEN Moc Fee Flow balance increase 1 AC0 (1% qACFee)", async function () {
-                    const diff = (await mocFunctions[0].acBalanceOf(mocFeeFlowAddress)).sub(feeFlowPrevACBalance[0]);
+                    const diff = (await mocFunctions[0].acBalanceOf(mocFeeFlowAddress)) - feeFlowPrevACBalance[0];
                     assertPrec(1, diff);
                   });
                   it("THEN Moc Fee Flow balance increase 2 AC1 (2% qACFee)", async function () {
-                    const diff = (await mocFunctions[1].acBalanceOf(mocFeeFlowAddress)).sub(feeFlowPrevACBalance[1]);
+                    const diff = (await mocFunctions[1].acBalanceOf(mocFeeFlowAddress)) - feeFlowPrevACBalance[1];
                     assertPrec(2, diff);
                   });
                   it("THEN Moc Fee Flow balance increase 3 AC2 (1% qACFee)", async function () {
-                    const diff = (await mocFunctions[2].acBalanceOf(mocFeeFlowAddress)).sub(feeFlowPrevACBalance[2]);
+                    const diff = (await mocFunctions[2].acBalanceOf(mocFeeFlowAddress)) - feeFlowPrevACBalance[2];
                     assertPrec(3, diff);
                   });
                   it("THEN alice balance decrease 1 AC0 (1% qACFee)", async function () {
                     const aliceActualACBalance = await mocFunctions[0].acBalanceOf(alice);
-                    const diff = alicePrevACBalance[0].sub(aliceActualACBalance);
+                    const diff = alicePrevACBalance[0] - aliceActualACBalance;
                     assertPrec(1, diff);
                   });
                   it("THEN alice balance decrease 2 AC1 (1% qACFee)", async function () {
                     const aliceActualACBalance = await mocFunctions[1].acBalanceOf(alice);
-                    const diff = alicePrevACBalance[1].sub(aliceActualACBalance).sub(executionFeeOnAC1);
+                    const diff = alicePrevACBalance[1] - aliceActualACBalance - executionFeeOnAC1;
                     assertPrec(2, diff);
                   });
                   it("THEN alice balance decrease 33 AC2 (1% qACFee + 10% qACVendorMarkup)", async function () {
                     const aliceActualACBalance = await mocFunctions[2].acBalanceOf(alice);
-                    const diff = alicePrevACBalance[2].sub(aliceActualACBalance);
+                    const diff = alicePrevACBalance[2] - aliceActualACBalance;
                     assertPrec(33, diff);
                   });
                   it("THEN Moc Fee Flow Fee Token balance increase 3 ((100 + 200 + 300) * 1%) * 50%)", async function () {
@@ -163,7 +177,18 @@ timedDescribe("Feature: multicollateral swap Collateral Token for Pegged Token",
                     // qFeeToken: 0
                     // qACVendorMarkup: 0
                     // qFeeTokenVendorMarkup: 0
-                    const args = [tps[0].address, alice, alice, pEth(100), pEth(23500), pEth(1), 0, 0, 0, noVendor];
+                    const args = [
+                      tps[0].target.toString(),
+                      alice,
+                      alice,
+                      pEth(100),
+                      pEth(23500),
+                      pEth(1),
+                      0,
+                      0,
+                      0,
+                      noVendor,
+                    ];
                     await expect(executionTx)
                       .to.emit(buckets[0].mocQueue, "TCSwappedForTP")
                       .withArgs(...args, anyValue); // operID is not relevant here
@@ -178,7 +203,18 @@ timedDescribe("Feature: multicollateral swap Collateral Token for Pegged Token",
                     // qFeeToken: 0
                     // qACVendorMarkup: 0
                     // qFeeTokenVendorMarkup: 0
-                    const args = [tps[1].address, alice, bob, pEth(200), pEth(525), pEth(2), 0, 0, 0, noVendor];
+                    const args = [
+                      tps[1].target.toString(),
+                      alice,
+                      bob,
+                      pEth(200),
+                      pEth(525),
+                      pEth(2),
+                      0,
+                      0,
+                      0,
+                      noVendor,
+                    ];
                     await expect(executionTx)
                       .to.emit(buckets[1].mocQueue, "TCSwappedForTP")
                       .withArgs(...args, anyValue); // operID is not relevant here
@@ -194,7 +230,7 @@ timedDescribe("Feature: multicollateral swap Collateral Token for Pegged Token",
                     // qACVendorMarkup: 10% qAC
                     // qFeeTokenVendorMarkup: 0
                     const args = [
-                      tps[2].address,
+                      tps[2].target.toString(),
                       alice,
                       alice,
                       pEth(300),
@@ -219,7 +255,18 @@ timedDescribe("Feature: multicollateral swap Collateral Token for Pegged Token",
                     // qFeeToken: 0.5 (0.1% * 50%)
                     // qACVendorMarkup: 0
                     // qFeeTokenVendorMarkup: 0
-                    const args = [tps[1].address, charlie, charlie, pEth(100), pEth(525), 0, pEth(0.5), 0, 0, noVendor];
+                    const args = [
+                      tps[1].target.toString(),
+                      charlie,
+                      charlie,
+                      pEth(100),
+                      pEth(525),
+                      0,
+                      pEth(0.5),
+                      0,
+                      0,
+                      noVendor,
+                    ];
                     await expect(executionTx)
                       .to.emit(buckets[0].mocQueue, "TCSwappedForTP")
                       .withArgs(...args, anyValue); // operID is not relevant here
@@ -234,7 +281,18 @@ timedDescribe("Feature: multicollateral swap Collateral Token for Pegged Token",
                     // qFeeToken: 200 (0.1% * 50%)
                     // qACVendorMarkup: 0
                     // qFeeTokenVendorMarkup: 0
-                    const args = [tps[0].address, charlie, bob, pEth(200), pEth(23500), 0, pEth(1), 0, 0, noVendor];
+                    const args = [
+                      tps[0].target.toString(),
+                      charlie,
+                      bob,
+                      pEth(200),
+                      pEth(23500),
+                      0,
+                      pEth(1),
+                      0,
+                      0,
+                      noVendor,
+                    ];
                     await expect(executionTx)
                       .to.emit(buckets[1].mocQueue, "TCSwappedForTP")
                       .withArgs(...args, anyValue); // operID is not relevant here
@@ -250,7 +308,7 @@ timedDescribe("Feature: multicollateral swap Collateral Token for Pegged Token",
                     // qACVendorMarkup: 0
                     // qFeeTokenVendorMarkup: 300 * 10%
                     const args = [
-                      tps[0].address,
+                      tps[0].target.toString(),
                       charlie,
                       charlie,
                       pEth(300),
@@ -278,7 +336,7 @@ timedDescribe("Feature: multicollateral swap Collateral Token for Pegged Token",
     describe("AND TP0 price is updated on bucket 0 making its local coverage fall but the combined one is ok", function () {
       before(async function () {
         await enqueueOperations();
-        await mocFunctions[0].pokePrice(tps[0].address, 0.5);
+        await mocFunctions[0].pokePrice(tps[0].target.toString(), 0.5);
       });
       describe("AND queue is executed", function () {
         before(async function () {
@@ -300,7 +358,7 @@ timedDescribe("Feature: multicollateral swap Collateral Token for Pegged Token",
       before(async function () {
         aliceTCPrevBalances = await Promise.all(mocFunctions.map(mocFunction => mocFunction.tcBalanceOf(alice)));
         await enqueueOperations();
-        await Promise.all(mocFunctions.map(mocFunction => mocFunction.pokePrice(tps[0].address, 0.5)));
+        await Promise.all(mocFunctions.map(mocFunction => mocFunction.pokePrice(tps[0].target.toString(), 0.5)));
       });
       describe("AND queue is executed", function () {
         before(async function () {

@@ -1,6 +1,6 @@
 import { ethers, getNamedAccounts } from "hardhat";
 import { expect } from "chai";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { redeemTCandTPBehavior } from "../behaviors/redeemTCandTP.behavior";
@@ -54,45 +54,47 @@ timedDescribe("Feature: MocCoinbase redeem TC and TP", function () {
       describe("WHEN it registers a redeemTCandTP operation", () => {
         beforeEach(async () => {
           // mint TC to non payable contract
-          await mocFunctions.mintTC({ from: deployer, to: nonPayable.address, qTC: 1000 });
+          await mocFunctions.mintTC({ from: deployer, to: nonPayable.target.toString(), qTC: 1000 });
           // mint TP to non payable contract
-          await mocFunctions.mintTP({ from: deployer, to: nonPayable.address, qTP: 100 });
+          await mocFunctions.mintTP({ from: deployer, to: nonPayable.target.toString(), qTP: 100 });
           // non payable contract sends TC approval to Moc
-          let data = mocCollateralToken.interface.encodeFunctionData("approve", [mocImpl.address, pEth(1)]);
-          await nonPayable.forward(mocCollateralToken.address, data);
+          let data = mocCollateralToken.interface.encodeFunctionData("approve", [mocImpl.target.toString(), pEth(1)]);
+          await nonPayable.forward(mocCollateralToken.target.toString(), data);
           // non payable contract sends TP approval to Moc
-          data = tp.interface.encodeFunctionData("approve", [mocImpl.address, pEth(100)]);
-          await nonPayable.forward(tp.address, data);
+          data = tp.interface.encodeFunctionData("approve", [mocImpl.target.toString(), pEth(100)]);
+          await nonPayable.forward(tp.target.toString(), data);
 
           operId = await mocQueue.operIdCount();
           // non payable contract registers redeemTCandTP operation
           data = mocImpl.interface.encodeFunctionData("redeemTCandTP", [
-            tp.address,
+            tp.target.toString(),
             pEth(1),
             pEth(100),
             0,
-            nonPayable.address,
+            nonPayable.target.toString(),
             noVendor,
           ]);
-          await nonPayable.forward(mocImpl.address, data, { value: await mocQueue.execCost(OperType.redeemTCandTP) });
+          await nonPayable.forward(mocImpl.target.toString(), data, {
+            value: await mocQueue.execCost(OperType.redeemTCandTP),
+          });
         });
         describe("AND execution is evaluated", () => {
-          let execTx: ContractTransaction;
+          let execTx: ContractTransactionResponse;
           let prevTCBalance: Balance;
           let prevTPBalance: Balance;
           beforeEach(async () => {
-            prevTCBalance = await mocFunctions.tcBalanceOf(nonPayable.address);
-            prevTPBalance = await mocFunctions.tpBalanceOf(0, nonPayable.address);
+            prevTCBalance = await mocFunctions.tcBalanceOf(nonPayable.target.toString());
+            prevTPBalance = await mocFunctions.tpBalanceOf(0, nonPayable.target.toString());
             execTx = await mocMultiCollateralGuard.execute(deployer);
           });
           it("THEN Operations fails with Unhandled Error as non payable contract cannot receive coinbase", async () => {
             await expect(execTx).to.emit(mocQueue, "UnhandledError").withArgs(operId, ERROR_SELECTOR.TRANSFER_FAILED);
           });
           it("THEN TC is returned", async () => {
-            assertPrec(prevTCBalance.add(pEth(1)), await mocFunctions.tcBalanceOf(nonPayable.address));
+            assertPrec(prevTCBalance + pEth(1), await mocFunctions.tcBalanceOf(nonPayable.target.toString()));
           });
           it("THEN TP is returned", async () => {
-            assertPrec(prevTPBalance.add(pEth(100)), await mocFunctions.tpBalanceOf(0, nonPayable.address));
+            assertPrec(prevTPBalance + pEth(100), await mocFunctions.tpBalanceOf(0, nonPayable.target.toString()));
           });
         });
       });

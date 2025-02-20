@@ -11,7 +11,7 @@ const redeemTC =
       qTC = pEth(qTC);
       qACmin = pEth(qACmin);
     }
-    await mocCollateralToken.connect(signer).increaseAllowance(mocImpl.address, qTC);
+    await mocCollateralToken.connect(signer).increaseAllowance(mocImpl.target.toString(), qTC);
     return mocImpl.connect(signer).redeemTC(qTC, qACmin, to || from, vendor, netParams);
   };
 
@@ -34,8 +34,8 @@ const redeemTP =
       qACmin = pEth(qACmin);
     }
     tp = tp || mocPeggedTokens[i];
-    await tp.connect(signer).increaseAllowance(mocImpl.address, qTP);
-    return mocImpl.connect(signer).redeemTP(tp.address, qTP, qACmin, to || from, vendor, netParams);
+    await tp.connect(signer).increaseAllowance(mocImpl.target.toString(), qTP);
+    return mocImpl.connect(signer).redeemTP(tp.target.toString(), qTP, qACmin, to || from, vendor, netParams);
   };
 
 const redeemTCandTP =
@@ -59,16 +59,16 @@ const redeemTCandTP =
       qACmin = pEth(qACmin);
     }
     tp = tp || mocPeggedTokens[i];
-    await tp.connect(signer).increaseAllowance(mocImpl.address, qTP);
-    await mocCollateralToken.connect(signer).increaseAllowance(mocImpl.address, qTC);
-    return mocImpl.connect(signer).redeemTCandTP(tp.address, qTC, qTP, qACmin, to || from, vendor, netParams);
+    await tp.connect(signer).increaseAllowance(mocImpl.target.toString(), qTP);
+    await mocCollateralToken.connect(signer).increaseAllowance(mocImpl.target.toString(), qTC);
+    return mocImpl.connect(signer).redeemTCandTP(tp.target.toString(), qTC, qTP, qACmin, to || from, vendor, netParams);
   };
 
 const liqRedeemTP =
   (mocImpl, mocPeggedTokens) =>
   async ({ i = 0, tp, from, to }) => {
     const signer = await ethers.getSigner(from);
-    tp = tp || mocPeggedTokens[i].address;
+    tp = tp || mocPeggedTokens[i].target.toString();
     return mocImpl.connect(signer).liqRedeemTP(tp, to || from, { gasPrice: 0 });
   };
 

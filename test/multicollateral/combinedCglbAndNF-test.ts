@@ -26,7 +26,7 @@ timedDescribe("Feature: multicollateral combined coverage and normalization fact
       // deploy priceProviders for bucket 1 with prices multiplied by 5
       const bucket1TPsToAdd = tpParams.map((param, index) => ({
         index,
-        params: { ...param, price: param.price.mul(5) },
+        params: { ...param, price: param.price * 5n },
       }));
 
       const mocContracts = await fixtureDeployedMulticollateral(5, tpParams, 0, [bucket1TPsToAdd]);
@@ -47,7 +47,7 @@ timedDescribe("Feature: multicollateral combined coverage and normalization fact
       });
       describe("AND mints 2350 TP 0 on bucket 0 being bucket 1 empty", () => {
         before(async () => {
-          await mocFunctions[0].mintTP({ tp: tp0.address, from: deployer, qTP: 2350 });
+          await mocFunctions[0].mintTP({ tp: tp0.target.toString(), from: deployer, qTP: 2350 });
         });
         it("THEN combined coverage is 101", async () => {
           // AC = 1010
@@ -67,7 +67,7 @@ timedDescribe("Feature: multicollateral combined coverage and normalization fact
           });
           describe("AND mints 11750 TP 0 to bucket 1", () => {
             before(async () => {
-              await mocFunctions[1].mintTP({ tp: tp0.address, from: deployer, qTP: 11750 });
+              await mocFunctions[1].mintTP({ tp: tp0.target.toString(), from: deployer, qTP: 11750 });
             });
             it("THEN combined coverage is 101 nf1 == 5", async () => {
               // AC bucket 0 = 1010
@@ -85,7 +85,7 @@ timedDescribe("Feature: multicollateral combined coverage and normalization fact
             });
             describe("AND mints 525 TP 1 to bucket 0", () => {
               before(async () => {
-                await mocFunctions[0].mintTP({ tp: tp1.address, from: deployer, qTP: 525 });
+                await mocFunctions[0].mintTP({ tp: tp1.target.toString(), from: deployer, qTP: 525 });
               });
               it("THEN normalization factor AC1 is 5", async () => {
                 // AC bucket 0 = 1110
@@ -106,7 +106,7 @@ timedDescribe("Feature: multicollateral combined coverage and normalization fact
               });
               describe("AND TP 1 price goes to 105 for bucket 1, increasing the nf1 to 8", () => {
                 before(async () => {
-                  await bucket1.priceProviders[tp1.address].poke(pEth(105));
+                  await bucket1.priceProviders[tp1.target.toString()].poke(pEth(105));
                 });
                 it("THEN normalization factor AC1 is 8", async () => {
                   // AC bucket 0 = 1110
@@ -129,7 +129,7 @@ timedDescribe("Feature: multicollateral combined coverage and normalization fact
               });
               describe("AND TP 1 price goes to 1.05 for bucket 1, decreasing the nf1 to 4.04", () => {
                 before(async () => {
-                  await bucket1.priceProviders[tp1.address].poke(pEth(1.05));
+                  await bucket1.priceProviders[tp1.target.toString()].poke(pEth(1.05));
                 });
                 it("THEN normalization factor AC1 is 4.04", async () => {
                   // AC bucket 0 = 1110
@@ -155,7 +155,7 @@ timedDescribe("Feature: multicollateral combined coverage and normalization fact
                   await Promise.all(
                     tpParams.map(async (tpParam, index) => {
                       const tp = await bucket1.mocImpl.tpTokens(index);
-                      return bucket1.priceProviders[tp].poke(tpParam.price.div(2));
+                      return bucket1.priceProviders[tp].poke(tpParam.price / 2n);
                     }),
                   );
                 });

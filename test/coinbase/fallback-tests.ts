@@ -16,7 +16,7 @@ timedDescribe("Feature: MocCoinbase fallback", function () {
       beforeEach(async () => {
         const [deployer] = await ethers.getSigners();
         await deployer.sendTransaction({
-          to: mocImpl.address,
+          to: mocImpl.target.toString(),
           value: pEth(100),
         });
       });

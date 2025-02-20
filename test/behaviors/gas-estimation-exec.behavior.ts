@@ -97,7 +97,7 @@ const gasEstimationExecBehavior = function ({
         // Use fee Token ~50% of the time
         await feeToken
           .connect(await ethers.getSigner(alice))
-          .approve(buckets[j].contracts.mocImpl.address, pEth(feeTokenProbability > 0.5 ? 100 : 0));
+          .approve(buckets[j].contracts.mocImpl.target.toString(), pEth(feeTokenProbability > 0.5 ? 100 : 0));
         return f(args);
       };
       const getOps = mocFncs => {

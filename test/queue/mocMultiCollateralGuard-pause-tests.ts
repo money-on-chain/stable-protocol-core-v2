@@ -24,7 +24,7 @@ describe("Feature: MocMultiCollateralGuard Pausing", function () {
 
       ({ mocQueue, mocMultiCollateralGuard } = mocContracts);
       const governorAddress = await mocMultiCollateralGuard.governor();
-      const governorMock = GovernorMock__factory.connect(governorAddress, ethers.provider.getSigner());
+      const governorMock = GovernorMock__factory.connect(governorAddress, await ethers.getSigner(pauser));
       await governorMock.setIsAuthorized(true);
       await mocMultiCollateralGuard.setPauser(pauser);
       await mocMultiCollateralGuard.makeStoppable();
@@ -47,7 +47,9 @@ describe("Feature: MocMultiCollateralGuard Pausing", function () {
           it("THEN both existent and new queued Operations are processed", async function () {
             const execTx = await mocFunctions.executeQueue();
             await expect(execTx).to.emit(mocQueue, "OperationExecuted").withArgs(executor, operId);
-            await expect(execTx).to.emit(mocQueue, "OperationExecuted").withArgs(executor, operId.add(1));
+            await expect(execTx)
+              .to.emit(mocQueue, "OperationExecuted")
+              .withArgs(executor, operId + 1n);
           });
         });
       });

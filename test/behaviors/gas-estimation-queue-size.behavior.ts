@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { getNamedAccounts, ethers } from "hardhat";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { mineNBlocks, pEth, simParams } from "../helpers/utils";
 
@@ -20,7 +20,7 @@ const gasEstimationExecSizeBehavior = function (tpAmount: number, queueSize: num
     max: Math.max(currStats.max, gasUsed),
   });
 
-  const setStats = async (operationsInBatch: number, tx: ContractTransaction) => {
+  const setStats = async (operationsInBatch: number, tx: ContractTransactionResponse) => {
     const txReceipt = await tx.wait();
     const failed = txReceipt.events?.some(it => it.event === "OperationError" || it.event === "UnhandledError");
     // Failed operations shouldn't be accounted
@@ -57,7 +57,7 @@ const gasEstimationExecSizeBehavior = function (tpAmount: number, queueSize: num
         // Use fee Token 50% of the time
         await mocContracts.feeToken
           .connect(await ethers.getSigner(alice))
-          .approve(mocContracts.mocImpl.address, pEth(Math.random() > 0.5 ? 100 : 0));
+          .approve(mocContracts.mocImpl.target.toString(), pEth(Math.random() > 0.5 ? 100 : 0));
         return f(args);
       };
       // This are the most gas intensive operations

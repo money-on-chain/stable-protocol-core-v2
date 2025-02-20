@@ -1,11 +1,10 @@
-import { BigNumber } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { DeployParameters } from "../types";
 
-const ONE = BigNumber.from((1e18).toString());
-const DAY_TIME_SPAN = 2880;
-const WEEK_TIME_SPAN = DAY_TIME_SPAN * 7;
-const MONTH_TIME_SPAN = DAY_TIME_SPAN * 30;
+const ONE = BigInt(1e18);
+const DAY_TIME_SPAN = 2880n;
+const WEEK_TIME_SPAN = DAY_TIME_SPAN * 7n;
+const MONTH_TIME_SPAN = DAY_TIME_SPAN * 30n;
 
 // Moc Addresses are picked up by network configuration
 type AddBucketParams = Omit<DeployParameters, "mocAddresses"> & { bucketId: string; mocMultiCollateralGuard?: Address };
@@ -13,29 +12,29 @@ type AddBucketParams = Omit<DeployParameters, "mocAddresses"> & { bucketId: stri
 export const addBucketConfig: AddBucketParams = {
   bucketId: "_bucket4",
   coreParams: {
-    protThrld: ONE.mul(2), // 2
-    liqThrld: ONE.mul(104).div(100), // 1.04
+    protThrld: ONE * 2n, // 2
+    liqThrld: (ONE * 104n) / 100n, // 1.04
     emaCalculationTimeSpan: DAY_TIME_SPAN,
-    successFee: ONE.mul(10).div(100), // 10%
-    appreciationFactor: ONE.mul(50).div(100), // 50%
-    tcInterestRate: ONE.mul(5).div(100000), // 0.005% : weekly 0.0025 / 365 * 7
+    successFee: ONE / 10n, // 10%
+    appreciationFactor: (ONE * 50n) / 100n, // 50%
+    tcInterestRate: (ONE * 5n) / 100000n, // 0.005% : weekly 0.0025 / 365 * 7
     tcInterestPaymentTimeSpan: WEEK_TIME_SPAN,
     decayTimeSpan: DAY_TIME_SPAN,
-    transferMaxGas: 3000,
+    transferMaxGas: 3000n,
   },
   settlementParams: {
     settlementTimeSpan: MONTH_TIME_SPAN,
   },
   feeParams: {
-    feeRetainer: ONE.mul(0), // 0%
-    tcMintFee: ONE.mul(5).div(100), // 5%
-    tcRedeemFee: ONE.mul(5).div(100), // 5%
-    swapTPforTPFee: ONE.mul(1).div(100), // 1%
-    swapTPforTCFee: ONE.mul(1).div(100), // 1%
-    swapTCforTPFee: ONE.mul(1).div(100), // 1%
-    redeemTCandTPFee: ONE.mul(8).div(100), // 8%
-    mintTCandTPFee: ONE.mul(8).div(100), // 8%
-    feeTokenPct: ONE.mul(5).div(10), // 50%
+    feeRetainer: 0n, // 0%
+    tcMintFee: (ONE * 5n) / 100n, // 5%
+    tcRedeemFee: (ONE * 5n) / 100n, // 5%
+    swapTPforTPFee: (ONE * 1n) / 100n, // 1%
+    swapTPforTCFee: (ONE * 1n) / 100n, // 1%
+    swapTCforTPFee: (ONE * 1n) / 100n, // 1%
+    redeemTCandTPFee: (ONE * 8n) / 100n, // 8%
+    mintTCandTPFee: (ONE * 8n) / 100n, // 8%
+    feeTokenPct: (ONE * 5n) / 10n, // 50%
   },
   ctParams: {
     name: "CollateralToken",
@@ -44,27 +43,27 @@ export const addBucketConfig: AddBucketParams = {
   tpParams: {
     tpParams: [
       {
-        mintFee: ONE.mul(5).div(100), // 5%
-        redeemFee: ONE.mul(5).div(100), // 5%
-        ctarg: ONE.mul(5), // 5
+        mintFee: (ONE * 5n) / 100n, // 5%
+        redeemFee: (ONE * 5n) / 100n, // 5%
+        ctarg: ONE * 5n, // 5
         initialEma: ONE, // 1
-        smoothingFactor: ONE.mul(5).div(100), // 0.05
+        smoothingFactor: (ONE * 5n) / 100n, // 0.05
       },
     ],
   },
   queueParams: {
-    minOperWaitingBlk: 1,
-    maxOperPerBatch: 10,
+    minOperWaitingBlk: 1n,
+    maxOperPerBatch: 10n,
     execCostParams: {
-      tcMintExecCost: BigNumber.from("1000000"),
-      tcRedeemExecCost: BigNumber.from("1000001"),
-      tpMintExecCost: BigNumber.from("1000002"),
-      tpRedeemExecCost: BigNumber.from("1000003"),
-      mintTCandTPExecCost: BigNumber.from("2000000"),
-      redeemTCandTPExecCost: BigNumber.from("2000001"),
-      swapTPforTPExecCost: BigNumber.from("2000002"),
-      swapTPforTCExecCost: BigNumber.from("1000003"),
-      swapTCforTPExecCost: BigNumber.from("1000004"),
+      tcMintExecCost: 1000000n,
+      tcRedeemExecCost: 1000001n,
+      tpMintExecCost: 1000002n,
+      tpRedeemExecCost: 1000003n,
+      mintTCandTPExecCost: 2000000n,
+      redeemTCandTPExecCost: 2000001n,
+      swapTPforTPExecCost: 2000002n,
+      swapTPforTCExecCost: 1000003n,
+      swapTCforTPExecCost: 1000004n,
     },
   },
   gasLimit: 6800000,

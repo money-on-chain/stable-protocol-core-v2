@@ -1,7 +1,7 @@
 import { expect } from "chai";
 import hre, { getNamedAccounts } from "hardhat";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
@@ -26,9 +26,9 @@ timedDescribe("Feature: multicollateral max operations per batch", function () {
     });
     describe("WHEN more than max batch size valid operations are queued", function () {
       let receiverBalanceBefore: Balance;
-      let execTx: ContractTransaction;
+      let execTx: ContractTransactionResponse;
       const maxSize = 15;
-      const operEnqueued = 20;
+      const operEnqueued = 20n;
       before(async function () {
         await Promise.all(
           Array.from(Array(operEnqueued).keys()).map(i =>
@@ -43,7 +43,7 @@ timedDescribe("Feature: multicollateral max operations per batch", function () {
         });
         it("THEN only max batch size operations are executed", async function () {
           const operExecutedEvents =
-            (await execTx.wait()).events?.filter(event => {
+            (await execTx.wait())?.logs?.filter(event => {
               return event.topics[0] === buckets[0].mocQueue.interface.getEventTopic("OperationExecuted");
             }) || [];
           expect(operExecutedEvents.length).to.be.equal(maxSize);
@@ -54,15 +54,15 @@ timedDescribe("Feature: multicollateral max operations per batch", function () {
           });
           it("THEN the remaining operations are executed", async function () {
             const operExecutedEvents =
-              (await execTx.wait()).events?.filter(event => {
+              (await execTx.wait())?.logs?.filter(event => {
                 return event.topics[0] === buckets[0].mocQueue.interface.getEventTopic("OperationExecuted");
               }) || [];
-            expect(operExecutedEvents.length).to.be.equal(operEnqueued - maxSize);
+            expect(operExecutedEvents.length).to.be.equal(Number(operEnqueued) - maxSize);
           });
           it("THEN execution Fees are delivered to the receiver account", async function () {
             const receiverBalanceAfter = await ethersGetBalance(executor);
-            expect(receiverBalanceAfter.sub(receiverBalanceBefore)).to.be.equal(
-              execCostParams.tcMintExecCost.mul(operEnqueued),
+            expect(receiverBalanceAfter - receiverBalanceBefore).to.be.equal(
+              execCostParams.tcMintExecCost * operEnqueued,
             );
           });
         });

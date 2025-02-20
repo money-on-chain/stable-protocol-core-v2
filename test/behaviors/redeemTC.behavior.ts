@@ -1,5 +1,5 @@
 import hre, { getNamedAccounts, ethers } from "hardhat";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
@@ -98,7 +98,7 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
         ctarg = 4
         => TC available to redeem = 300
         */
-        let tx: ContractTransaction;
+        let tx: ContractTransactionResponse;
         let alicePrevACBalance: Balance;
         let mocFeeFlowPrevACBalance: Balance;
         before(async function () {
@@ -108,23 +108,23 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
           tx = await mocFunctions.redeemTC({ from: alice, qTC: 300 });
         });
         it("THEN nACcb and nTCcb matches with AC balance and total supply", async function () {
-          assertPrec(await mocImpl.nACcb(), await mocFunctions.acBalanceOf(mocImpl.address));
+          assertPrec(await mocImpl.nACcb(), await mocFunctions.acBalanceOf(mocImpl.target.toString()));
           assertPrec(await mocImpl.nTCcb(), await mocContracts.mocCollateralToken.totalSupply());
         });
         it("THEN alice has 0 TC", async function () {
           assertPrec(0, await mocFunctions.tcBalanceOf(alice));
         });
         it("THEN Moc balance decrease 300 AC", async function () {
-          assertPrec(0, await mocFunctions.acBalanceOf(mocImpl.address));
+          assertPrec(0, await mocFunctions.acBalanceOf(mocImpl.target.toString()));
         });
         it("THEN Moc Fee Flow balance increase 5% of 300 AC", async function () {
           const mocFeeFlowActualACBalance = await mocFunctions.acBalanceOf(mocFeeFlowAddress);
-          const diff = mocFeeFlowActualACBalance.sub(mocFeeFlowPrevACBalance);
+          const diff = mocFeeFlowActualACBalance - mocFeeFlowPrevACBalance;
           assertPrec(300 * 0.05, diff);
         });
         it("THEN alice balance increase 300 Asset - 5% for Moc Fee Flow", async function () {
           const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-          const diff = aliceActualACBalance.sub(alicePrevACBalance);
+          const diff = aliceActualACBalance - alicePrevACBalance;
           assertACResult(300 * 0.95, diff);
         });
         it("THEN a TCRedeemed event is emitted", async function () {
@@ -145,11 +145,11 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
           // amount: 300 TC
           await expect(tx)
             .to.emit(mocContracts.mocCollateralToken, "Transfer")
-            .withArgs(mocImpl.address, CONSTANTS.ZERO_ADDRESS, pEth(300));
+            .withArgs(mocImpl.target.toString(), CONSTANTS.ZERO_ADDRESS, pEth(300));
         });
       });
       describe("WHEN alice redeems 300 TC to bob", function () {
-        let tx: ContractTransaction;
+        let tx: ContractTransactionResponse;
         let bobPrevACBalance: Balance;
         let mocFeeFlowPrevACBalance: Balance;
         before(async function () {
@@ -162,16 +162,16 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
           assertPrec(0, await mocFunctions.tcBalanceOf(alice));
         });
         it("THEN Moc balance decrease 300 AC", async function () {
-          assertPrec(0, await mocFunctions.acBalanceOf(mocImpl.address));
+          assertPrec(0, await mocFunctions.acBalanceOf(mocImpl.target.toString()));
         });
         it("THEN Moc Fee Flow balance increase 5% of 300 AC", async function () {
           const mocFeeFlowActualACBalance = await mocFunctions.acBalanceOf(mocFeeFlowAddress);
-          const diff = mocFeeFlowActualACBalance.sub(mocFeeFlowPrevACBalance);
+          const diff = mocFeeFlowActualACBalance - mocFeeFlowPrevACBalance;
           assertPrec(300 * 0.05, diff);
         });
         it("THEN bob balance increase 300 Asset - 5% for Moc Fee Flow", async function () {
           const bobActualACBalance = await mocFunctions.assetBalanceOf(bob);
-          const diff = bobActualACBalance.sub(bobPrevACBalance);
+          const diff = bobActualACBalance - bobPrevACBalance;
           assertPrec(300 * 0.95, diff);
         });
         it("THEN a TCRedeemed event is emitted", async function () {
@@ -190,7 +190,7 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
       describe("WHEN alice redeems 100 TC via vendor", function () {
         let alicePrevACBalance: Balance;
         let vendorPrevACBalance: Balance;
-        let tx: ContractTransaction;
+        let tx: ContractTransactionResponse;
         before(async function () {
           await loadFixture(collateralizedProtocolSetup);
           alicePrevACBalance = await mocFunctions.assetBalanceOf(alice);
@@ -199,12 +199,12 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
         });
         it("THEN alice AC balance increase 85 Asset (100 qAC - 5% qACFee - 10% qACVendorMarkup)", async function () {
           const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-          const diff = aliceActualACBalance.sub(alicePrevACBalance);
+          const diff = aliceActualACBalance - alicePrevACBalance;
           assertACResult(85, diff);
         });
         it("THEN vendor AC balance increase 10 Asset", async function () {
           const vendorActualACBalance = await mocFunctions.acBalanceOf(vendor);
-          const diff = vendorActualACBalance.sub(vendorPrevACBalance);
+          const diff = vendorActualACBalance - vendorPrevACBalance;
           assertPrec(10, diff);
         });
         it("THEN a TCRedeemed event is emitted", async function () {
@@ -221,7 +221,7 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
         });
       });
       describe("WHEN alice redeems 100 TC to bob via vendor", function () {
-        let tx: ContractTransaction;
+        let tx: ContractTransactionResponse;
         before(async function () {
           await loadFixture(collateralizedProtocolSetup);
           tx = await mocFunctions.redeemTC({ from: alice, to: bob, qTC: 100, vendor });
@@ -324,12 +324,12 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
             });
             it("THEN alice balance decrease 254.58 TC", async function () {
               const aliceActualTCBalance = await mocFunctions.tcBalanceOf(alice);
-              const diff = alicePrevTCBalance.sub(aliceActualTCBalance);
+              const diff = alicePrevTCBalance - aliceActualTCBalance;
               assertPrec("254.585927183550273540", diff);
             });
             it("THEN alice balance increase 254.58 Asset - 5% for Moc Fee Flow", async function () {
               const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-              const diff = aliceActualACBalance.sub(alicePrevACBalance);
+              const diff = aliceActualACBalance - alicePrevACBalance;
               assertACResult("241.856630824372759863", diff);
             });
           });
@@ -365,12 +365,12 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
               });
               it("THEN alice balance decrease 3.968 TC", async function () {
                 const aliceActualTCBalance = await mocFunctions.tcBalanceOf(alice);
-                const diff = alicePrevTCBalance.sub(aliceActualTCBalance);
+                const diff = alicePrevTCBalance - aliceActualTCBalance;
                 assertPrec("3.968253968253968261", diff);
               });
               it("THEN alice balance increase 3.968 Asset - 5% for Moc Fee Flow", async function () {
                 const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-                const diff = aliceActualACBalance.sub(alicePrevACBalance);
+                const diff = aliceActualACBalance - alicePrevACBalance;
                 assertACResult("3.769841269841269848", diff);
               });
             });
@@ -403,7 +403,7 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
             });
             it("THEN alice receives 90.72 assets instead of 95", async function () {
               const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-              const diff = aliceActualACBalance.sub(alicePrevACBalance);
+              const diff = aliceActualACBalance - alicePrevACBalance;
               assertACResult("90.725", diff);
             });
           });
@@ -457,7 +457,7 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
             });
             it("THEN alice receives 95.67 assets instead of 95", async function () {
               const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-              const diff = aliceActualACBalance.sub(alicePrevACBalance);
+              const diff = aliceActualACBalance - alicePrevACBalance;
               assertACResult("95.671333333333333270", diff);
             });
           });
@@ -510,7 +510,7 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
               });
               it("THEN alice receives 90.725 assets instead of 95", async function () {
                 const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-                const diff = aliceActualACBalance.sub(alicePrevACBalance);
+                const diff = aliceActualACBalance - alicePrevACBalance;
                 assertACResult("90.725", diff);
               });
             });
@@ -535,12 +535,14 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
         let alicePrevFeeTokenBalance: Balance;
         let mocFeeFlowPrevACBalance: Balance;
         let mocFeeFlowPrevFeeTokenBalance: Balance;
-        let tx: ContractTransaction;
+        let tx: ContractTransactionResponse;
         async function aliceHasFeeTokensSetup() {
           await loadFixture(collateralizedProtocolSetup);
           // mint FeeToken to alice
           await mocContracts.feeToken.mint(alice, pEth(50));
-          await mocContracts.feeToken.connect(await ethers.getSigner(alice)).approve(mocImpl.address, pEth(50));
+          await mocContracts.feeToken
+            .connect(await ethers.getSigner(alice))
+            .approve(mocImpl.target.toString(), pEth(50));
 
           // initialize previous balances
           alicePrevFeeTokenBalance = await mocContracts.feeToken.balanceOf(alice);
@@ -556,12 +558,12 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
           });
           it("THEN alice AC balance increase 100 Asset", async function () {
             const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-            const diff = aliceActualACBalance.sub(alicePrevACBalance);
+            const diff = aliceActualACBalance - alicePrevACBalance;
             assertACResult(100, diff);
           });
           it("THEN alice Fee Token balance decrease 2.5 (100 * 5% * 50%)", async function () {
             const aliceActualFeeTokenBalance = await mocContracts.feeToken.balanceOf(alice);
-            const diff = alicePrevFeeTokenBalance.sub(aliceActualFeeTokenBalance);
+            const diff = alicePrevFeeTokenBalance - aliceActualFeeTokenBalance;
             assertPrec(2.5, diff);
           });
           it("THEN Moc Fee Flow AC balance doesn't change", async function () {
@@ -570,7 +572,7 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
           });
           it("THEN Moc Fee Flow Fee Token balance increase 2.5 (100 * 5% * 50%)", async function () {
             const mocFeeFlowActualFeeTokenBalance = await mocContracts.feeToken.balanceOf(mocFeeFlowAddress);
-            const diff = mocFeeFlowActualFeeTokenBalance.sub(mocFeeFlowPrevFeeTokenBalance);
+            const diff = mocFeeFlowActualFeeTokenBalance - mocFeeFlowPrevFeeTokenBalance;
             assertPrec(2.5, diff);
           });
           it("THEN Fee Token is used as fee payment method", async function () {
@@ -595,12 +597,12 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
           });
           it("THEN bob AC balance increase 100 Asset", async function () {
             const bobActualACBalance = await mocFunctions.assetBalanceOf(bob);
-            const diff = bobActualACBalance.sub(bobPrevACBalance);
+            const diff = bobActualACBalance - bobPrevACBalance;
             assertPrec(100, diff);
           });
           it("THEN alice Fee Token balance decrease 2.5 (100 * 5% * 50%)", async function () {
             const aliceActualFeeTokenBalance = await mocContracts.feeToken.balanceOf(alice);
-            const diff = alicePrevFeeTokenBalance.sub(aliceActualFeeTokenBalance);
+            const diff = alicePrevFeeTokenBalance - aliceActualFeeTokenBalance;
             assertPrec(2.5, diff);
           });
           it("THEN Moc Fee Flow AC balance doesn't change", async function () {
@@ -609,7 +611,7 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
           });
           it("THEN Moc Fee Flow Fee Token balance increase 2.5 (100 * 5% * 50%)", async function () {
             const mocFeeFlowActualFeeTokenBalance = await mocContracts.feeToken.balanceOf(mocFeeFlowAddress);
-            const diff = mocFeeFlowActualFeeTokenBalance.sub(mocFeeFlowPrevFeeTokenBalance);
+            const diff = mocFeeFlowActualFeeTokenBalance - mocFeeFlowPrevFeeTokenBalance;
             assertPrec(2.5, diff);
           });
           it("THEN Fee Token is used as fee payment method", async function () {

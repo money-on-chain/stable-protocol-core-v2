@@ -16,7 +16,7 @@ timedDescribe("Feature: MocCARC20 rejects coinbase transfers", function () {
         const [deployer] = await ethers.getSigners();
         await expect(
           deployer.sendTransaction({
-            to: mocImpl.address,
+            to: mocImpl.target.toString(),
             value: pEth(100),
           }),
         ).to.be.reverted;

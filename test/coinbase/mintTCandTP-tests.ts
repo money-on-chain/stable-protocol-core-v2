@@ -1,6 +1,6 @@
 import { ethers, getNamedAccounts } from "hardhat";
 import { expect } from "chai";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
@@ -59,13 +59,18 @@ timedDescribe("Feature: MocCoinbase mint TC and TP", function () {
           await loadFixture(nonPayableSetup);
           operId = await mocQueue.operIdCount();
           // non payable contract registers mintTCandTP operation
-          const data = mocImpl.interface.encodeFunctionData("mintTCandTP", [tp.address, pEth(1), deployer, noVendor]);
-          await nonPayable.forward(mocImpl.address, data, {
-            value: (await mocQueue.execCost(OperType.mintTCandTP)).add(qACSent),
+          const data = mocImpl.interface.encodeFunctionData("mintTCandTP", [
+            tp.target.toString(),
+            pEth(1),
+            deployer,
+            noVendor,
+          ]);
+          await nonPayable.forward(mocImpl.target.toString(), data, {
+            value: (await mocQueue.execCost(OperType.mintTCandTP)) + qACSent,
           });
         }
         describe("AND execution is evaluated", () => {
-          let execTx: ContractTransaction;
+          let execTx: ContractTransactionResponse;
           let prevACBalance: Balance;
           before(async () => {
             await loadFixture(registerMintSetup);

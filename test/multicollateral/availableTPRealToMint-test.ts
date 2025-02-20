@@ -26,7 +26,7 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
     tolerance?: number,
   ) =>
     assertPrec(
-      await mocMultiCollateralGuard.getRealTPAvailableToMint(bucket.mocImpl.address, tp.address),
+      await mocMultiCollateralGuard.getRealTPAvailableToMint(bucket.mocImpl.target.toString(), tp.target.toString()),
       expectedValue,
       message,
       tolerance,
@@ -35,7 +35,7 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
     expect(await tx)
       .to.emit(bucket.mocQueue, "OperationError")
       .withArgs(
-        (await bucket.mocQueue.operIdCount()).sub(1),
+        (await bucket.mocQueue.operIdCount()) - 1n,
         ERROR_SELECTOR.INSUFFICIENT_TP_TO_MINT,
         "Insufficient tp to mint",
       );
@@ -118,13 +118,13 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
         it("THEN Operations fails as there is not enough TP to mint, and Operation Error event is emitted", async () => {
           await expectFail(
             bucket0,
-            mocFunctions[0].mintTP({ from: deployer, tp: tp0.address, qTP: "51746.074603306471719860" }),
+            mocFunctions[0].mintTP({ from: deployer, tp: tp0.target.toString(), qTP: "51746.074603306471719860" }),
           );
         });
       });
       describe("WHEN mints 51746 TP 0 on bucket 0", () => {
         beforeEach(async () => {
-          await mocFunctions[0].mintTP({ from: deployer, tp: tp0.address, qTP: "51746.074603306471719859" });
+          await mocFunctions[0].mintTP({ from: deployer, tp: tp0.target.toString(), qTP: "51746.074603306471719859" });
         });
         it("THEN there are TP 0 available to mint: 0 on bucket 0 and 25873 on bucket 1", async () => {
           await assertTPAvailableToMint(bucket0, tp0, 0, undefined, 10);
@@ -138,13 +138,13 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
         it("THEN Operations fails as there is not enough TP to mint, and Operation Error event is emitted", async () => {
           await expectFail(
             bucket1,
-            mocFunctions[1].mintTP({ from: deployer, tp: tp0.address, qTP: "25873.037301653235859930" }),
+            mocFunctions[1].mintTP({ from: deployer, tp: tp0.target.toString(), qTP: "25873.037301653235859930" }),
           );
         });
       });
       describe("WHEN mints 25873 TP 0 on bucket 1", () => {
         beforeEach(async () => {
-          await mocFunctions[1].mintTP({ from: deployer, tp: tp0.address, qTP: "25873.037301653235859929" });
+          await mocFunctions[1].mintTP({ from: deployer, tp: tp0.target.toString(), qTP: "25873.037301653235859929" });
         });
         it("THEN there are TP 0 available to mint: 51746 on bucket 0 and 0 on bucket 1", async () => {
           await assertTPAvailableToMint(bucket0, tp0, "51746.074603306471719859");
@@ -155,7 +155,11 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
         });
         describe("AND mints 51746 TP 0 on bucket 0", () => {
           beforeEach(async () => {
-            await mocFunctions[0].mintTP({ from: deployer, tp: tp0.address, qTP: "51746.074603306471719859" });
+            await mocFunctions[0].mintTP({
+              from: deployer,
+              tp: tp0.target.toString(),
+              qTP: "51746.074603306471719859",
+            });
           });
           it("THEN there are not TP 0 available to mint on any bucket", async () => {
             await verifyCoverage();
@@ -169,8 +173,8 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
       });
       describe("AND mints 2350 TP 0 on bucket 0 and 23500 TP 0 on bucket 1", () => {
         beforeEach(async () => {
-          await mocFunctions[0].mintTP({ tp: tp0.address, from: deployer, qTP: 2350 });
-          await mocFunctions[1].mintTP({ tp: tp0.address, from: deployer, qTP: 23500 });
+          await mocFunctions[0].mintTP({ tp: tp0.target.toString(), from: deployer, qTP: 2350 });
+          await mocFunctions[1].mintTP({ tp: tp0.target.toString(), from: deployer, qTP: 23500 });
         });
         it("THEN there are TP 0 available to mint: 49396 on bucket 0 and 2373 on bucket 1", async () => {
           // bucket 0:
@@ -206,7 +210,7 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
         });
         describe("WHEN TP0 price goes to 150 on bucket 1", () => {
           beforeEach(async () => {
-            await bucket1.priceProviders[tp0.address].poke(pEth(150));
+            await bucket1.priceProviders[tp0.target.toString()].poke(pEth(150));
           });
           it("THEN there are TP 0 available to mint: 42521 on bucket 0 and 0 on bucket 1", async () => {
             // bucket 0:
@@ -227,7 +231,7 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
         });
         describe("WHEN TP0 price goes to 300 on bucket 1", () => {
           beforeEach(async () => {
-            await bucket1.priceProviders[tp0.address].poke(pEth(300));
+            await bucket1.priceProviders[tp0.target.toString()].poke(pEth(300));
           });
           it("THEN there are TP 0 available to mint: 47768 on bucket 0 and 0 on bucket 1", async () => {
             // bucket 0:
@@ -249,8 +253,8 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
         });
         describe("AND mints 525 TP 1 on bucket 0 and bucket 1", () => {
           beforeEach(async () => {
-            await mocFunctions[0].mintTP({ tp: tp1.address, from: deployer, qTP: 525 });
-            await mocFunctions[1].mintTP({ tp: tp1.address, from: deployer, qTP: 52.5 });
+            await mocFunctions[0].mintTP({ tp: tp1.target.toString(), from: deployer, qTP: 525 });
+            await mocFunctions[1].mintTP({ tp: tp1.target.toString(), from: deployer, qTP: 52.5 });
           });
           it("THEN there are TP 0 available to mint: 33009 on bucket 0 and 734 on bucket 1", async () => {
             // bucket 0:
@@ -265,12 +269,18 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
 
             // realTPtoMint = min(33009.81, 33009.81 + 734.41)
             assertPrec(
-              await mocMultiCollateralGuard.getRealTPAvailableToMint(bucket0.mocImpl.address, tp0.address),
+              await mocMultiCollateralGuard.getRealTPAvailableToMint(
+                bucket0.mocImpl.target.toString(),
+                tp0.target.toString(),
+              ),
               "33009.817645592755683344",
             );
             // realTPtoMint = min(734.41, 33009.81 + 734.41)
             assertPrec(
-              await mocMultiCollateralGuard.getRealTPAvailableToMint(bucket1.mocImpl.address, tp0.address),
+              await mocMultiCollateralGuard.getRealTPAvailableToMint(
+                bucket1.mocImpl.target.toString(),
+                tp0.target.toString(),
+              ),
               "734.411605881864256847",
             );
           });
@@ -292,7 +302,7 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
           });
           describe("WHEN TP1 price goes to 1 on bucket 1", () => {
             beforeEach(async () => {
-              await bucket1.priceProviders[tp1.address].poke(pEth(1));
+              await bucket1.priceProviders[tp1.target.toString()].poke(pEth(1));
             });
             it("THEN there are TP 1 available to mint: 33009 on bucket 0 and 0 on bucket 1", async () => {
               // bucket 0:
@@ -328,7 +338,7 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
             });
             describe("WHEN TP1 is updated to 2, being 30.57 TP1 available on bucket 0 and -51.38 on bucket 1", () => {
               beforeEach(async () => {
-                await bucket0.priceProviders[tp1.address].poke(pEth(2));
+                await bucket0.priceProviders[tp1.target.toString()].poke(pEth(2));
               });
               it("THEN there are not TP1 available to mint on any bucket because bucket 1 limits bucket 0", async () => {
                 // bucket 0:
@@ -349,7 +359,7 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
             });
             describe("WHEN TP1 is updated to 1, being -348 TP1 available on bucket 0 and -500 on bucket 1", () => {
               beforeEach(async () => {
-                await bucket0.priceProviders[tp1.address].poke(pEth(1));
+                await bucket0.priceProviders[tp1.target.toString()].poke(pEth(1));
               });
               it("THEN there are not TP1 available to mint on any bucket", async () => {
                 // bucket 0:
@@ -371,7 +381,7 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
           });
           describe("WHEN TP0 price is updated on bucket 0 causing the combined coverage to drop extremely", () => {
             beforeEach(async () => {
-              await bucket0.priceProviders[tp0.address].poke(1000);
+              await bucket0.priceProviders[tp0.target.toString()].poke(1000);
             });
             it("THEN there not TP available to mint on any bucket", async () => {
               await assertTPAvailableToMint(bucket0, tp0, 0);

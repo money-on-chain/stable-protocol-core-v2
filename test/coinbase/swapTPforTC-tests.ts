@@ -1,6 +1,6 @@
 import { ethers, getNamedAccounts } from "hardhat";
 import { expect } from "chai";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
@@ -58,26 +58,32 @@ timedDescribe("Feature: MocCoinbase swap TP for TC", function () {
       describe("WHEN it registers a swapTPforTC operation with exceeded amount of coinbase", () => {
         beforeEach(async () => {
           // mint TC to non payable contract
-          await mocFunctions.mintTC({ from: deployer, to: nonPayable.address, qTC: 1000 });
+          await mocFunctions.mintTC({ from: deployer, to: nonPayable.target.toString(), qTC: 1000 });
           // mint TP to non payable contract
-          await mocFunctions.mintTP({ from: deployer, to: nonPayable.address, qTP: 100 });
+          await mocFunctions.mintTP({ from: deployer, to: nonPayable.target.toString(), qTP: 100 });
           // non payable contract sends TP approval to Moc
-          let data = tp.interface.encodeFunctionData("approve", [mocImpl.address, pEth(1)]);
-          await nonPayable.forward(tp.address, data);
+          let data = tp.interface.encodeFunctionData("approve", [mocImpl.target.toString(), pEth(1)]);
+          await nonPayable.forward(tp.target.toString(), data);
 
           operId = await mocQueue.operIdCount();
           // non payable contract registers swapTPforTC operation
-          data = mocImpl.interface.encodeFunctionData("swapTPforTC", [tp.address, pEth(1), 0, deployer, noVendor]);
-          await nonPayable.forward(mocImpl.address, data, {
-            value: (await mocQueue.execCost(OperType.swapTPforTC)).add(qACSent),
+          data = mocImpl.interface.encodeFunctionData("swapTPforTC", [
+            tp.target.toString(),
+            pEth(1),
+            0,
+            deployer,
+            noVendor,
+          ]);
+          await nonPayable.forward(mocImpl.target.toString(), data, {
+            value: (await mocQueue.execCost(OperType.swapTPforTC)) + qACSent,
           });
         });
         describe("AND execution is evaluated", () => {
-          let execTx: ContractTransaction;
+          let execTx: ContractTransactionResponse;
           let prevTPBalance: Balance;
           let prevACBalance: Balance;
           beforeEach(async () => {
-            prevTPBalance = await mocFunctions.tpBalanceOf(0, nonPayable.address);
+            prevTPBalance = await mocFunctions.tpBalanceOf(0, nonPayable.target.toString());
             prevACBalance = await mocFunctions.assetBalanceOf(deployer);
             execTx = await mocMultiCollateralGuard.execute(feeRecipient);
           });
@@ -85,7 +91,7 @@ timedDescribe("Feature: MocCoinbase swap TP for TC", function () {
             await expect(execTx).to.emit(mocQueue, "UnhandledError").withArgs(operId, ERROR_SELECTOR.TRANSFER_FAILED);
           });
           it("THEN TP is returned", async () => {
-            assertPrec(prevTPBalance.add(pEth(1)), await mocFunctions.tpBalanceOf(0, nonPayable.address));
+            assertPrec(prevTPBalance + pEth(1), await mocFunctions.tpBalanceOf(0, nonPayable.target.toString()));
           });
           it("THEN AC cannot be returned", async () => {
             assertPrec(prevACBalance, await mocFunctions.assetBalanceOf(deployer));

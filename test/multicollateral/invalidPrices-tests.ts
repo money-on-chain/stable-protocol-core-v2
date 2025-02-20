@@ -33,9 +33,9 @@ timedDescribe("Feature: multicollateral invalid prices handle error", () => {
       ({ mocBucketContracts: buckets, mocPeggedTokens: tps, mocMultiCollateralGuard } = mocContracts);
       mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], ...mocContracts });
       mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], ...mocContracts });
-      tp0 = tps[0].address;
-      tp1 = tps[1].address;
-      mocCore0 = buckets[0].mocImpl.address;
+      tp0 = tps[0].target.toString();
+      tp1 = tps[1].target.toString();
+      mocCore0 = buckets[0].mocImpl.target.toString();
 
       await Promise.all([
         // add collateral
@@ -57,7 +57,7 @@ timedDescribe("Feature: multicollateral invalid prices handle error", () => {
             anyValue,
             ERROR_SELECTOR.MISSING_PROVIDER_PRICE +
               "0".repeat(24) +
-              buckets[1].priceProviders[tp1].address.toLowerCase().slice(2),
+              buckets[1].priceProviders[tp1].target.toString().toLowerCase().slice(2),
           );
         // funds are returned
         assertPrec(await buckets[0].mocImpl.qACLockedInPending(), 0);

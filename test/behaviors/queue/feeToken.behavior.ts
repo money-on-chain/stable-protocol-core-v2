@@ -1,5 +1,5 @@
 import { getNamedAccounts, ethers } from "hardhat";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { expect } from "chai";
 import { Address } from "hardhat-deploy/dist/types";
 import { assertPrec } from "../../helpers/assertHelper";
@@ -17,7 +17,7 @@ const feeTokenBehavior = function () {
   let vendor: Address;
   let operator: Address;
   let spender: Address;
-  let tx: ContractTransaction;
+  let tx: ContractTransactionResponse;
   let expectTCMinted: any;
   let expectTCRedeemed: any;
 
@@ -28,7 +28,7 @@ const feeTokenBehavior = function () {
       ({ alice, vendor } = await getNamedAccounts());
       ({ feeToken, feeTokenPriceProvider, mocImpl, mocQueue } = mocContracts);
       operator = alice;
-      spender = mocImpl.address;
+      spender = mocImpl.target.toString();
       // give some TC to alice
       await mocFunctions.mintTC({ from: alice, qTC: 1000 });
       expectTCMinted = expectEventFor(mocContracts, "TCMinted");
@@ -160,12 +160,12 @@ const feeTokenBehavior = function () {
           });
           it("THEN alice Fee Token balance decrease 12.5 (100 qAC + 2.5% qFeeToken + 10% qFeeTokenVendorMarkup)", async function () {
             const aliceActualVendorBalance = await feeToken.balanceOf(alice);
-            const diff = alicePrevFeeTokenBalance.sub(aliceActualVendorBalance);
+            const diff = alicePrevFeeTokenBalance - aliceActualVendorBalance;
             assertPrec(12.5, diff);
           });
           it("THEN vendor Fee Token balance increase 10", async function () {
             const vendorActualVendorBalance = await feeToken.balanceOf(vendor);
-            const diff = vendorActualVendorBalance.sub(vendorPrevFeeTokenBalance);
+            const diff = vendorActualVendorBalance - vendorPrevFeeTokenBalance;
             assertPrec(10, diff);
           });
           it("THEN a TCMinted event is emitted", async function () {
@@ -191,12 +191,12 @@ const feeTokenBehavior = function () {
           });
           it("THEN alice Fee Token balance decrease 12.5 (100 qAC + 2.5% qFeeToken + 10% qFeeTokenVendorMarkup)", async function () {
             const aliceActualVendorBalance = await feeToken.balanceOf(alice);
-            const diff = alicePrevFeeTokenBalance.sub(aliceActualVendorBalance);
+            const diff = alicePrevFeeTokenBalance - aliceActualVendorBalance;
             assertPrec(12.5, diff);
           });
           it("THEN vendor Fee Token balance increase 10", async function () {
             const vendorActualVendorBalance = await feeToken.balanceOf(vendor);
-            const diff = vendorActualVendorBalance.sub(vendorPrevFeeTokenBalance);
+            const diff = vendorActualVendorBalance - vendorPrevFeeTokenBalance;
             assertPrec(10, diff);
           });
           it("THEN a TCRedeemed event is emitted", async function () {
@@ -302,7 +302,7 @@ const feeTokenBehavior = function () {
         mocFunctions.acTransfer({
           from: alice,
           to: vendor,
-          amount: aliceACBalance.sub(pEth(10)).sub(execFee),
+          amount: aliceACBalance - pEth(10) - execFee,
           applyPrecision: false,
         });
       });

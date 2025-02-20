@@ -16,15 +16,15 @@ describe("Feature: Verify all CommissionSplitter config settings are protected b
     governorMock = await governorMockFactory.deploy();
 
     const initParams = {
-      governorAddress: governorMock.address,
+      governorAddress: governorMock.target.toString(),
       acToken: deployer, // Not relevant for this tests
       feeToken: deployer, // Not relevant for this tests
       acTokenAddressRecipient1: alice,
       acTokenAddressRecipient2: bob,
-      acTokenPctToRecipient1: pEth(1).div(10),
+      acTokenPctToRecipient1: pEth(1) / 10n,
       feeTokenAddressRecipient1: alice,
       feeTokenAddressRecipient2: bob,
-      feeTokenPctToRecipient1: pEth(2).div(10),
+      feeTokenPctToRecipient1: pEth(2) / 10n,
     };
     commissionSplitter = await deployCommissionSplitter(initParams);
   });

@@ -1,5 +1,4 @@
 import { deployments, ethers, getNamedAccounts } from "hardhat";
-import { Address } from "hardhat-deploy/types";
 import {
   ERC20Mock,
   ERC20Mock__factory,
@@ -30,7 +29,7 @@ export const fixtureDeployedMulticollateral = async (
     mocImpl: MocCARC20 | MocCACoinbase;
     mocQueue: MocQueue;
     mocCollateralToken: MocRC20;
-    priceProviders: { [key: Address]: PriceProviderMock };
+    priceProviders: { [key: string]: PriceProviderMock };
     collateralAsset?: ERC20Mock;
   }[];
   mocMultiCollateralGuard: MocMultiCollateralGuard;
@@ -40,23 +39,23 @@ export const fixtureDeployedMulticollateral = async (
   mocVendors: MocVendors;
 }> => {
   await deployments.fixture();
-  const signer = ethers.provider.getSigner();
   const { deployer, alice, bob, charlie, vendor } = await getNamedAccounts();
+  const signer = await ethers.getSigner(deployer);
   let mocBucketContracts: {
     mocImpl: MocCARC20 | MocCACoinbase;
     mocQueue: MocQueue;
     mocCollateralToken: MocRC20;
-    priceProviders: { [key: Address]: PriceProviderMock };
+    priceProviders: { [key: string]: PriceProviderMock };
     collateralAsset?: ERC20Mock;
   }[] = [];
 
-  const fillPriceProviders = (tps: MocRC20[], values: any[]): { [key: Address]: any } => {
-    const keys = tps.map(tp => tp.address);
+  const fillPriceProviders = (tps: MocRC20[], values: any[]): { [key: string]: any } => {
+    const keys = tps.map(tp => tp.target.toString());
     return keys.reduce((acc, key, index) => {
       acc[key] = index < values.length ? values[index] : undefined;
       acc[index] = acc[key];
       return acc;
-    }, {} as { [key: Address]: any });
+    }, {} as { [key: string]: any });
   };
 
   const deployedMocCARCContract = await deployments.getOrNull("MocCARC20Proxy");
@@ -120,31 +119,31 @@ export const fixtureDeployedMulticollateral = async (
 
   // use same liquidation params for all the buckets
   const liqParams = {
-    acCoinbasePriceProvider: await mocMultiCollateralGuard.acCoinbasePriceProvider(mocCARC20.address),
-    maxACtoSwapProvider: await mocMultiCollateralGuard.maxACtoSwapProvider(mocCARC20.address),
-    rtcThrld: await mocMultiCollateralGuard.rtcThrld(mocCARC20.address),
-    microLiquidationThrld: await mocMultiCollateralGuard.microLiquidationThrld(mocCARC20.address),
-    penaltyRate: await mocMultiCollateralGuard.penaltyRate(mocCARC20.address),
+    acCoinbasePriceProvider: await mocMultiCollateralGuard.acCoinbasePriceProvider(mocCARC20.target.toString()),
+    maxACtoSwapProvider: await mocMultiCollateralGuard.maxACtoSwapProvider(mocCARC20.target.toString()),
+    rtcThrld: await mocMultiCollateralGuard.rtcThrld(mocCARC20.target.toString()),
+    microLiquidationThrld: await mocMultiCollateralGuard.microLiquidationThrld(mocCARC20.target.toString()),
+    penaltyRate: await mocMultiCollateralGuard.penaltyRate(mocCARC20.target.toString()),
     swapFee: [CONSTANTS.SWAP_FEE],
   };
 
   // add MoC Coinbase bucket to the MultiCollateralGuard
-  await mocMultiCollateralGuard.addBucket(mocCACoinbase.address, liqParams);
+  await mocMultiCollateralGuard.addBucket(mocCACoinbase.target.toString(), liqParams);
   // Assign RRC20 mocMultiCollateralGuard to coinbase bucket, as by default, deployment uses it's own
-  await mocBucketContracts[1].mocQueue.setMocMultiCollateralGuard(mocMultiCollateralGuard.address);
+  await mocBucketContracts[1].mocQueue.setMocMultiCollateralGuard(mocMultiCollateralGuard.target.toString());
 
   // set MoC Coinbase Fee Token with same than other buckets
-  await mocCACoinbase.setFeeTokenAddress(feeToken.address);
-  await mocCACoinbase.setFeeTokenPriceProviderAddress(feeTokenPriceProvider.address);
+  await mocCACoinbase.setFeeTokenAddress(feeToken.target.toString());
+  await mocCACoinbase.setFeeTokenPriceProviderAddress(feeTokenPriceProvider.target.toString());
 
   for (let i = 0; i < amountExtraRC20Buckets; i++) {
     const { mocCARC20, acToken, tcToken, mocQueue } = await deployBucket({
       governorAddress,
-      mocMultiCollateralGuardAddress: mocMultiCollateralGuard.address,
+      mocMultiCollateralGuardAddress: mocMultiCollateralGuard.target.toString(),
       mocCoreExpansionAddress: deployedMocExpansionContract.address,
-      mocVendorsAddress: mocVendors.address,
-      feeTokenAddress: feeToken.address,
-      feeTokenPriceProviderAddress: feeTokenPriceProvider.address,
+      mocVendorsAddress: mocVendors.target.toString(),
+      feeTokenAddress: feeToken.target.toString(),
+      feeTokenPriceProviderAddress: feeTokenPriceProvider.target.toString(),
     });
 
     const peggedTokensToAdd =
@@ -159,7 +158,7 @@ export const fixtureDeployedMulticollateral = async (
 
     mocBucketContracts.push({
       mocImpl: mocCARC20,
-      mocQueue: MocQueue__factory.connect(mocQueue.address, signer),
+      mocQueue: MocQueue__factory.connect(mocQueue.target.toString(), signer),
       collateralAsset: acToken,
       priceProviders: fillPriceProviders(peggedTokensToAdd, priceProviders),
       mocCollateralToken: tcToken,
@@ -168,7 +167,7 @@ export const fixtureDeployedMulticollateral = async (
     // one swapFee param for each existent bucket
     liqParams.swapFee.push(CONSTANTS.SWAP_FEE),
       // add new MoC bucket to the MultiCollateralGuard
-      await mocMultiCollateralGuard.addBucket(mocCARC20.address, liqParams);
+      await mocMultiCollateralGuard.addBucket(mocCARC20.target.toString(), liqParams);
   }
 
   // initialize vendor with 10% markup
@@ -187,29 +186,29 @@ export const fixtureDeployedMulticollateral = async (
 const bucket1TPsToAddCase1 = [
   {
     index: 1,
-    params: { ...tpParams[1], price: tpParams[1].price.div(2) },
+    params: { ...tpParams[1], price: tpParams[1].price / 2n },
   },
   {
     index: 0,
-    params: { ...tpParams[0], price: tpParams[0].price.div(2) },
+    params: { ...tpParams[0], price: tpParams[0].price / 2n },
   },
   {
     index: 2,
-    params: { ...tpParams[2], price: tpParams[2].price.div(2) },
+    params: { ...tpParams[2], price: tpParams[2].price / 2n },
   },
 ];
 const bucket2TPsToAddCase1 = [
   {
     index: 0,
-    params: { ...tpParams[0], price: tpParams[0].price.div(3) },
+    params: { ...tpParams[0], price: tpParams[0].price / 3n },
   },
   {
     index: 2,
-    params: { ...tpParams[2], price: tpParams[2].price.div(3) },
+    params: { ...tpParams[2], price: tpParams[2].price / 3n },
   },
   {
     index: 1,
-    params: { ...tpParams[1], price: tpParams[1].price.div(3) },
+    params: { ...tpParams[1], price: tpParams[1].price / 3n },
   },
 ];
 

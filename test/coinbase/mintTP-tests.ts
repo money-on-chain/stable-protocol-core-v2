@@ -1,5 +1,5 @@
 import { ethers, getNamedAccounts } from "hardhat";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { expect } from "chai";
 import { Address } from "hardhat-deploy/types";
 import { MocCACoinbase, MocMultiCollateralGuard, MocQueue, MocRC20, NonPayableMock } from "../../typechain";
@@ -56,13 +56,18 @@ timedDescribe("Feature: MocCoinbase mint TP", function () {
         beforeEach(async () => {
           operId = await mocQueue.operIdCount();
           // non payable contract registers mintTP operation
-          const data = mocImpl.interface.encodeFunctionData("mintTP", [tp.address, pEth(1), deployer, noVendor]);
-          await nonPayable.forward(mocImpl.address, data, {
-            value: (await mocQueue.execCost(OperType.mintTP)).add(qACSent),
+          const data = mocImpl.interface.encodeFunctionData("mintTP", [
+            tp.target.toString(),
+            pEth(1),
+            deployer,
+            noVendor,
+          ]);
+          await nonPayable.forward(mocImpl.target.toString(), data, {
+            value: (await mocQueue.execCost(OperType.mintTP)) + qACSent,
           });
         });
         describe("AND execution is evaluated", () => {
-          let execTx: ContractTransaction;
+          let execTx: ContractTransactionResponse;
           let prevACBalance: Balance;
           beforeEach(async () => {
             prevACBalance = await mocFunctions.assetBalanceOf(deployer);
@@ -89,13 +94,18 @@ timedDescribe("Feature: MocCoinbase mint TP", function () {
 
           operId = await mocQueue.operIdCount();
           // non payable contract registers mintTP operation
-          const data = mocImpl.interface.encodeFunctionData("mintTP", [tp.address, pEth(1), deployer, noVendor]);
-          await nonPayable.forward(mocImpl.address, data, {
-            value: (await mocQueue.execCost(OperType.mintTP)).add(qACSent),
+          const data = mocImpl.interface.encodeFunctionData("mintTP", [
+            tp.target.toString(),
+            pEth(1),
+            deployer,
+            noVendor,
+          ]);
+          await nonPayable.forward(mocImpl.target.toString(), data, {
+            value: (await mocQueue.execCost(OperType.mintTP)) + qACSent,
           });
         });
         describe("AND execution is evaluated", () => {
-          let execTx: ContractTransaction;
+          let execTx: ContractTransactionResponse;
           let prevACBalance: Balance;
           let prevFallbackACBalance: Balance;
           let failedTransferFallback: Address;
@@ -112,7 +122,7 @@ timedDescribe("Feature: MocCoinbase mint TP", function () {
             assertPrec(prevACBalance, await mocFunctions.assetBalanceOf(deployer));
           });
           it("THEN AC is sent to the failedTransferFallback address", async () => {
-            assertPrec(prevFallbackACBalance.add(qACSent), await mocFunctions.assetBalanceOf(failedTransferFallback));
+            assertPrec(prevFallbackACBalance + qACSent, await mocFunctions.assetBalanceOf(failedTransferFallback));
           });
         });
       });

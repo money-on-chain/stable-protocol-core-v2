@@ -1,10 +1,17 @@
 import { expect } from "chai";
 import { ethers, getNamedAccounts, deployments } from "hardhat";
-import { BigNumber, Contract, ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { fixtureDeployedMulticollateral } from "../../multicollateral/fixture";
-import { MocCARC20, MocMultiCollateralGuard, MocQueue, MocRC20 } from "../../../typechain";
+import {
+  AddBucketChangerTemplate,
+  IGovernor,
+  MocCARC20,
+  MocMultiCollateralGuard,
+  MocQueue,
+  MocRC20,
+} from "../../../typechain";
 import {
   ERRORS,
   pEth,
@@ -17,7 +24,10 @@ import {
 import { mocFunctionsRC20 } from "../../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
 
-const deployChanger = async (mocMultiCollateralGuard: MocMultiCollateralGuard, newBucketAddress: Address) => {
+const deployChanger = async (
+  mocMultiCollateralGuard: MocMultiCollateralGuard,
+  newBucketAddress: Address,
+): Promise<AddBucketChangerTemplate> => {
   const baseBucket = await mocMultiCollateralGuard.buckets(0);
   // use same liquidation params for all the buckets
   const liqParams = {
@@ -26,10 +36,10 @@ const deployChanger = async (mocMultiCollateralGuard: MocMultiCollateralGuard, n
     rtcThrld: await mocMultiCollateralGuard.rtcThrld(baseBucket),
     microLiquidationThrld: await mocMultiCollateralGuard.microLiquidationThrld(baseBucket),
     penaltyRate: await mocMultiCollateralGuard.penaltyRate(baseBucket),
-    swapFee: Array((await mocMultiCollateralGuard.getBucketAmount()).toNumber()).fill(CONSTANTS.SWAP_FEE),
+    swapFee: Array(Number(await mocMultiCollateralGuard.getBucketAmount())).fill(CONSTANTS.SWAP_FEE),
   };
   const changerFactory = await ethers.getContractFactory("AddBucketChangerTemplate");
-  return changerFactory.deploy(mocMultiCollateralGuard.address, newBucketAddress, liqParams);
+  return changerFactory.deploy(mocMultiCollateralGuard.target.toString(), newBucketAddress, liqParams);
 };
 
 describe("Feature: Governance protected RC20 Bucket addition", () => {
@@ -42,7 +52,7 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
   let mocPeggedTokens: MocRC20[];
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let governorMockAddress: Address;
-  let governor: Contract;
+  let governor: IGovernor;
   let deployer: Address;
   let pauser: Address;
   let alice: Address;
@@ -59,7 +69,7 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
 
     await Promise.all(
       [...buckets.map(it => it.mocImpl), ...mocPeggedTokens, mocMultiCollateralGuard].map(it =>
-        it.changeGovernor(governor.address),
+        it.changeGovernor(governor.target.toString()),
       ),
     );
     // Operate on the protocol to have some balances on it
@@ -68,7 +78,7 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
     await mocFunctions[0].executeQueue();
   });
   describe("AND a new valid bucket is ready to be added", () => {
-    let changeContract: Contract;
+    let changeContract: any;
     let newBucketQueue: MocQueue;
     before(async () => {
       const deployedMocExpansionContract = await deployments.getOrNull("MocCARC20Expansion");
@@ -81,10 +91,10 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
       } = await deployBucket({
         governorAddress: governorMockAddress, //Deploy with mock, to be able to add TPs
         mocCoreExpansionAddress: deployedMocExpansionContract.address,
-        mocMultiCollateralGuardAddress: mocMultiCollateralGuard.address,
-        mocVendorsAddress: mocContracts.mocVendors.address,
-        feeTokenAddress: mocContracts.feeToken.address,
-        feeTokenPriceProviderAddress: mocContracts.feeTokenPriceProvider.address,
+        mocMultiCollateralGuardAddress: mocMultiCollateralGuard.target.toString(),
+        mocVendorsAddress: mocContracts.mocVendors.target.toString(),
+        feeTokenAddress: mocContracts.feeToken.target.toString(),
+        feeTokenPriceProviderAddress: mocContracts.feeTokenPriceProvider.target.toString(),
       });
       newBucketQueue = mocQueue;
       await newBucketQueue.connect(await ethers.getSigner(pauser)).pause();
@@ -92,10 +102,10 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
       const assignRoles = false;
       await deployAndAddPeggedTokens(newBucket, tpParams.length, tpParams, mocPeggedTokens, assignRoles);
       // Re-assign correct governor
-      await newBucket.changeGovernor(governor.address);
-      await newBucketQueue.changeGovernor(governor.address);
+      await newBucket.changeGovernor(governor.target.toString());
+      await newBucketQueue.changeGovernor(governor.target.toString());
 
-      changeContract = await deployChanger(mocMultiCollateralGuard, newBucket.address);
+      changeContract = await deployChanger(mocMultiCollateralGuard, newBucket.target.toString());
       buckets[2] = newBucket;
       mocFunctions[2] = await mocFunctionsRC20({
         mocImpl: newBucket,
@@ -113,27 +123,27 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
       );
     });
     describe("WHEN the governor executes the changer", () => {
-      let execTx: ContractTransaction;
-      let prevBucketAmount: BigNumber;
+      let execTx: ContractTransactionResponse;
+      let prevBucketAmount: bigint;
       before(async () => {
         prevBucketAmount = await mocMultiCollateralGuard.getBucketAmount();
-        execTx = await governor.executeChange(changeContract.address);
+        execTx = await governor.executeChange(changeContract.target.toString());
       });
       it("THEN the new bucket is added", async function () {
         const newBucket = buckets[2];
         const liqParams = {
-          acCoinbasePriceProvider: await mocMultiCollateralGuard.acCoinbasePriceProvider(newBucket.address),
-          maxACtoSwapProvider: await mocMultiCollateralGuard.maxACtoSwapProvider(newBucket.address),
-          rtcThrld: await mocMultiCollateralGuard.rtcThrld(newBucket.address),
-          microLiquidationThrld: await mocMultiCollateralGuard.microLiquidationThrld(newBucket.address),
-          penaltyRate: await mocMultiCollateralGuard.penaltyRate(newBucket.address),
+          acCoinbasePriceProvider: await mocMultiCollateralGuard.acCoinbasePriceProvider(newBucket.target.toString()),
+          maxACtoSwapProvider: await mocMultiCollateralGuard.maxACtoSwapProvider(newBucket.target.toString()),
+          rtcThrld: await mocMultiCollateralGuard.rtcThrld(newBucket.target.toString()),
+          microLiquidationThrld: await mocMultiCollateralGuard.microLiquidationThrld(newBucket.target.toString()),
+          penaltyRate: await mocMultiCollateralGuard.penaltyRate(newBucket.target.toString()),
         };
         await expect(execTx)
           .to.emit(mocMultiCollateralGuard, "BucketChange")
-          .withArgs(prevBucketAmount, newBucket.address, Object.values(liqParams));
+          .withArgs(prevBucketAmount, newBucket.target.toString(), Object.values(liqParams));
       });
       it("THEN getBucketAmount is increased", async function () {
-        expect(prevBucketAmount.add(1)).to.be.equal(await mocMultiCollateralGuard.getBucketAmount());
+        expect(prevBucketAmount + 1n).to.be.equal(await mocMultiCollateralGuard.getBucketAmount());
       });
       it("THEN alice can Operate on the bucket normally", async function () {
         const prevTPBalance = await mocFunctions[0].tpBalanceOf(0, alice);
@@ -142,12 +152,12 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
         await mocFunctions[0].executeQueue();
         expect(await mocFunctions[2].tcBalanceOf(alice)).to.be.equal(pEth(3));
         // 3 Buckets x 2 TPs = +6
-        expect(await mocFunctions[0].tpBalanceOf(0, alice)).to.be.equal(prevTPBalance.add(pEth(6)));
+        expect(await mocFunctions[0].tpBalanceOf(0, alice)).to.be.equal(prevTPBalance + pEth(6));
       });
     });
   });
   describe("WHEN a changer for a duplicated bucket is settled up", () => {
-    let extraChanger: Contract;
+    let extraChanger: any;
     let newBucketQueue: MocQueue;
     before(async () => {
       const deployedMocExpansionContract = await deployments.getOrNull("MocCARC20Expansion");
@@ -155,10 +165,10 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
       const { mocCARC20: newBucket, mocQueue } = await deployBucket({
         governorAddress: governorMockAddress, //Deploy with mock, to be able to add TPs
         mocCoreExpansionAddress: deployedMocExpansionContract.address,
-        mocMultiCollateralGuardAddress: mocMultiCollateralGuard.address,
-        mocVendorsAddress: mocContracts.mocVendors.address,
-        feeTokenAddress: mocContracts.feeToken.address,
-        feeTokenPriceProviderAddress: mocContracts.feeTokenPriceProvider.address,
+        mocMultiCollateralGuardAddress: mocMultiCollateralGuard.target.toString(),
+        mocVendorsAddress: mocContracts.mocVendors.target.toString(),
+        feeTokenAddress: mocContracts.feeToken.target.toString(),
+        feeTokenPriceProviderAddress: mocContracts.feeTokenPriceProvider.target.toString(),
       });
       newBucketQueue = mocQueue;
       await newBucketQueue.connect(await ethers.getSigner(pauser)).pause();
@@ -166,20 +176,20 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
       const assignRoles = false;
       await deployAndAddPeggedTokens(newBucket, tpParams.length, tpParams, mocPeggedTokens, assignRoles);
       // Re-assign correct governor
-      await newBucket.changeGovernor(governor.address);
-      await newBucketQueue.changeGovernor(governor.address);
+      await newBucket.changeGovernor(governor.target.toString());
+      await newBucketQueue.changeGovernor(governor.target.toString());
 
-      const changeContract = await deployChanger(mocMultiCollateralGuard, newBucket.address);
+      const changeContract = await deployChanger(mocMultiCollateralGuard, newBucket.target.toString());
       // Add bucket one time
-      await governor.executeChange(changeContract.address);
+      await governor.executeChange(changeContract.target.toString());
 
       await newBucketQueue.connect(await ethers.getSigner(pauser)).pause();
-      extraChanger = await deployChanger(mocMultiCollateralGuard, newBucket.address);
+      extraChanger = await deployChanger(mocMultiCollateralGuard, newBucket.target.toString());
     });
     describe("WHEN the same bucket want to be added again", () => {
       describe("WHEN the governor tries to executes the changer", () => {
         it("THEN it fails with bucket already exists error", async function () {
-          await expect(governor.executeChange(extraChanger.address)).to.be.revertedWithCustomError(
+          await expect(governor.executeChange(extraChanger.target.toString())).to.be.revertedWithCustomError(
             mocMultiCollateralGuard,
             ERRORS.BUCKET_ALREADY_EXISTS,
           );
@@ -196,11 +206,11 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
 
       const { mocCARC20, mocQueue } = await deployBucket({
         governorAddress: governorMockAddress, //Deploy with mock, to be able to add TPs
-        mocMultiCollateralGuardAddress: mocMultiCollateralGuard.address,
+        mocMultiCollateralGuardAddress: mocMultiCollateralGuard.target.toString(),
         mocCoreExpansionAddress: deployedMocExpansionContract.address,
-        mocVendorsAddress: mocContracts.mocVendors.address,
-        feeTokenAddress: mocContracts.feeToken.address,
-        feeTokenPriceProviderAddress: mocContracts.feeTokenPriceProvider.address,
+        mocVendorsAddress: mocContracts.mocVendors.target.toString(),
+        feeTokenAddress: mocContracts.feeToken.target.toString(),
+        feeTokenPriceProviderAddress: mocContracts.feeTokenPriceProvider.target.toString(),
       });
       newBucket = mocCARC20;
       newBucketQueue = mocQueue;
@@ -211,13 +221,13 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
       // add 1 TP more to the new bucket
       await deployAndAddPeggedTokens(newBucket, tpParams.length + 1, tpParams, undefined, assignRoles);
       // Re-assign correct governor
-      await newBucket.changeGovernor(governor.address);
-      await newBucketQueue.changeGovernor(governor.address);
+      await newBucket.changeGovernor(governor.target.toString());
+      await newBucketQueue.changeGovernor(governor.target.toString());
     });
     describe("WHEN trying to deploy the changer", () => {
       it("THEN it fails with tp amount unequal length", async function () {
         const changeContract = await ethers.getContractFactory("AddBucketChangerTemplate");
-        await expect(deployChanger(mocMultiCollateralGuard, newBucket.address)).to.be.revertedWithCustomError(
+        await expect(deployChanger(mocMultiCollateralGuard, newBucket.target.toString())).to.be.revertedWithCustomError(
           changeContract,
           ERRORS.TP_AMOUNT_UNEQUAL_LENGTH,
         );
@@ -233,11 +243,11 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
 
       const { mocCARC20, mocQueue } = await deployBucket({
         governorAddress: governorMockAddress, //Deploy with mock, to be able to add TPs
-        mocMultiCollateralGuardAddress: mocMultiCollateralGuard.address,
+        mocMultiCollateralGuardAddress: mocMultiCollateralGuard.target.toString(),
         mocCoreExpansionAddress: deployedMocExpansionContract.address,
-        mocVendorsAddress: mocContracts.mocVendors.address,
-        feeTokenAddress: mocContracts.feeToken.address,
-        feeTokenPriceProviderAddress: mocContracts.feeTokenPriceProvider.address,
+        mocVendorsAddress: mocContracts.mocVendors.target.toString(),
+        feeTokenAddress: mocContracts.feeToken.target.toString(),
+        feeTokenPriceProviderAddress: mocContracts.feeTokenPriceProvider.target.toString(),
       });
       newBucket = mocCARC20;
       newBucketQueue = mocQueue;
@@ -248,13 +258,13 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
       // add same amount but different TP tokens to the new bucket
       await deployAndAddPeggedTokens(newBucket, tpParams.length, tpParams, undefined, assignRoles);
       // Re-assign correct governor
-      await newBucket.changeGovernor(governor.address);
-      await newBucketQueue.changeGovernor(governor.address);
+      await newBucket.changeGovernor(governor.target.toString());
+      await newBucketQueue.changeGovernor(governor.target.toString());
     });
     describe("WHEN trying to deploy the changer", () => {
       it("THEN it fails with tp amount unequal length", async function () {
         const changeContract = await ethers.getContractFactory("AddBucketChangerTemplate");
-        await expect(deployChanger(mocMultiCollateralGuard, newBucket.address)).to.be.revertedWithCustomError(
+        await expect(deployChanger(mocMultiCollateralGuard, newBucket.target.toString())).to.be.revertedWithCustomError(
           changeContract,
           ERRORS.TP_NOT_IN_BASE_BUCKET,
         );
@@ -270,11 +280,11 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
 
       const { mocCARC20, mocQueue } = await deployBucket({
         governorAddress: governorMockAddress, //Deploy with mock, to be able to add TPs
-        mocMultiCollateralGuardAddress: mocMultiCollateralGuard.address,
+        mocMultiCollateralGuardAddress: mocMultiCollateralGuard.target.toString(),
         mocCoreExpansionAddress: deployedMocExpansionContract.address,
-        mocVendorsAddress: mocContracts.mocVendors.address,
-        feeTokenAddress: mocContracts.feeToken.address,
-        feeTokenPriceProviderAddress: mocContracts.feeTokenPriceProvider.address,
+        mocVendorsAddress: mocContracts.mocVendors.target.toString(),
+        feeTokenAddress: mocContracts.feeToken.target.toString(),
+        feeTokenPriceProviderAddress: mocContracts.feeTokenPriceProvider.target.toString(),
       });
       newBucket = mocCARC20;
       newBucketQueue = mocQueue;
@@ -285,13 +295,13 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
       // add same amount but different TP tokens to the new bucket
       await deployAndAddPeggedTokens(newBucket, tpParams.length, tpParams, undefined, assignRoles);
       // Re-assign correct governor
-      await newBucket.changeGovernor(governor.address);
-      await newBucketQueue.changeGovernor(governor.address);
+      await newBucket.changeGovernor(governor.target.toString());
+      await newBucketQueue.changeGovernor(governor.target.toString());
     });
     describe("WHEN trying to deploy the changer", () => {
       it("THEN it fails with tp not in base bucket error", async function () {
         const changeContract = await ethers.getContractFactory("AddBucketChangerTemplate");
-        await expect(deployChanger(mocMultiCollateralGuard, newBucket.address)).to.be.revertedWithCustomError(
+        await expect(deployChanger(mocMultiCollateralGuard, newBucket.target.toString())).to.be.revertedWithCustomError(
           changeContract,
           ERRORS.TP_NOT_IN_BASE_BUCKET,
         );
@@ -307,11 +317,11 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
 
       const { mocCARC20, mocQueue } = await deployBucket({
         governorAddress: governorMockAddress, //Deploy with mock, to be able to add TPs
-        mocMultiCollateralGuardAddress: mocMultiCollateralGuard.address,
+        mocMultiCollateralGuardAddress: mocMultiCollateralGuard.target.toString(),
         mocCoreExpansionAddress: deployedMocExpansionContract.address,
-        mocVendorsAddress: mocContracts.mocVendors.address,
-        feeTokenAddress: mocContracts.feeToken.address,
-        feeTokenPriceProviderAddress: mocContracts.feeTokenPriceProvider.address,
+        mocVendorsAddress: mocContracts.mocVendors.target.toString(),
+        feeTokenAddress: mocContracts.feeToken.target.toString(),
+        feeTokenPriceProviderAddress: mocContracts.feeTokenPriceProvider.target.toString(),
       });
       newBucket = mocCARC20;
       newBucketQueue = mocQueue;
@@ -319,12 +329,12 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
       const assignRoles = false;
       await deployAndAddPeggedTokens(newBucket, tpParams.length, tpParams, mocPeggedTokens, assignRoles);
       // Re-assign correct governor only on the queue
-      await newBucketQueue.changeGovernor(governor.address);
+      await newBucketQueue.changeGovernor(governor.target.toString());
     });
     describe("WHEN trying to deploy the changer", () => {
       it("THEN it fails with Incompatible Buckets error", async function () {
         const changeContract = await ethers.getContractFactory("AddBucketChangerTemplate");
-        await expect(deployChanger(mocMultiCollateralGuard, newBucket.address)).to.be.revertedWithCustomError(
+        await expect(deployChanger(mocMultiCollateralGuard, newBucket.target.toString())).to.be.revertedWithCustomError(
           changeContract,
           ERRORS.INCOMPATIBLE_BUCKET,
         );
@@ -339,23 +349,23 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
 
       const { mocCARC20 } = await deployBucket({
         governorAddress: governorMockAddress, //Deploy with mock, to be able to add TPs
-        mocMultiCollateralGuardAddress: mocMultiCollateralGuard.address,
+        mocMultiCollateralGuardAddress: mocMultiCollateralGuard.target.toString(),
         mocCoreExpansionAddress: deployedMocExpansionContract.address,
-        mocVendorsAddress: mocContracts.mocVendors.address,
-        feeTokenAddress: mocContracts.feeToken.address,
-        feeTokenPriceProviderAddress: mocContracts.feeTokenPriceProvider.address,
+        mocVendorsAddress: mocContracts.mocVendors.target.toString(),
+        feeTokenAddress: mocContracts.feeToken.target.toString(),
+        feeTokenPriceProviderAddress: mocContracts.feeTokenPriceProvider.target.toString(),
       });
       newBucket = mocCARC20;
       // Role assignment is done on the Changer, as we are not using mocked Governor
       const assignRoles = false;
       await deployAndAddPeggedTokens(newBucket, tpParams.length, tpParams, mocPeggedTokens, assignRoles);
       // Re-assign correct governor only on the bucket
-      await newBucket.changeGovernor(governor.address);
+      await newBucket.changeGovernor(governor.target.toString());
     });
     describe("WHEN trying to deploy the changer", () => {
       it("THEN it fails with Incompatible Buckets error", async function () {
         const changeContract = await ethers.getContractFactory("AddBucketChangerTemplate");
-        await expect(deployChanger(mocMultiCollateralGuard, newBucket.address)).to.be.revertedWithCustomError(
+        await expect(deployChanger(mocMultiCollateralGuard, newBucket.target.toString())).to.be.revertedWithCustomError(
           changeContract,
           ERRORS.INCOMPATIBLE_BUCKET,
         );
@@ -371,11 +381,11 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
 
       const { mocCARC20, mocQueue } = await deployBucket({
         governorAddress: governorMockAddress, //Deploy with mock, to be able to add TPs
-        mocMultiCollateralGuardAddress: mocMultiCollateralGuard.address,
+        mocMultiCollateralGuardAddress: mocMultiCollateralGuard.target.toString(),
         mocCoreExpansionAddress: deployedMocExpansionContract.address,
-        mocVendorsAddress: mocContracts.mocVendors.address,
-        feeTokenAddress: mocContracts.feeToken.address,
-        feeTokenPriceProviderAddress: mocContracts.feeTokenPriceProvider.address,
+        mocVendorsAddress: mocContracts.mocVendors.target.toString(),
+        feeTokenAddress: mocContracts.feeToken.target.toString(),
+        feeTokenPriceProviderAddress: mocContracts.feeTokenPriceProvider.target.toString(),
       });
       newBucket = mocCARC20;
       newBucketQueue = mocQueue;
@@ -383,15 +393,15 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
       const assignRoles = false;
       await deployAndAddPeggedTokens(newBucket, tpParams.length, tpParams, mocPeggedTokens, assignRoles);
       // Re-assign correct governor
-      await newBucket.changeGovernor(governor.address);
-      await newBucketQueue.changeGovernor(governor.address);
+      await newBucket.changeGovernor(governor.target.toString());
+      await newBucketQueue.changeGovernor(governor.target.toString());
       // put an operation on the queue
       await mocFunctions[2].mintTC({ from: alice, qTC: 10, execute: false });
     });
     describe("WHEN trying to deploy the changer", () => {
       it("THEN it fails with Incompatible Buckets error", async function () {
         const changeContract = await ethers.getContractFactory("AddBucketChangerTemplate");
-        await expect(deployChanger(mocMultiCollateralGuard, newBucket.address)).to.be.revertedWithCustomError(
+        await expect(deployChanger(mocMultiCollateralGuard, newBucket.target.toString())).to.be.revertedWithCustomError(
           changeContract,
           ERRORS.INCOMPATIBLE_BUCKET,
         );

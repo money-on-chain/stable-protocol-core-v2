@@ -16,9 +16,10 @@ const fixtureDeploy = async (
     mocMultiCollateralGuardAddress, // mocMultiCollateralGuard not relevant for this tests
   });
   const governorAddress = await mocQueue.governor();
+  const [signer] = await ethers.getSigners();
   return {
     mocQueue,
-    governorMock: GovernorMock__factory.connect(governorAddress, ethers.provider.getSigner()),
+    governorMock: GovernorMock__factory.connect(governorAddress, signer),
   };
 };
 
@@ -51,14 +52,14 @@ timedDescribe("Feature: Verify all MocQueue config settings are protected by gov
     });
     describe(`WHEN register bucket is invoked`, () => {
       before(async () => {
-        await mocQueue.registerBucket(governorMock.address);
+        await mocQueue.registerBucket(governorMock.target.toString());
       });
       it("THEN the new value is assigned", async function () {
-        expect(await mocQueue.mocOperations()).to.be.equal(governorMock.address);
+        expect(await mocQueue.mocOperations()).to.be.equal(governorMock.target.toString());
       });
       describe(`AND register bucket is invoked again`, () => {
         it("THEN it fails with bucket already registered error", async function () {
-          const tx = mocQueue.registerBucket(governorMock.address);
+          const tx = mocQueue.registerBucket(governorMock.target.toString());
           await expect(tx).to.be.revertedWithCustomError(mocQueue, ERRORS.BUCKET_ALREADY_REGISTERED);
         });
       });
@@ -95,7 +96,7 @@ timedDescribe("Feature: Verify all MocQueue config settings are protected by gov
     });
     describe("WHEN registerBucket is invoked", () => {
       it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
-        await expectRevertNotAuthorized(mocQueue.registerBucket(governorMock.address));
+        await expectRevertNotAuthorized(mocQueue.registerBucket(governorMock.target.toString()));
       });
     });
     describe("WHEN setMocMultiCollateralGuard is invoked", () => {

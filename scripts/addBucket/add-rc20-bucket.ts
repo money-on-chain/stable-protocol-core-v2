@@ -17,7 +17,7 @@ async function main() {
 
   const { deployments, getNamedAccounts } = hre;
   const { deployer } = await getNamedAccounts();
-  const signer = ethers.provider.getSigner();
+  const signer = await ethers.getSigner(deployer);
   const defaultDeployParams = getNetworkDeployParams(hre);
   const addBucketParams = { ...defaultDeployParams, ...addBucketConfig };
   const { bucketId } = addBucketParams;
@@ -55,10 +55,10 @@ async function main() {
   );
   const bucket0Deployment = await deployments.getOrNull("MocCARC20Proxy");
   if (!bucket0Deployment) throw new Error(`No MocCARC20Proxy deployed.`);
-  const bucket0 = await ethers.getContractAt("MocCARC20", bucket0Deployment.address, signer);
+  const bucket0 = await ethers.getContractAt("MocCARC20", bucket0Deployment.target.toString(), signer);
   const baseBucketTPAmount = await bucket0.getTpAmount();
 
-  const mocCore = await ethers.getContractAt("MocCARC20", mocCARC20.address, signer);
+  const mocCore = await ethers.getContractAt("MocCARC20", mocCARC20.target.toString(), signer);
 
   const { tpParams, gasLimit } = addBucketConfig;
   for (let i = 0; i < baseBucketTPAmount.toNumber(); i++) {
@@ -87,16 +87,16 @@ async function main() {
   }
 
   console.log(
-    `Deploying AddBucket changer for mocMultiCollateralGuard: ${mocMultiCollateralGuardAddress} and bucket: ${mocCARC20.address}`,
+    `Deploying AddBucket changer for mocMultiCollateralGuard: ${mocMultiCollateralGuardAddress} and bucket: ${mocCARC20.target.toString()}`,
   );
   const addBucketChangerDeploy = await deployments.deploy("AddBucketChangerTemplate", {
     from: deployer,
-    args: [mocMultiCollateralGuardAddress, mocCARC20.address],
+    args: [mocMultiCollateralGuardAddress, mocCARC20.target.toString()],
     gasLimit,
   });
   const addBucketChanger = await ethers.getContractAt(
     "AddBucketChangerTemplate",
-    addBucketChangerDeploy.address,
+    addBucketChangerDeploy.target.toString(),
     signer,
   );
   console.log(`Executing AddBucket changer`);

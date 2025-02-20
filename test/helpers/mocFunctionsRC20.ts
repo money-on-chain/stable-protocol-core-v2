@@ -13,7 +13,7 @@ const mintTC =
       qTC = pEth(qTC);
       qACmax = pEth(qACmax);
     }
-    await collateralAsset.connect(signer).increaseAllowance(mocImpl.address, qACmax);
+    await collateralAsset.connect(signer).increaseAllowance(mocImpl.target.toString(), qACmax);
     return mocImpl.connect(signer).mintTC(qTC, qACmax, to || from, vendor, netParams);
   };
 
@@ -25,8 +25,8 @@ const mintTP =
       qTP = pEth(qTP);
       qACmax = pEth(qACmax);
     }
-    await collateralAsset.connect(signer).increaseAllowance(mocImpl.address, qACmax);
-    tp = tp || mocPeggedTokens[i].address;
+    await collateralAsset.connect(signer).increaseAllowance(mocImpl.target.toString(), qACmax);
+    tp = tp || mocPeggedTokens[i].target.toString();
     return mocImpl.connect(signer).mintTP(tp, qTP, qACmax, to || from, vendor, netParams);
   };
 
@@ -38,8 +38,8 @@ const mintTCandTP =
       qTP = pEth(qTP);
       qACmax = pEth(qACmax);
     }
-    tp = tp || mocPeggedTokens[i].address;
-    await collateralAsset.connect(signer).increaseAllowance(mocImpl.address, qACmax);
+    tp = tp || mocPeggedTokens[i].target.toString();
+    await collateralAsset.connect(signer).increaseAllowance(mocImpl.target.toString(), qACmax);
     return mocImpl.connect(signer).mintTCandTP(tp, qTP, qACmax, to || from, vendor, netParams);
   };
 
@@ -65,13 +65,22 @@ const swapTPforTP =
       qTPmin = pEth(qTPmin);
       qACmax = pEth(qACmax);
     }
-    await collateralAsset.connect(signer).increaseAllowance(mocImpl.address, qACmax);
+    await collateralAsset.connect(signer).increaseAllowance(mocImpl.target.toString(), qACmax);
     tpFrom = tpFrom || mocPeggedTokens[iFrom];
     tpTo = tpTo || mocPeggedTokens[iTo];
-    await tpFrom.connect(signer).increaseAllowance(mocImpl.address, qTP);
+    await tpFrom.connect(signer).increaseAllowance(mocImpl.target.toString(), qTP);
     return mocImpl
       .connect(signer)
-      .swapTPforTP(tpFrom.address, tpTo.address, qTP, qTPmin, qACmax, to || from, vendor, netParams);
+      .swapTPforTP(
+        tpFrom.target.toString(),
+        tpTo.target.toString(),
+        qTP,
+        qTPmin,
+        qACmax,
+        to || from,
+        vendor,
+        netParams,
+      );
   };
 
 const swapTPforTC =
@@ -94,10 +103,12 @@ const swapTPforTC =
       qTCmin = pEth(qTCmin);
       qACmax = pEth(qACmax);
     }
-    await collateralAsset.connect(signer).increaseAllowance(mocImpl.address, qACmax);
+    await collateralAsset.connect(signer).increaseAllowance(mocImpl.target.toString(), qACmax);
     tp = tp || mocPeggedTokens[i];
-    await tp.connect(signer).increaseAllowance(mocImpl.address, qTP);
-    return mocImpl.connect(signer).swapTPforTC(tp.address, qTP, qTCmin, qACmax, to || from, vendor, netParams);
+    await tp.connect(signer).increaseAllowance(mocImpl.target.toString(), qTP);
+    return mocImpl
+      .connect(signer)
+      .swapTPforTC(tp.target.toString(), qTP, qTCmin, qACmax, to || from, vendor, netParams);
   };
 
 const swapTCforTP =
@@ -120,9 +131,9 @@ const swapTCforTP =
       qTPmin = pEth(qTPmin);
       qACmax = pEth(qACmax);
     }
-    tp = tp || mocPeggedTokens[i].address;
-    await mocCollateralToken.connect(signer).increaseAllowance(mocImpl.address, qTC);
-    await collateralAsset.connect(signer).increaseAllowance(mocImpl.address, qACmax);
+    tp = tp || mocPeggedTokens[i].target.toString();
+    await mocCollateralToken.connect(signer).increaseAllowance(mocImpl.target.toString(), qTC);
+    await collateralAsset.connect(signer).increaseAllowance(mocImpl.target.toString(), qACmax);
     return mocImpl.connect(signer).swapTCforTP(tp, qTC, qTPmin, qACmax, to || from, vendor, netParams);
   };
 

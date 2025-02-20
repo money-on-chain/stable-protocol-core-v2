@@ -1,5 +1,5 @@
 import hre, { getNamedAccounts, ethers } from "hardhat";
-import { BigNumber, ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
@@ -39,8 +39,8 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
     },
   } = getNetworkDeployParams(hre);
 
-  let coverageBefore: BigNumber;
-  let tx: ContractTransaction;
+  let coverageBefore: bigint;
+  let tx: ContractTransactionResponse;
   let alicePrevTP0Balance: Balance;
   let alicePrevACBalance: Balance;
   let mocPrevACBalance: Balance;
@@ -55,7 +55,7 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
       await mocFunctions.mintTC({ from: deployer, qTC: 3000 });
       expectEvent = expectEventFor(mocContracts, "TPSwappedForTP");
       assertACResult = mocFunctions.assertACResult(swapTPforTPExecCost);
-      tps = mocContracts.mocPeggedTokens.map((it: any) => it.address);
+      tps = mocContracts.mocPeggedTokens.map((it: any) => it.target.toString());
     }
 
     describe("GIVEN alice has 23500 TP 0", function () {
@@ -214,7 +214,7 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
           [coverageBefore, alicePrevACBalance, mocPrevACBalance, mocFeeFlowPrevACBalance] = await Promise.all([
             mocImpl.getCglb(),
             mocFunctions.assetBalanceOf(alice),
-            mocFunctions.acBalanceOf(mocImpl.address),
+            mocFunctions.acBalanceOf(mocImpl.target.toString()),
             mocFunctions.acBalanceOf(mocFeeFlowAddress),
           ]);
           tx = await mocFunctions.swapTPforTP({ iFrom: TP_0, iTo: TP_1, from: alice, qTP: 23500, qTPmin: 525 });
@@ -223,7 +223,7 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
           assertPrec(coverageBefore, await mocImpl.getCglb());
         });
         it("THEN nACcb and nTPs matches with AC balance and total supplies", async function () {
-          assertPrec(await mocImpl.nACcb(), await mocFunctions.acBalanceOf(mocImpl.address));
+          assertPrec(await mocImpl.nACcb(), await mocFunctions.acBalanceOf(mocImpl.target.toString()));
           assertPrec((await mocImpl.pegContainer(TP_0))[0], await mocContracts.mocPeggedTokens[TP_0].totalSupply());
           assertPrec((await mocImpl.pegContainer(TP_1))[0], await mocContracts.mocPeggedTokens[TP_1].totalSupply());
         });
@@ -234,16 +234,16 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
           assertPrec(525, await mocFunctions.tpBalanceOf(TP_1, alice));
         });
         it("THEN Moc balance didn't change", async function () {
-          assertPrec(mocPrevACBalance, await mocFunctions.acBalanceOf(mocImpl.address));
+          assertPrec(mocPrevACBalance, await mocFunctions.acBalanceOf(mocImpl.target.toString()));
         });
         it("THEN Moc Fee Flow balance increase 1% of 100 AC", async function () {
           const mocFeeFlowActualACBalance = await mocFunctions.acBalanceOf(mocFeeFlowAddress);
-          const diff = mocFeeFlowActualACBalance.sub(mocFeeFlowPrevACBalance);
+          const diff = mocFeeFlowActualACBalance - mocFeeFlowPrevACBalance;
           assertPrec(100 * 0.01, diff);
         });
         it("THEN alice balance decrease 1% for Moc Fee Flow of 100 Asset", async function () {
           const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-          const diff = alicePrevACBalance.sub(aliceActualACBalance);
+          const diff = alicePrevACBalance - aliceActualACBalance;
           assertACResult(1, diff);
         });
         it("THEN a TPSwappedForTP event is emitted", async function () {
@@ -265,7 +265,7 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
           // amount: 23500 TP
           await expect(tx)
             .to.emit(mocContracts.mocPeggedTokens[TP_0], "Transfer")
-            .withArgs(mocImpl.address, CONSTANTS.ZERO_ADDRESS, pEth(23500));
+            .withArgs(mocImpl.target.toString(), CONSTANTS.ZERO_ADDRESS, pEth(23500));
         });
         it("THEN a Pegged Token 1 Transfer event is emitted", async function () {
           // from: Zero Address
@@ -287,7 +287,7 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
           await loadFixture(aliceHasTP0Setup);
           coverageBefore = await mocImpl.getCglb();
           alicePrevTP0Balance = await mocFunctions.tpBalanceOf(TP_0, alice);
-          mocPrevACBalance = await mocFunctions.acBalanceOf(mocImpl.address);
+          mocPrevACBalance = await mocFunctions.acBalanceOf(mocImpl.target.toString());
           tx = await mocFunctions.swapTPforTP({
             iFrom: TP_0,
             iTo: TP_1,
@@ -302,14 +302,14 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
         });
         it("THEN alice TP 0 balances decrease 2350 TP", async function () {
           const aliceActualTP0Balance = await mocFunctions.tpBalanceOf(TP_0, alice);
-          const diff = alicePrevTP0Balance.sub(aliceActualTP0Balance);
+          const diff = alicePrevTP0Balance - aliceActualTP0Balance;
           assertPrec(2350, diff);
         });
         it("THEN bob TP 1 balances is 52.5", async function () {
           assertPrec(52.5, await mocFunctions.tpBalanceOf(TP_1, bob));
         });
         it("THEN Moc balance didn't change", async function () {
-          assertPrec(mocPrevACBalance, await mocFunctions.acBalanceOf(mocImpl.address));
+          assertPrec(mocPrevACBalance, await mocFunctions.acBalanceOf(mocImpl.target.toString()));
         });
         it("THEN a TPSwappedForTP event is emitted", async function () {
           // iFrom: 0
@@ -329,7 +329,7 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
       describe("WHEN alice swaps 23500 TP 0 for 525 TP 1 via vendor", function () {
         let alicePrevACBalance: Balance;
         let vendorPrevACBalance: Balance;
-        let tx: ContractTransaction;
+        let tx: ContractTransactionResponse;
         before(async function () {
           await loadFixture(aliceHasTP0Setup);
           alicePrevACBalance = await mocFunctions.assetBalanceOf(alice);
@@ -338,12 +338,12 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
         });
         it("THEN alice AC balance decrease 11 Asset (1% qACFee + 10% qACVendorMarkup of 100 qAC)", async function () {
           const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-          const diff = alicePrevACBalance.sub(aliceActualACBalance);
+          const diff = alicePrevACBalance - aliceActualACBalance;
           assertACResult(11, diff);
         });
         it("THEN vendor AC balance increase 10 Asset", async function () {
           const vendorActualACBalance = await mocFunctions.acBalanceOf(vendor);
-          const diff = vendorActualACBalance.sub(vendorPrevACBalance);
+          const diff = vendorActualACBalance - vendorPrevACBalance;
           assertPrec(10, diff);
         });
         it("THEN a TPSwappedForTP event is emitted", async function () {
@@ -362,7 +362,7 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
         });
       });
       describe("WHEN alice swaps 23500 TP 0 for 525 TP 1 to bob via vendor", function () {
-        let tx: ContractTransaction;
+        let tx: ContractTransactionResponse;
         before(async function () {
           await loadFixture(aliceHasTP0Setup);
           tx = await mocFunctions.swapTPforTP({
@@ -398,14 +398,14 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
         before(async function () {
           await loadFixture(aliceHasTP0Setup);
           coverageBefore = await mocImpl.getCglb();
-          mocPrevACBalance = await mocFunctions.acBalanceOf(mocImpl.address);
+          mocPrevACBalance = await mocFunctions.acBalanceOf(mocImpl.target.toString());
           tx = await mocFunctions.swapTPforTP({ iFrom: TP_0, iTo: TP_4, from: alice, qTP: 2350, qTPmin: 52.5 });
         });
         it("THEN coverage didn't change", async function () {
           assertPrec(coverageBefore, await mocImpl.getCglb());
         });
         it("THEN Moc balance didn't change", async function () {
-          assertPrec(mocPrevACBalance, await mocFunctions.acBalanceOf(mocImpl.address));
+          assertPrec(mocPrevACBalance, await mocFunctions.acBalanceOf(mocImpl.target.toString()));
         });
         it("THEN a TPSwappedForTP event is emitted", async function () {
           // iFrom: 0
@@ -452,14 +452,14 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
           before(async function () {
             await loadFixture(TP0RevaluesSetup);
             coverageBefore = await mocImpl.getCglb();
-            mocPrevACBalance = await mocFunctions.acBalanceOf(mocImpl.address);
+            mocPrevACBalance = await mocFunctions.acBalanceOf(mocImpl.target.toString());
             tx = await mocFunctions.swapTPforTP({ iFrom: TP_0, iTo: TP_1, from: alice, qTP: 2350, qTPmin: 1175 });
           });
           it("THEN coverage didn't change", async function () {
             assertPrec(coverageBefore, await mocImpl.getCglb());
           });
           it("THEN Moc balance didn't change", async function () {
-            assertPrec(mocPrevACBalance, await mocFunctions.acBalanceOf(mocImpl.address));
+            assertPrec(mocPrevACBalance, await mocFunctions.acBalanceOf(mocImpl.target.toString()));
           });
           it("THEN a TPSwappedForTP event is emitted", async function () {
             // iFrom: 0
@@ -512,14 +512,14 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
           before(async function () {
             await loadFixture(TP0DevaluesSetup);
             coverageBefore = await mocImpl.getCglb();
-            mocPrevACBalance = await mocFunctions.acBalanceOf(mocImpl.address);
+            mocPrevACBalance = await mocFunctions.acBalanceOf(mocImpl.target.toString());
             tx = await mocFunctions.swapTPforTP({ iFrom: TP_0, iTo: TP_1, from: alice, qTP: 23500, qTPmin: 262.5 });
           });
           it("THEN coverage didn't change", async function () {
             assertPrec(coverageBefore, await mocImpl.getCglb());
           });
           it("THEN Moc balance didn't change", async function () {
-            assertPrec(mocPrevACBalance, await mocFunctions.acBalanceOf(mocImpl.address));
+            assertPrec(mocPrevACBalance, await mocFunctions.acBalanceOf(mocImpl.target.toString()));
           });
           it("THEN a TPSwappedForTP event is emitted", async function () {
             // iFrom: 0
@@ -542,12 +542,12 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
         let alicePrevFeeTokenBalance: Balance;
         let mocFeeFlowPrevACBalance: Balance;
         let mocFeeFlowPrevFeeTokenBalance: Balance;
-        let tx: ContractTransaction;
+        let tx: ContractTransactionResponse;
         async function aliceHasFeeTokenSetup() {
           await loadFixture(aliceHasTP0Setup);
           // mint FeeToken to alice
           await feeToken.mint(alice, pEth(50));
-          await feeToken.connect(await ethers.getSigner(alice)).approve(mocImpl.address, pEth(50));
+          await feeToken.connect(await ethers.getSigner(alice)).approve(mocImpl.target.toString(), pEth(50));
 
           // initialize previous balances
           alicePrevACBalance = await mocFunctions.assetBalanceOf(alice);
@@ -562,12 +562,12 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
           });
           it("THEN alice AC balance doesn't change", async function () {
             const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-            const diff = alicePrevACBalance.sub(aliceActualACBalance);
+            const diff = alicePrevACBalance - aliceActualACBalance;
             assertACResult(0, diff);
           });
           it("THEN alice Fee Token balance decrease 0.5 (100 * 1% * 50%)", async function () {
             const aliceActualFeeTokenBalance = await feeToken.balanceOf(alice);
-            const diff = alicePrevFeeTokenBalance.sub(aliceActualFeeTokenBalance);
+            const diff = alicePrevFeeTokenBalance - aliceActualFeeTokenBalance;
             assertPrec(0.5, diff);
           });
           it("THEN Moc Fee Flow AC balance doesn't change", async function () {
@@ -576,7 +576,7 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
           });
           it("THEN Moc Fee Flow Fee Token balance increase 0.5 (100 * 1% * 50%)", async function () {
             const mocFeeFlowActualFeeTokenBalance = await feeToken.balanceOf(mocFeeFlowAddress);
-            const diff = mocFeeFlowActualFeeTokenBalance.sub(mocFeeFlowPrevFeeTokenBalance);
+            const diff = mocFeeFlowActualFeeTokenBalance - mocFeeFlowPrevFeeTokenBalance;
             assertPrec(0.5, diff);
           });
           it("THEN Fee Token is used as fee payment method", async function () {
@@ -608,12 +608,12 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
           });
           it("THEN alice AC balance doesn't change", async function () {
             const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-            const diff = alicePrevACBalance.sub(aliceActualACBalance);
+            const diff = alicePrevACBalance - aliceActualACBalance;
             assertACResult(0, diff);
           });
           it("THEN alice Fee Token balance decrease 0.5 (100 * 1% * 50%)", async function () {
             const aliceActualFeeTokenBalance = await feeToken.balanceOf(alice);
-            const diff = alicePrevFeeTokenBalance.sub(aliceActualFeeTokenBalance);
+            const diff = alicePrevFeeTokenBalance - aliceActualFeeTokenBalance;
             assertPrec(0.5, diff);
           });
           it("THEN Moc Fee Flow AC balance doesn't change", async function () {
@@ -622,7 +622,7 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
           });
           it("THEN Moc Fee Flow Fee Token balance increase 0.5 (100 * 1% * 50%)", async function () {
             const mocFeeFlowActualFeeTokenBalance = await feeToken.balanceOf(mocFeeFlowAddress);
-            const diff = mocFeeFlowActualFeeTokenBalance.sub(mocFeeFlowPrevFeeTokenBalance);
+            const diff = mocFeeFlowActualFeeTokenBalance - mocFeeFlowPrevFeeTokenBalance;
             assertPrec(0.5, diff);
           });
           it("THEN Fee Token is used as fee payment method", async function () {

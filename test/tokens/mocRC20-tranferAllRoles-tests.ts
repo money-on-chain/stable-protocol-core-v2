@@ -1,6 +1,6 @@
 import { ethers, getNamedAccounts } from "hardhat";
 import { expect } from "chai";
-import { SignerWithAddress } from "@nomiclabs/hardhat-ethers/signers";
+import { ContractRunner } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { GovernorMock__factory, MocRC20 } from "../../typechain";
 import {
@@ -16,16 +16,19 @@ import {
 timedDescribe("Feature: Moc Tokens roles can be transferred by transferAllRoles", () => {
   let token: MocRC20;
   let deployer: Address, alice: Address, roleAdmin: Address;
-  let aliceSigner: SignerWithAddress;
+  let aliceSigner: ContractRunner;
   describe("GIVEN deployer (admin) account gives Alice other roles roles", () => {
     before(async () => {
       ({ alice, deployer, otherUser: roleAdmin } = await getNamedAccounts());
       const governorMockFactory = await ethers.getContractFactory("GovernorMock");
       const governorMockDeployment = await governorMockFactory.deploy();
-      const governorMock = GovernorMock__factory.connect(governorMockDeployment.address, ethers.provider.getSigner());
+      const governorMock = GovernorMock__factory.connect(
+        governorMockDeployment.target.toString(),
+        await ethers.getSigner(deployer),
+      );
       // Makes sure that governance does not interfere
       await governorMock.setIsAuthorized(false);
-      token = await deployAndInitTC({ adminAddress: deployer, governorAddress: governorMock.address });
+      token = await deployAndInitTC({ adminAddress: deployer, governorAddress: governorMock.target.toString() });
       await Promise.all([DEFAULT_ADMIN_ROLE, BURNER_ROLE, MINTER_ROLE].map(role => token.grantRole(role, alice)));
       aliceSigner = await ethers.getSigner(alice);
       // verify she can mint/burn

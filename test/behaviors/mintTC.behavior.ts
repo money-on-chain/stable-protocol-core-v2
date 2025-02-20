@@ -1,5 +1,5 @@
 import hre, { getNamedAccounts, ethers } from "hardhat";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
 import { assertPrec } from "../helpers/assertHelper";
@@ -58,7 +58,7 @@ const mintTCBehavior = function () {
       });
     });
     describe("WHEN alice sends 105(exactly amount) Asset to mint 100 TC", function () {
-      let tx: ContractTransaction;
+      let tx: ContractTransactionResponse;
       let alicePrevACBalance: Balance;
       beforeEach(async function () {
         alicePrevACBalance = await mocFunctions.assetBalanceOf(alice);
@@ -68,10 +68,10 @@ const mintTCBehavior = function () {
         assertPrec(100, await mocFunctions.tcBalanceOf(alice));
       });
       it("THEN Moc balance increase 100 AC", async function () {
-        assertPrec(100, await mocFunctions.acBalanceOf(mocImpl.address));
+        assertPrec(100, await mocFunctions.acBalanceOf(mocImpl.target.toString()));
       });
       it("THEN nACcb and nTCcb matches with AC balance and total supply", async function () {
-        assertPrec(await mocImpl.nACcb(), await mocFunctions.acBalanceOf(mocImpl.address));
+        assertPrec(await mocImpl.nACcb(), await mocFunctions.acBalanceOf(mocImpl.target.toString()));
         assertPrec(await mocImpl.nTCcb(), await mocContracts.mocCollateralToken.totalSupply());
       });
       it("THEN Moc Fee Flow balance increase 5% of 100 AC", async function () {
@@ -79,7 +79,7 @@ const mintTCBehavior = function () {
       });
       it("THEN alice balance decrease 100 Asset + 5% for Moc Fee Flow", async function () {
         const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-        const diff = alicePrevACBalance.sub(aliceActualACBalance);
+        const diff = alicePrevACBalance - aliceActualACBalance;
         assertACResult(100 * 1.05, diff);
       });
       it("THEN a TCMinted event is emitted", async function () {
@@ -110,28 +110,28 @@ const mintTCBehavior = function () {
         beforeEach(async function () {
           alicePrevACBalance = await mocFunctions.assetBalanceOf(alice);
           alicePrevTCBalance = await mocFunctions.tcBalanceOf(alice);
-          mocPrevACBalance = await mocFunctions.acBalanceOf(mocImpl.address);
+          mocPrevACBalance = await mocFunctions.acBalanceOf(mocImpl.target.toString());
           mocFeeFlowPrevACBalance = await mocFunctions.acBalanceOf(mocFeeFlowAddress);
           await mocFunctions.mintTC({ from: alice, qTC: 100 });
         });
         it("THEN alice receives 100 TC", async function () {
           const aliceActualTCBalance = await mocFunctions.tcBalanceOf(alice);
-          const diff = aliceActualTCBalance.sub(alicePrevTCBalance);
+          const diff = aliceActualTCBalance - alicePrevTCBalance;
           assertPrec(100, diff);
         });
         it("THEN Moc balance increase 100 AC", async function () {
-          const mocActualACBalance = await mocFunctions.acBalanceOf(mocImpl.address);
-          const diff = mocActualACBalance.sub(mocPrevACBalance);
+          const mocActualACBalance = await mocFunctions.acBalanceOf(mocImpl.target.toString());
+          const diff = mocActualACBalance - mocPrevACBalance;
           assertPrec(100, diff);
         });
         it("THEN Moc Fee Flow balance increase 5% of 100 AC", async function () {
           const mocFeeFlowActualACBalance = await mocFunctions.acBalanceOf(mocFeeFlowAddress);
-          const diff = mocFeeFlowActualACBalance.sub(mocFeeFlowPrevACBalance);
+          const diff = mocFeeFlowActualACBalance - mocFeeFlowPrevACBalance;
           assertPrec(100 * 0.05, diff);
         });
         it("THEN alice balance decrease 100 Asset + 5% for Moc Fee Flow", async function () {
           const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-          const diff = alicePrevACBalance.sub(aliceActualACBalance);
+          const diff = alicePrevACBalance - aliceActualACBalance;
           assertACResult(100 * 1.05, diff);
         });
       });
@@ -139,7 +139,7 @@ const mintTCBehavior = function () {
     describe("WHEN alice mints 100 TC via vendor", function () {
       let alicePrevACBalance: Balance;
       let vendorPrevACBalance: Balance;
-      let tx: ContractTransaction;
+      let tx: ContractTransactionResponse;
       beforeEach(async function () {
         alicePrevACBalance = await mocFunctions.assetBalanceOf(alice);
         vendorPrevACBalance = await mocFunctions.acBalanceOf(vendor);
@@ -147,12 +147,12 @@ const mintTCBehavior = function () {
       });
       it("THEN alice AC balance decrease 115 Asset (100 qAC + 5% qACFee + 10% qACVendorMarkup)", async function () {
         const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-        const diff = alicePrevACBalance.sub(aliceActualACBalance);
+        const diff = alicePrevACBalance - aliceActualACBalance;
         assertACResult(115, diff);
       });
       it("THEN vendor AC balance increase 10 Asset", async function () {
         const vendorActualACBalance = await mocFunctions.acBalanceOf(vendor);
-        const diff = vendorActualACBalance.sub(vendorPrevACBalance);
+        const diff = vendorActualACBalance - vendorPrevACBalance;
         assertPrec(10, diff);
       });
       it("THEN a TCMinted event is emitted", async function () {
@@ -169,7 +169,7 @@ const mintTCBehavior = function () {
       });
     });
     describe("WHEN alice mints 100 TC to bob via vendor", function () {
-      let tx: ContractTransaction;
+      let tx: ContractTransactionResponse;
       beforeEach(async function () {
         tx = await mocFunctions.mintTC({ from: alice, to: bob, qTC: 100, vendor });
       });
@@ -187,7 +187,7 @@ const mintTCBehavior = function () {
       });
     });
     describe("WHEN feeRetainer is set to 20% AND alice sends 105 Asset to mint 100 TC to bob", function () {
-      let tx: ContractTransaction;
+      let tx: ContractTransactionResponse;
       let alicePrevACBalance: Balance;
       beforeEach(async function () {
         alicePrevACBalance = await mocFunctions.assetBalanceOf(alice);
@@ -198,14 +198,14 @@ const mintTCBehavior = function () {
         assertPrec(100, await mocFunctions.tcBalanceOf(bob));
       });
       it("THEN Moc balance increase 101 AC", async function () {
-        assertPrec(101, await mocFunctions.acBalanceOf(mocImpl.address));
+        assertPrec(101, await mocFunctions.acBalanceOf(mocImpl.target.toString()));
       });
       it("THEN Moc Fee Flow balance increase 4% of 100 AC", async function () {
         assertPrec(100 * 0.04, await mocFunctions.acBalanceOf(mocFeeFlowAddress));
       });
       it("THEN alice balance decrease 100 Asset + 5% for Moc Fee Flow", async function () {
         const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-        const diff = alicePrevACBalance.sub(aliceActualACBalance);
+        const diff = alicePrevACBalance - aliceActualACBalance;
         assertACResult(100 * 1.05, diff);
       });
       it("THEN a TCMinted event is emitted", async function () {
@@ -251,7 +251,7 @@ const mintTCBehavior = function () {
           });
           it("THEN alice spends 101.51 assets instead of 105", async function () {
             const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-            const diff = alicePrevACBalance.sub(aliceActualACBalance);
+            const diff = alicePrevACBalance - aliceActualACBalance;
             assertACResult("101.51489361702127656", diff);
           });
         });
@@ -301,7 +301,7 @@ const mintTCBehavior = function () {
           });
           it("THEN alice spends 105.003 assets instead of 105", async function () {
             const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-            const diff = alicePrevACBalance.sub(aliceActualACBalance);
+            const diff = alicePrevACBalance - aliceActualACBalance;
             assertACResult("105.003157446808510575", diff);
           });
         });
@@ -332,7 +332,7 @@ const mintTCBehavior = function () {
           });
           it("THEN alice spends 104.979 assets instead of 105", async function () {
             const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-            const diff = alicePrevACBalance.sub(aliceActualACBalance);
+            const diff = alicePrevACBalance - aliceActualACBalance;
             assertACResult("104.979893617021276560", diff);
           });
         });
@@ -356,11 +356,11 @@ const mintTCBehavior = function () {
       let alicePrevFeeTokenBalance: Balance;
       let mocFeeFlowPrevACBalance: Balance;
       let mocFeeFlowPrevFeeTokenBalance: Balance;
-      let tx: ContractTransaction;
+      let tx: ContractTransactionResponse;
       beforeEach(async function () {
         // mint FeeToken to alice
         await mocContracts.feeToken.mint(alice, pEth(50));
-        await mocContracts.feeToken.connect(await ethers.getSigner(alice)).approve(mocImpl.address, pEth(50));
+        await mocContracts.feeToken.connect(await ethers.getSigner(alice)).approve(mocImpl.target.toString(), pEth(50));
 
         // initialize previous balances
         alicePrevACBalance = await mocFunctions.assetBalanceOf(alice);
@@ -374,12 +374,12 @@ const mintTCBehavior = function () {
         });
         it("THEN alice AC balance decrease 100 Asset", async function () {
           const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-          const diff = alicePrevACBalance.sub(aliceActualACBalance);
+          const diff = alicePrevACBalance - aliceActualACBalance;
           assertACResult(100, diff);
         });
         it("THEN alice Fee Token balance decrease 2.5 (100 * 5% * 50%)", async function () {
           const aliceActualFeeTokenBalance = await mocContracts.feeToken.balanceOf(alice);
-          const diff = alicePrevFeeTokenBalance.sub(aliceActualFeeTokenBalance);
+          const diff = alicePrevFeeTokenBalance - aliceActualFeeTokenBalance;
           assertPrec(2.5, diff);
         });
         it("THEN Moc Fee Flow AC balance doesn't change", async function () {
@@ -388,7 +388,7 @@ const mintTCBehavior = function () {
         });
         it("THEN Moc Fee Flow Fee Token balance increase 2.5 (100 * 5% * 50%)", async function () {
           const mocFeeFlowActualFeeTokenBalance = await mocContracts.feeToken.balanceOf(mocFeeFlowAddress);
-          const diff = mocFeeFlowActualFeeTokenBalance.sub(mocFeeFlowPrevFeeTokenBalance);
+          const diff = mocFeeFlowActualFeeTokenBalance - mocFeeFlowPrevFeeTokenBalance;
           assertPrec(2.5, diff);
         });
         it("THEN Fee Token is used as fee payment method", async function () {
@@ -410,12 +410,12 @@ const mintTCBehavior = function () {
         });
         it("THEN alice AC balance decrease 100 Asset", async function () {
           const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-          const diff = alicePrevACBalance.sub(aliceActualACBalance);
+          const diff = alicePrevACBalance - aliceActualACBalance;
           assertACResult(100, diff);
         });
         it("THEN alice Fee Token balance decrease 2.5 (100 * 5% * 50%)", async function () {
           const aliceActualFeeTokenBalance = await mocContracts.feeToken.balanceOf(alice);
-          const diff = alicePrevFeeTokenBalance.sub(aliceActualFeeTokenBalance);
+          const diff = alicePrevFeeTokenBalance - aliceActualFeeTokenBalance;
           assertPrec(2.5, diff);
         });
         it("THEN Moc Fee Flow AC balance doesn't change", async function () {
@@ -424,7 +424,7 @@ const mintTCBehavior = function () {
         });
         it("THEN Moc Fee Flow Fee Token balance increase 2.5 (100 * 5% * 50%)", async function () {
           const mocFeeFlowActualFeeTokenBalance = await mocContracts.feeToken.balanceOf(mocFeeFlowAddress);
-          const diff = mocFeeFlowActualFeeTokenBalance.sub(mocFeeFlowPrevFeeTokenBalance);
+          const diff = mocFeeFlowActualFeeTokenBalance - mocFeeFlowPrevFeeTokenBalance;
           assertPrec(2.5, diff);
         });
         it("THEN Fee Token is used as fee payment method", async function () {

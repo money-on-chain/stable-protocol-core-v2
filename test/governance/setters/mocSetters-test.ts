@@ -18,7 +18,8 @@ timedDescribe("Feature: Verify all MocCore config settings are protected by gove
   before(async () => {
     ({ mocImpl: mocProxy } = await fixtureDeploy());
     const governorAddress = await mocProxy.governor();
-    governorMock = GovernorMock__factory.connect(governorAddress, ethers.provider.getSigner());
+    const [signer] = await ethers.getSigners();
+    governorMock = GovernorMock__factory.connect(governorAddress, signer);
     mockAddress = governorAddress;
     ({ alice: pauser } = await getNamedAccounts());
     await mocProxy.setPauser(pauser);

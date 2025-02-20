@@ -1,7 +1,7 @@
 import hre, { getNamedAccounts } from "hardhat";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
-import { BigNumber, ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { MocCACoinbase, PriceProviderMock } from "../../typechain";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { time, pEth, getNetworkDeployParams, timedDescribe } from "../helpers/utils";
@@ -66,7 +66,7 @@ timedDescribe("Feature: Ema Calculation", function () {
     });
     describe("WHEN pegged prices has changed, AND emaCalculationTimeSpan seconds has passed", () => {
       let prevValues: { ema: any }[];
-      let assertUpdatedEmas: (tx: ContractTransaction) => void;
+      let assertUpdatedEmas: (tx: ContractTransactionResponse) => void;
       beforeEach(async function () {
         await mocFunctions.mintTC({ from: alice, qTC: 10, qACmax: 15 });
         await mocFunctions.mintTP({ from: alice, qTP: 1 });
@@ -131,7 +131,7 @@ timedDescribe("Feature: Ema Calculation", function () {
         );
       });
       describe("WHEN get ctargemaCA", async () => {
-        let ctargemaCA: BigNumber;
+        let ctargemaCA: bigint;
         beforeEach(async () => {
           ctargemaCA = await mocImpl.getCtargemaCA();
         });
@@ -157,7 +157,7 @@ timedDescribe("Feature: Ema Calculation", function () {
           await time.increase(coreParams.emaCalculationTimeSpan);
         });
         describe("WHEN get ctargemaCA", async () => {
-          let ctargemaCA: BigNumber;
+          let ctargemaCA: bigint;
           beforeEach(async () => {
             ctargemaCA = await mocImpl.getCtargemaCA();
           });

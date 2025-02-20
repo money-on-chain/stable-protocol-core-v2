@@ -1,10 +1,10 @@
 import { expect } from "chai";
 import { ethers, getNamedAccounts } from "hardhat";
-import { BigNumber, Contract, ContractFactory, ContractTransaction } from "ethers";
+import { Contract, ContractFactory, ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { fixtureDeployedMulticollateral } from "../../multicollateral/fixture";
-import { MocMultiCollateralGuard } from "../../../typechain";
+import { IGovernor, MocMultiCollateralGuard, MocRC20, PriceProviderMock } from "../../../typechain";
 import {
   ERRORS,
   tpParams,
@@ -24,10 +24,10 @@ describe("Feature: Governance protected Pegged Token addition - MultiCollateral"
   let buckets: any;
   let mocBucketContracts: any;
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
-  let governor: Contract;
+  let governor: IGovernor;
   let changeContract: Contract;
-  let mocPeggedToken: Contract;
-  let priceProvider: Contract;
+  let mocPeggedToken: MocRC20;
+  let priceProvider: PriceProviderMock;
   let deployChanger: any;
   let changer: ContractFactory;
   let deployer: Address;
@@ -39,7 +39,7 @@ describe("Feature: Governance protected Pegged Token addition - MultiCollateral"
     // set a real governor
     governor = await deployAeropagusGovernor(deployer);
 
-    await Promise.all([...buckets, mocMultiCollateralGuard].map(it => it.changeGovernor(governor.address)));
+    await Promise.all([...buckets, mocMultiCollateralGuard].map(it => it.changeGovernor(governor.target.toString())));
 
     ({
       deployAddChanger: deployChanger,
@@ -77,18 +77,18 @@ describe("Feature: Governance protected Pegged Token addition - MultiCollateral"
       changeContract = await deployChanger(); // with default params
     });
     describe("WHEN the governor executes the changer contract", () => {
-      let execTx: ContractTransaction;
-      let prevTpAmount: BigNumber;
+      let execTx: ContractTransactionResponse;
+      let prevTpAmount: bigint;
       before(async () => {
         prevTpAmount = await buckets[0].getTpAmount();
-        execTx = await governor.executeChange(changeContract.address);
+        execTx = await governor.executeChange(changeContract.target.toString());
       });
       it("THEN the new Pegged Token is added on all the buckets", async function () {
         for (const bucket of buckets) {
           await expect(execTx)
             .to.emit(bucket, "PeggedTokenChange")
-            .withArgs(tpParams.length, mocPeggedToken.address, [
-              priceProvider.address,
+            .withArgs(tpParams.length, mocPeggedToken.target.toString(), [
+              priceProvider.target.toString(),
               tpParamsDefault.ctarg,
               tpParamsDefault.mintFee,
               tpParamsDefault.redeemFee,
@@ -102,21 +102,25 @@ describe("Feature: Governance protected Pegged Token addition - MultiCollateral"
         // all the TP amount are the same
         expect(new Set(newTPAmount.map((it: any) => it.toNumber())).size).to.equal(1);
         // TP amount increased
-        expect(prevTpAmount.add(1)).to.be.equal(newTPAmount[0]);
+        expect(prevTpAmount + 1n).to.be.equal(newTPAmount[0]);
       });
       it("THEN all the buckets have TP minter role", async function () {
-        const minterRole = await Promise.all(buckets.map((it: any) => mocPeggedToken.hasRole(MINTER_ROLE, it.address)));
+        const minterRole = await Promise.all(
+          buckets.map((it: any) => mocPeggedToken.hasRole(MINTER_ROLE, it.target.toString())),
+        );
         expect(new Set(minterRole).size).to.equal(1);
         expect(await mocPeggedToken.getRoleMemberCount(MINTER_ROLE)).to.be.equal(buckets.length);
       });
       it("THEN all the buckets have TP burner role", async function () {
-        const burnerRole = await Promise.all(buckets.map((it: any) => mocPeggedToken.hasRole(BURNER_ROLE, it.address)));
+        const burnerRole = await Promise.all(
+          buckets.map((it: any) => mocPeggedToken.hasRole(BURNER_ROLE, it.target.toString())),
+        );
         expect(new Set(burnerRole).size).to.equal(1);
         expect(await mocPeggedToken.getRoleMemberCount(BURNER_ROLE)).to.be.equal(buckets.length);
       });
       it("THEN only one bucket has TP admin role", async function () {
         const adminRole = await Promise.all(
-          buckets.map((it: any) => mocPeggedToken.hasRole(DEFAULT_ADMIN_ROLE, it.address)),
+          buckets.map((it: any) => mocPeggedToken.hasRole(DEFAULT_ADMIN_ROLE, it.target.toString())),
         );
         expect(adminRole.some((value: any) => value)).to.be.true;
         expect(await mocPeggedToken.getRoleMemberCount(DEFAULT_ADMIN_ROLE)).to.be.equal(1);

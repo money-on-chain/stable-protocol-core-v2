@@ -1,7 +1,6 @@
 import { getNamedAccounts, network } from "hardhat";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
-import { BigNumber } from "ethers";
 import { assertPrec } from "../helpers/assertHelper";
 import {
   BaseSetupFunction,
@@ -20,7 +19,7 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
   let mocFunctions: any;
   let mocImpl: MocCACoinbase | MocCARC20;
   let alice: Address;
-  let lastOperationTimeStamp: BigNumber;
+  let lastOperationTimeStamp: bigint;
   const TP_1 = 1;
   // depending on the flavour the operations could take different amount of blocks
   // to simplify math related to the decay factor we execute them in the same block
@@ -188,7 +187,7 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
         async function mine10PercentDecaySetup() {
           await loadFixture(mintTP0Setup);
           const decayTimeSpan = await mocImpl.decayTimeSpan();
-          const newTimestamp = lastOperationTimeStamp.add(decayTimeSpan.div(10));
+          const newTimestamp = lastOperationTimeStamp + decayTimeSpan / 10n;
           await time.setNextBlockTimestamp(newTimestamp);
         }
         describe("WHEN 2000 AC are redeemed from TP0", function () {
@@ -226,7 +225,7 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
           await loadFixture(mintTP0Setup);
           await loadFixture(mintTP0Setup);
           const decayTimeSpan = await mocImpl.decayTimeSpan();
-          const newTimestamp = lastOperationTimeStamp.add(decayTimeSpan);
+          const newTimestamp = lastOperationTimeStamp + decayTimeSpan;
           await time.increaseTo(newTimestamp);
         }
         finalFixturedDescribe(mine100PercentDecaySetup, "(Assertions)", async function () {

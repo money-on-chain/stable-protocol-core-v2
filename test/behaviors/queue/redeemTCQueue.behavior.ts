@@ -1,5 +1,5 @@
 import hre, { getNamedAccounts } from "hardhat";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
@@ -28,7 +28,7 @@ const redeemTCQueueBehavior = function (setup: BaseSetupFunction) {
   let operId: OperId;
   let deployer: Address;
   let alice: Address;
-  let execTx: ContractTransaction;
+  let execTx: ContractTransactionResponse;
   let prevTCBalance: Balance;
   const TP_0 = 0;
   const {
@@ -135,7 +135,7 @@ const redeemTCQueueBehavior = function (setup: BaseSetupFunction) {
                 assertPrec(prevTCBalance, await mocFunctions.tcBalanceOf(alice));
               });
               it("THEN alice spent the execution fees", async function () {
-                assertPrec(await ethersGetBalance(alice), alicePrevBalance.sub(tcRedeemExecCost));
+                assertPrec(await ethersGetBalance(alice), alicePrevBalance - tcRedeemExecCost);
               });
             });
           });
@@ -143,7 +143,7 @@ const redeemTCQueueBehavior = function (setup: BaseSetupFunction) {
       });
 
       describe("WHEN she registers an Operation to redeems 12 TC", function () {
-        let queueTx: ContractTransaction;
+        let queueTx: ContractTransactionResponse;
         let executorBalanceBefore: Balance;
         async function registerRedeemSetup() {
           await loadFixture(aliceHasTCSetup);
@@ -155,13 +155,13 @@ const redeemTCQueueBehavior = function (setup: BaseSetupFunction) {
           it("THEN an operation queued event is emitted", async function () {
             await expect(queueTx)
               .to.emit(mocQueue, "OperationQueued")
-              .withArgs(mocImpl.address, operId, OperType.redeemTC);
+              .withArgs(mocImpl.target.toString(), operId, OperType.redeemTC);
           });
           it("THEN Alice TC balance decreases by 12, as her funds are locked", async function () {
-            assertPrec(prevTCBalance.sub(await mocFunctions.tcBalanceOf(alice)), 12);
+            assertPrec(prevTCBalance - (await mocFunctions.tcBalanceOf(alice)), 12);
           });
           it("THEN Bucket balance increases by 12, as the funds are now locked there", async function () {
-            assertPrec(await mocFunctions.tcBalanceOf(mocImpl.address), 12);
+            assertPrec(await mocFunctions.tcBalanceOf(mocImpl.target.toString()), 12);
           });
         });
         describe("WHEN the operation is executed", function () {
@@ -171,16 +171,16 @@ const redeemTCQueueBehavior = function (setup: BaseSetupFunction) {
             await mocFunctions.executeQueue();
           });
           it("THEN Alice TC balance doesn't change", async function () {
-            assertPrec(prevTCBalance.sub(await mocFunctions.tcBalanceOf(alice)), 12);
+            assertPrec(prevTCBalance - (await mocFunctions.tcBalanceOf(alice)), 12);
           });
           it("THEN Bucket TC balance is back to zero as tokes were burned", async function () {
-            assertPrec(await mocFunctions.tcBalanceOf(mocImpl.address), 0);
+            assertPrec(await mocFunctions.tcBalanceOf(mocImpl.target.toString()), 0);
           });
           it("THEN queue executor receives the corresponding execution fees", async function () {
-            const mocQueueBalance = await ethersGetBalance(mocQueue.address);
+            const mocQueueBalance = await ethersGetBalance(mocQueue.target.toString());
             expect(mocQueueBalance).to.be.equal(0);
             const executorBalanceAfter = await ethersGetBalance(deployer);
-            expect(executorBalanceAfter).to.be.equal(tcRedeemExecCost.add(executorBalanceBefore));
+            expect(executorBalanceAfter).to.be.equal(tcRedeemExecCost + executorBalanceBefore);
           });
         });
       });

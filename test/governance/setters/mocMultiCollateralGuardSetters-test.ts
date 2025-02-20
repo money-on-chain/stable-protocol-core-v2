@@ -13,7 +13,8 @@ describe("Feature: Verify all MocMultiCollateralGuard config settings are protec
   before(async () => {
     ({ mocMultiCollateralGuard } = await fixtureDeploy());
     const governorAddress = await mocMultiCollateralGuard.governor();
-    governorMock = GovernorMock__factory.connect(governorAddress, ethers.provider.getSigner());
+    const [signer] = await ethers.getSigners();
+    governorMock = GovernorMock__factory.connect(governorAddress, signer);
 
     const baseBucket = await mocMultiCollateralGuard.buckets(0);
     liqParams = {
@@ -22,7 +23,7 @@ describe("Feature: Verify all MocMultiCollateralGuard config settings are protec
       rtcThrld: await mocMultiCollateralGuard.rtcThrld(baseBucket),
       microLiquidationThrld: await mocMultiCollateralGuard.microLiquidationThrld(baseBucket),
       penaltyRate: await mocMultiCollateralGuard.penaltyRate(baseBucket),
-      swapFee: Array((await mocMultiCollateralGuard.getBucketAmount()).toNumber()).fill(CONSTANTS.SWAP_FEE),
+      swapFee: Array(Number(await mocMultiCollateralGuard.getBucketAmount())).fill(CONSTANTS.SWAP_FEE),
     };
   });
 
@@ -32,11 +33,11 @@ describe("Feature: Verify all MocMultiCollateralGuard config settings are protec
     });
     describe(`WHEN add bucket is invoked`, () => {
       before(async () => {
-        await mocMultiCollateralGuard.addBucket(governorMock.address, liqParams);
+        await mocMultiCollateralGuard.addBucket(governorMock.target.toString(), liqParams);
       });
       it("THEN the new value is assigned", async function () {
-        const lastBucket = (await mocMultiCollateralGuard.getBucketAmount()).sub(1);
-        expect(await mocMultiCollateralGuard.buckets(lastBucket)).to.be.equal(governorMock.address);
+        const lastBucket = (await mocMultiCollateralGuard.getBucketAmount()) - 1n;
+        expect(await mocMultiCollateralGuard.buckets(lastBucket)).to.be.equal(governorMock.target.toString());
       });
     });
     describe(`WHEN setMaxOperPerBatch is invoked`, () => {
@@ -60,7 +61,7 @@ describe("Feature: Verify all MocMultiCollateralGuard config settings are protec
     });
     describe("WHEN registerBucket is invoked", () => {
       it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
-        await expectRevertNotAuthorized(mocMultiCollateralGuard.addBucket(governorMock.address, liqParams));
+        await expectRevertNotAuthorized(mocMultiCollateralGuard.addBucket(governorMock.target.toString(), liqParams));
       });
     });
   });

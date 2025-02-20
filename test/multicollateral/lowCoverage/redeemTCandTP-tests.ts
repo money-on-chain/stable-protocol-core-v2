@@ -28,9 +28,9 @@ timedDescribe("Feature: multicollateral low coverage joint redeem TC and TP oper
       mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], ...mocContracts });
       mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], ...mocContracts });
       getCglbRelation = async () => {
-        const cglb = (await mocMultiCollateralGuard.getCombinedCglb()).sub(pEth(1));
-        const ctargema = (await mocMultiCollateralGuard.getCombinedCtargemaCA()).sub(pEth(1));
-        return cglb.mul(pEth(1)).div(ctargema);
+        const cglb = (await mocMultiCollateralGuard.getCombinedCglb()) - pEth(1);
+        const ctargema = (await mocMultiCollateralGuard.getCombinedCtargemaCA()) - pEth(1);
+        return (cglb * pEth(1)) / ctargema;
       };
     }
     describe("GIVEN 2 Moc implementations deployed with TCs and TPs ", function () {
@@ -44,18 +44,18 @@ timedDescribe("Feature: multicollateral low coverage joint redeem TC and TP oper
 
         // add TPs
         await Promise.all([
-          mocFunctions[0].mintTP({ tp: tps[0].address, from: alice, qTP: 47000, execute: false }),
-          mocFunctions[1].mintTP({ tp: tps[0].address, from: alice, qTP: 23500, execute: false }),
-          mocFunctions[0].mintTP({ tp: tps[1].address, from: alice, qTP: 52.5, execute: false }),
-          mocFunctions[1].mintTP({ tp: tps[1].address, from: alice, qTP: 52.5, execute: false }),
+          mocFunctions[0].mintTP({ tp: tps[0].target.toString(), from: alice, qTP: 47000, execute: false }),
+          mocFunctions[1].mintTP({ tp: tps[0].target.toString(), from: alice, qTP: 23500, execute: false }),
+          mocFunctions[0].mintTP({ tp: tps[1].target.toString(), from: alice, qTP: 52.5, execute: false }),
+          mocFunctions[1].mintTP({ tp: tps[1].target.toString(), from: alice, qTP: 52.5, execute: false }),
         ]);
         await mocFunctions[0].executeQueue();
       }
       describe("WHEN TPs prices fall on bucket 0 making combined coverage go below the target", function () {
         async function B0TP0RevaluesSetup() {
           await loadFixture(aliceHasTCAndTPSetup);
-          await buckets[0].priceProviders[tps[0].address].poke(pEth(100));
-          await buckets[0].priceProviders[tps[1].address].poke(pEth(4));
+          await buckets[0].priceProviders[tps[0].target.toString()].poke(pEth(100));
+          await buckets[0].priceProviders[tps[1].target.toString()].poke(pEth(4));
           cglbRelationBefore = await getCglbRelation();
           // verify that coverage is below the bucket0 target and is not operable
           expect(await mocMultiCollateralGuard.getCombinedCglb()).to.be.lessThan(
@@ -133,7 +133,7 @@ timedDescribe("Feature: multicollateral low coverage joint redeem TC and TP oper
         describe("WHEN TP0 price falls on bucket 1 making combined coverage below the target", function () {
           async function B1TP0RevaluesSetup() {
             await loadFixture(B0TP0RevaluesSetup);
-            await buckets[1].priceProviders[tps[0].address].poke(pEth(50));
+            await buckets[1].priceProviders[tps[0].target.toString()].poke(pEth(50));
             cglbRelationBefore = await getCglbRelation();
           }
           describe("AND a redeemTCandTP operation is done on bucket 0 for max amount of TP0", function () {

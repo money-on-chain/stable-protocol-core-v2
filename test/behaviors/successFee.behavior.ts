@@ -1,6 +1,5 @@
 import hre, { getNamedAccounts } from "hardhat";
-import { BigNumber } from "@ethersproject/bignumber";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
@@ -20,7 +19,7 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
   let mocFunctions: any;
   let mocImpl: MocCACoinbase | MocCARC20;
   let alice: Address;
-  let nextSettlementTime: BigNumber;
+  let nextSettlementTime: bigint;
   const TP_0 = 0;
   const TP_1 = 1;
   const TP_2 = 2;
@@ -38,7 +37,7 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
       ({ alice } = await getNamedAccounts());
       initializeBeforeBalances = async function () {
         [mocPrevACBalance, mocFeeFlowPrevACBalance, ...mocApprecBenefPrevTPsBalance] = await Promise.all([
-          mocFunctions.acBalanceOf(mocImpl.address),
+          mocFunctions.acBalanceOf(mocImpl.target.toString()),
           mocFunctions.acBalanceOf(mocFeeFlowAddress),
           ...[TP_0, TP_1, TP_2].map(i => mocFunctions.tpBalanceOf(i, mocAppreciationBeneficiaryAddress)),
         ]);
@@ -55,7 +54,7 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
         await Promise.all([23500, 105, 9345.8].map((qTP, i) => mocFunctions.mintTP({ i, from: alice, qTP })));
       }
       describe("AND settlement is executed without TP price variations", function () {
-        let tx: ContractTransaction;
+        let tx: ContractTransactionResponse;
         before(async function () {
           await loadFixture(openPositionsSetup);
           await initializeBeforeBalances();
@@ -67,8 +66,8 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
           assertPrec(1, await mocImpl.getPTCac());
         });
         it("THEN Moc balance AC balance didn't change", async function () {
-          const mocActualACBalance = await mocFunctions.acBalanceOf(mocImpl.address);
-          const diff = mocActualACBalance.sub(mocPrevACBalance);
+          const mocActualACBalance = await mocFunctions.acBalanceOf(mocImpl.target.toString());
+          const diff = mocActualACBalance - mocPrevACBalance;
           assertPrec(0, diff);
         });
         it("THEN Moc appreciation beneficiary TP balance didn't change", async function () {
@@ -76,13 +75,13 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
             [TP_0, TP_1, TP_2].map(i => mocFunctions.tpBalanceOf(i, mocAppreciationBeneficiaryAddress)),
           );
           mocApprecBenefActualTPsBalance.forEach((value, i) => {
-            const diff = value.sub(mocApprecBenefPrevTPsBalance[i]);
+            const diff = value - mocApprecBenefPrevTPsBalance[i];
             assertPrec(0, diff);
           });
         });
         it("THEN Moc Fee Flow AC balance didn't change", async function () {
           const mocFeeFlowActualACBalance = await mocFunctions.acBalanceOf(mocFeeFlowAddress);
-          const diff = mocFeeFlowActualACBalance.sub(mocFeeFlowPrevACBalance);
+          const diff = mocFeeFlowActualACBalance - mocFeeFlowPrevACBalance;
           assertPrec(0, diff);
         });
         it("THEN SuccessFeeDistributed event is emitted", async function () {
@@ -127,7 +126,7 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
           TP2 Minted to appreciation beneficiary = 26.25
           TP3 Minted to appreciation beneficiary = 0 => remains iuo = -3.33
           */
-          let tx: ContractTransaction;
+          let tx: ContractTransactionResponse;
           async function settlementExecutedSetup() {
             await loadFixture(TPPricesChangedSetup);
             nextSettlementTime = await mocImpl.nextSettlementTime();
@@ -142,8 +141,8 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
               assertPrec("10.707936507936507936", await mocImpl.getCglb());
             });
             it("THEN Moc balance AC decrease 5.66 AC, 10% of mocGain", async function () {
-              const mocActualACBalance = await mocFunctions.acBalanceOf(mocImpl.address);
-              const diff = mocPrevACBalance.sub(mocActualACBalance);
+              const mocActualACBalance = await mocFunctions.acBalanceOf(mocImpl.target.toString());
+              const diff = mocPrevACBalance - mocActualACBalance;
               assertPrec("5.666666666666666666", diff);
             });
             it("THEN Moc appreciation beneficiary TP balance increase 50% for each TP devaluation", async function () {
@@ -151,13 +150,13 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
                 [TP_0, TP_1, TP_2].map(i => mocFunctions.tpBalanceOf(i, mocAppreciationBeneficiaryAddress)),
               );
               [11750, "26.250000000000000001", 0].forEach((increment, i) => {
-                const diff = mocApprecBenefActualTPsBalance[i].sub(mocApprecBenefPrevTPsBalance[i]);
+                const diff = mocApprecBenefActualTPsBalance[i] - mocApprecBenefPrevTPsBalance[i];
                 assertPrec(increment, diff, `TP index ${i}`);
               });
             });
             it("THEN Moc Fee Flow AC balance increase 5.66 AC, 10% of mocGain", async function () {
               const mocFeeFlowActualACBalance = await mocFunctions.acBalanceOf(mocFeeFlowAddress);
-              const diff = mocFeeFlowActualACBalance.sub(mocFeeFlowPrevACBalance);
+              const diff = mocFeeFlowActualACBalance - mocFeeFlowPrevACBalance;
               assertPrec("5.666666666666666666", diff);
             });
             it("THEN SuccessFeeDistributed event is emitted", async function () {
@@ -223,7 +222,7 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
             TP2 Minted to appreciation beneficiary = 0 => remains iuo = -6.666
             TP3 Minted to appreciation beneficiary = 2336.45
             */
-            let tx: ContractTransaction;
+            let tx: ContractTransactionResponse;
             before(async function () {
               await loadFixture(TPPricesChangedAgainSetup);
               nextSettlementTime = await mocImpl.nextSettlementTime();
@@ -237,8 +236,8 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
               assertPrec("11.045901639344262295", await mocImpl.getCglb());
             });
             it("THEN Moc balance AC decrease 7 AC, 10% of mocGain", async function () {
-              const mocActualACBalance = await mocFunctions.acBalanceOf(mocImpl.address);
-              const diff = mocPrevACBalance.sub(mocActualACBalance);
+              const mocActualACBalance = await mocFunctions.acBalanceOf(mocImpl.target.toString());
+              const diff = mocPrevACBalance - mocActualACBalance;
               assertPrec(7, diff);
             });
             it("THEN Moc appreciation beneficiary TP balance increase 50% for each TP devaluation", async function () {
@@ -246,13 +245,13 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
                 [TP_0, TP_1, TP_2].map(i => mocFunctions.tpBalanceOf(i, mocAppreciationBeneficiaryAddress)),
               );
               ["23500.000000000000000117", 0, "2336.450000000000000467"].forEach((increment, i) => {
-                const diff = mocApprecBenefActualTPsBalance[i].sub(mocApprecBenefPrevTPsBalance[i]);
+                const diff = mocApprecBenefActualTPsBalance[i] - mocApprecBenefPrevTPsBalance[i];
                 assertPrec(increment, diff, `TP index ${i}`);
               });
             });
             it("THEN Moc Fee Flow AC balance increase 7 AC, 10% of mocGain", async function () {
               const mocFeeFlowActualACBalance = await mocFunctions.acBalanceOf(mocFeeFlowAddress);
-              const diff = mocFeeFlowActualACBalance.sub(mocFeeFlowPrevACBalance);
+              const diff = mocFeeFlowActualACBalance - mocFeeFlowPrevACBalance;
               assertPrec(7, diff);
             });
             it("THEN SuccessFeeDistributed event is emitted", async function () {
@@ -269,7 +268,7 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
         });
         describe("AND success fee and appreciation factor are set to 0%, disabling the feature", function () {
           describe("AND settlement is executed having one TP price variations", function () {
-            let tx: ContractTransaction;
+            let tx: ContractTransactionResponse;
             async function SuccessFeeDisabledSetup() {
               await loadFixture(TPPricesChangedSetup);
               await mocImpl.setSuccessFee(0);
@@ -295,8 +294,8 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
               });
               beforeEach(async function () {});
               it("THEN Moc balance AC balance didn't change", async function () {
-                const mocActualACBalance = await mocFunctions.acBalanceOf(mocImpl.address);
-                const diff = mocActualACBalance.sub(mocPrevACBalance);
+                const mocActualACBalance = await mocFunctions.acBalanceOf(mocImpl.target.toString());
+                const diff = mocActualACBalance - mocPrevACBalance;
                 assertPrec(0, diff);
               });
               it("THEN Moc appreciation beneficiary TP balance didn't change", async function () {
@@ -304,13 +303,13 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
                   [TP_0, TP_1, TP_2].map(i => mocFunctions.tpBalanceOf(i, mocAppreciationBeneficiaryAddress)),
                 );
                 mocApprecBenefActualTPsBalance.forEach((value, i) => {
-                  const diff = value.sub(mocApprecBenefPrevTPsBalance[i]);
+                  const diff = value - mocApprecBenefPrevTPsBalance[i];
                   assertPrec(0, diff);
                 });
               });
               it("THEN Moc Fee Flow AC balance didn't change", async function () {
                 const mocFeeFlowActualACBalance = await mocFunctions.acBalanceOf(mocFeeFlowAddress);
-                const diff = mocFeeFlowActualACBalance.sub(mocFeeFlowPrevACBalance);
+                const diff = mocFeeFlowActualACBalance - mocFeeFlowPrevACBalance;
                 assertPrec(0, diff);
               });
               it("THEN SuccessFeeDistributed event is emitted", async function () {

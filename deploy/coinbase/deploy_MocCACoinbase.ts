@@ -16,7 +16,7 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
   const { deployer, pauser } = await getNamedAccounts();
   const { coreParams, settlementParams, feeParams, tpParams, mocAddresses, liquidationParams, gasLimit } =
     getNetworkDeployParams(hre);
-  const signer = ethers.provider.getSigner();
+  const [signer] = await ethers.getSigners();
 
   const deployedMocExpansionContract = await deployments.getOrNull("MocCACoinbaseExpansion");
   if (!deployedMocExpansionContract) throw new Error("No MocCACoinbaseExpansion deployed.");
@@ -51,14 +51,14 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
   // for tests we deploy a FeeToken mock and its price provider
   if (hre.network.tags.testing) {
     const rc20MockFactory = await ethers.getContractFactory("ERC20Mock");
-    feeTokenAddress = (await rc20MockFactory.deploy()).address;
+    feeTokenAddress = (await rc20MockFactory.deploy()).target.toString();
 
     const priceProviderMockFactory = await ethers.getContractFactory("PriceProviderMock");
-    feeTokenPriceProviderAddress = (await priceProviderMockFactory.deploy(ethers.utils.parseEther("1"))).address;
+    feeTokenPriceProviderAddress = (await priceProviderMockFactory.deploy(ethers.parseEther("1"))).target.toString();
 
     const DataProviderMockFactory = await ethers.getContractFactory("DataProviderMock");
-    maxAbsoluteOpProviderAddress = (await DataProviderMockFactory.deploy(CONSTANTS.MAX_UINT256)).address;
-    maxOpDiffProviderAddress = (await DataProviderMockFactory.deploy(CONSTANTS.MAX_UINT256)).address;
+    maxAbsoluteOpProviderAddress = (await DataProviderMockFactory.deploy(CONSTANTS.MAX_UINT256)).target.toString();
+    maxOpDiffProviderAddress = (await DataProviderMockFactory.deploy(CONSTANTS.MAX_UINT256)).target.toString();
     // While testing, we use pauser account
     pauserAddress = pauser;
   }
@@ -73,7 +73,7 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
             mocQueueAddress: deployedMocQueue.address,
             feeTokenAddress,
             feeTokenPriceProviderAddress,
-            tcTokenAddress: CollateralToken.address,
+            tcTokenAddress: CollateralToken.target.toString(),
             mocFeeFlowAddress,
             mocAppreciationBeneficiaryAddress,
             protThrld: coreParams.protThrld,
@@ -155,10 +155,10 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
       return deployedArtifact.address;
     };
     acCoinbasePriceProviderAddress = await deploy("ACCoinbasePriceProviderMock", "PriceProviderMock", [
-      ethers.utils.parseEther("1"),
+      ethers.parseEther("1"),
     ]);
     maxACtoSwapProviderAddress = await deploy("MaxACtoSwapProviderMock", "DataProviderMock", [
-      ethers.utils.parseEther("10000"), // 10k
+      ethers.parseEther("10000"), // 10k
     ]);
   }
 

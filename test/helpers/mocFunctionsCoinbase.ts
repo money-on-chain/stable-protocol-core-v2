@@ -1,6 +1,5 @@
 // @ts-nocheck
 import hre, { ethers } from "hardhat";
-import { BigNumber } from "ethers";
 import { getNetworkDeployParams, noVendor } from "../../scripts/utils";
 import { MoCFunctions, ethersGetBalance, pEth } from "./utils";
 import { mocFunctionsCommons } from "./mocFunctionsCommons";
@@ -14,7 +13,7 @@ const mintTC =
     const signer = await ethers.getSigner(from);
     if (applyPrecision) {
       qTC = pEth(qTC);
-      qACmax = pEth(qACmax).add(execFee);
+      qACmax = pEth(qACmax) + execFee;
     } else qACmax += execFee;
     return mocImpl.connect(signer).mintTC(qTC, to || from, vendor, { value: qACmax, gasPrice });
   };
@@ -35,9 +34,9 @@ const mintTP =
     const signer = await ethers.getSigner(from);
     if (applyPrecision) {
       qTP = pEth(qTP);
-      qACmax = pEth(qACmax).add(execFee);
+      qACmax = pEth(qACmax) + execFee;
     } else qACmax += execFee;
-    tp = tp || mocPeggedTokens[i].address;
+    tp = tp || mocPeggedTokens[i].target.toString();
     return mocImpl.connect(signer).mintTP(tp, qTP, to || from, vendor, { value: qACmax, gasPrice });
   };
 
@@ -57,9 +56,9 @@ const mintTCandTP =
     const signer = await ethers.getSigner(from);
     if (applyPrecision) {
       qTP = pEth(qTP);
-      qACmax = pEth(qACmax).add(execFee);
+      qACmax = pEth(qACmax) + execFee;
     } else qACmax += execFee;
-    tp = tp || mocPeggedTokens[i].address;
+    tp = tp || mocPeggedTokens[i].target.toString();
     return mocImpl.connect(signer).mintTCandTP(tp, qTP, to || from, vendor, { value: qACmax, gasPrice });
   };
 
@@ -83,14 +82,17 @@ const swapTPforTP =
     if (applyPrecision) {
       qTP = pEth(qTP);
       qTPmin = pEth(qTPmin);
-      qACmax = pEth(qACmax).add(execFee);
+      qACmax = pEth(qACmax) + execFee;
     } else qACmax += execFee;
     tpFrom = tpFrom || mocPeggedTokens[iFrom];
     tpTo = tpTo || mocPeggedTokens[iTo];
-    await tpFrom.connect(signer).increaseAllowance(mocImpl.address, qTP);
+    await tpFrom.connect(signer).increaseAllowance(mocImpl.target.toString(), qTP);
     return mocImpl
       .connect(signer)
-      .swapTPforTP(tpFrom.address, tpTo.address, qTP, qTPmin, to || from, vendor, { value: qACmax, gasPrice });
+      .swapTPforTP(tpFrom.target.toString(), tpTo.target.toString(), qTP, qTPmin, to || from, vendor, {
+        value: qACmax,
+        gasPrice,
+      });
   };
 
 const swapTPforTC =
@@ -111,13 +113,13 @@ const swapTPforTC =
     if (applyPrecision) {
       qTP = pEth(qTP);
       qTCmin = pEth(qTCmin);
-      qACmax = pEth(qACmax).add(execFee);
+      qACmax = pEth(qACmax) + execFee;
     } else qACmax += execFee;
     tp = tp || mocPeggedTokens[i];
-    await tp.connect(signer).increaseAllowance(mocImpl.address, qTP);
+    await tp.connect(signer).increaseAllowance(mocImpl.target.toString(), qTP);
     return mocImpl
       .connect(signer)
-      .swapTPforTC(tp.address, qTP, qTCmin, to || from, vendor, { value: qACmax, gasPrice });
+      .swapTPforTC(tp.target.toString(), qTP, qTCmin, to || from, vendor, { value: qACmax, gasPrice });
   };
 
 const swapTCforTP =
@@ -138,10 +140,10 @@ const swapTCforTP =
     if (applyPrecision) {
       qTC = pEth(qTC);
       qTPmin = pEth(qTPmin);
-      qACmax = pEth(qACmax).add(execFee);
+      qACmax = pEth(qACmax) + execFee;
     } else qACmax += execFee;
-    tp = tp || mocPeggedTokens[i].address;
-    await mocCollateralToken.connect(signer).increaseAllowance(mocImpl.address, qTC);
+    tp = tp || mocPeggedTokens[i].target.toString();
+    await mocCollateralToken.connect(signer).increaseAllowance(mocImpl.target.toString(), qTC);
     return mocImpl.connect(signer).swapTCforTP(tp, qTC, qTPmin, to || from, vendor, { value: qACmax, gasPrice });
   };
 
@@ -149,10 +151,10 @@ const assertACResult =
   () =>
   execFee =>
   (...args) => {
-    if (!BigNumber.isBigNumber(args[0])) {
+    if (!BigInt.isBigInt(args[0])) {
       args[0] = pEth(args[0]);
     }
-    return assertPrec(args[0].add(execFee), ...args.slice(1));
+    return assertPrec(args[0] + execFee, ...args.slice(1));
   };
 
 export const mocFunctionsCoinbase = async ({

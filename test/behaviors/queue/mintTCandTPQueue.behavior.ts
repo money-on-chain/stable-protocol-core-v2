@@ -1,5 +1,5 @@
 import hre, { getNamedAccounts } from "hardhat";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
@@ -31,7 +31,7 @@ const mintTCandTPQueueBehavior = function (setup: BaseSetupFunction) {
   let alice: Address;
   let bob: Address;
   let assertACResult: any;
-  let execTx: ContractTransaction;
+  let execTx: ContractTransactionResponse;
   let prevACBalance: Balance;
   const TP_0 = 0;
   const {
@@ -48,7 +48,7 @@ const mintTCandTPQueueBehavior = function (setup: BaseSetupFunction) {
       it("THEN tx reverts as only MocQueue can execute operations", async function () {
         await loadFixture(mintTCAndTPOperationSetup);
         const mintTCandTPParams = {
-          tp: tps[TP_0].address,
+          tp: tps[TP_0].target.toString(),
           qTP: 1,
           qACmax: 1,
           sender: deployer,
@@ -86,7 +86,7 @@ const mintTCandTPQueueBehavior = function (setup: BaseSetupFunction) {
     });
 
     describe("WHEN Alice registers a mint 10 TC and 100 TP operation, sending 100 AC", function () {
-      let queueTx: ContractTransaction;
+      let queueTx: ContractTransactionResponse;
       async function registerMintSetup() {
         await loadFixture(mintTCAndTPOperationSetup);
         operId = await mocQueue.operIdCount();
@@ -102,7 +102,7 @@ const mintTCandTPQueueBehavior = function (setup: BaseSetupFunction) {
         it("THEN an operation queued event is emitted", async function () {
           await expect(queueTx)
             .to.emit(mocQueue, "OperationQueued")
-            .withArgs(mocImpl.address, operId, OperType.mintTCandTP);
+            .withArgs(mocImpl.target.toString(), operId, OperType.mintTCandTP);
         });
       });
       describe("AND queue execution is evaluated", function () {
@@ -116,10 +116,10 @@ const mintTCandTPQueueBehavior = function (setup: BaseSetupFunction) {
           assertPrec(await mocImpl.qACLockedInPending(), 0);
         });
         it("THEN queue executor receives the corresponding execution fees", async function () {
-          const mocQueueBalance = await ethersGetBalance(mocQueue.address);
+          const mocQueueBalance = await ethersGetBalance(mocQueue.target.toString());
           expect(mocQueueBalance).to.be.equal(0);
           const executorBalanceAfter = await ethersGetBalance(deployer);
-          expect(executorBalanceAfter).to.be.equal(mintTCandTPExecCost.add(executorBalanceBefore));
+          expect(executorBalanceAfter).to.be.equal(mintTCandTPExecCost + executorBalanceBefore);
         });
       });
     });

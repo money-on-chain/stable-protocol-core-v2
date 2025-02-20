@@ -1,6 +1,6 @@
 import { expect } from "chai";
 import { getNamedAccounts } from "hardhat";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { OperId, mineUpTo, timedDescribe, tpParams } from "../helpers/utils";
@@ -28,7 +28,7 @@ timedDescribe("Feature: MocQueue Operation min waiting Blk", function () {
       await mocQueue.setMinOperWaitingBlk(10);
     });
     describe("WHEN both Alice and Bob register a valid operation", function () {
-      let execTx: ContractTransaction;
+      let execTx: ContractTransactionResponse;
       let aliceBlock: number;
       let bobBlock: number;
       beforeEach(async function () {
@@ -60,7 +60,9 @@ timedDescribe("Feature: MocQueue Operation min waiting Blk", function () {
               execTx = await mocFunctions.executeQueue();
             });
             it("THEN Bob's operation is executed", async function () {
-              await expect(execTx).to.emit(mocQueue, "OperationExecuted").withArgs(executor, operId.add(1));
+              await expect(execTx)
+                .to.emit(mocQueue, "OperationExecuted")
+                .withArgs(executor, operId + 1n);
             });
           });
         });

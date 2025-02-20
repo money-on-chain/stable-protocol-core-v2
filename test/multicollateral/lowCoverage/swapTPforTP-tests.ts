@@ -36,17 +36,17 @@ timedDescribe("Feature: multicollateral swap Pegged Token for another Pegged Tok
 
         // add TPs
         await Promise.all([
-          mocFunctions[0].mintTP({ tp: tps[0].address, from: alice, qTP: 47000 }),
-          mocFunctions[1].mintTP({ tp: tps[0].address, from: alice, qTP: 23500 }),
-          mocFunctions[0].mintTP({ tp: tps[1].address, from: alice, qTP: 52.5 }),
-          mocFunctions[1].mintTP({ tp: tps[1].address, from: alice, qTP: 52.5 }),
+          mocFunctions[0].mintTP({ tp: tps[0].target.toString(), from: alice, qTP: 47000 }),
+          mocFunctions[1].mintTP({ tp: tps[0].target.toString(), from: alice, qTP: 23500 }),
+          mocFunctions[0].mintTP({ tp: tps[1].target.toString(), from: alice, qTP: 52.5 }),
+          mocFunctions[1].mintTP({ tp: tps[1].target.toString(), from: alice, qTP: 52.5 }),
         ]);
       }
       describe("WHEN TPs prices fall on bucket 0 making combined coverage go below the target", function () {
         async function B0TP0RevaluesSetup() {
           await loadFixture(aliceHasTCAndTPSetup);
-          await buckets[0].priceProviders[tps[0].address].poke(pEth(100));
-          await buckets[0].priceProviders[tps[1].address].poke(pEth(4));
+          await buckets[0].priceProviders[tps[0].target.toString()].poke(pEth(100));
+          await buckets[0].priceProviders[tps[1].target.toString()].poke(pEth(4));
           // verify that coverage is below the bucket0 target and is not operable
           expect(await mocMultiCollateralGuard.getCombinedCglb()).to.be.lessThan(
             await buckets[0].mocImpl.getCtargemaCA(),
@@ -103,7 +103,7 @@ timedDescribe("Feature: multicollateral swap Pegged Token for another Pegged Tok
           async function B1TP0RevaluesSetup() {
             await loadFixture(B0TP0RevaluesSetup);
             tpBalanceBefore = await tps[0].balanceOf(alice);
-            await buckets[1].priceProviders[tps[0].address].poke(pEth(50));
+            await buckets[1].priceProviders[tps[0].target.toString()].poke(pEth(50));
             // verify that coverage is below the target and is not operable
             expect(await mocMultiCollateralGuard.getCombinedCglb()).to.be.lessThan(
               await mocMultiCollateralGuard.getCombinedCtargemaCA(),

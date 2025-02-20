@@ -2,7 +2,7 @@ import { expect } from "chai";
 import { anyValue } from "@nomicfoundation/hardhat-chai-matchers/withArgs";
 import { ethers, getNamedAccounts } from "hardhat";
 import { Address } from "hardhat-deploy/types";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { fixtureDeployedMocCoinbase } from "../../coinbase/fixture";
 import { GovernorMock, MocCACoinbase, GovernorMock__factory, MocQueue } from "../../../typechain";
 import { ERRORS, ERROR_SELECTOR, pEth, timedDescribe } from "../../helpers/utils";
@@ -32,7 +32,7 @@ timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
 
     ({ deployer: pauser, alice } = await getNamedAccounts());
     const governorAddress = await mocImpl.governor();
-    governorMock = GovernorMock__factory.connect(governorAddress, ethers.provider.getSigner());
+    governorMock = GovernorMock__factory.connect(governorAddress, await ethers.getSigner(pauser));
     await governorMock.setIsAuthorized(true);
     await mocImpl.setPauser(pauser);
     await mocImpl.makeStoppable();
@@ -42,7 +42,7 @@ timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
   });
 
   describe("GIVEN the system is stoppable", () => {
-    let pauseTx: ContractTransaction, unPauseTx: ContractTransaction;
+    let pauseTx: ContractTransactionResponse, unPauseTx: ContractTransactionResponse;
     describe(`WHEN the pauser pauses it`, () => {
       before(async () => {
         pauseTx = await mocImpl.pause();
@@ -254,7 +254,7 @@ timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
         it("THEN Operations fails with Unhandled Error", async function () {
           await expectPauseEvent(mocFunctions.executeQueue());
           // tokens are returned
-          assertPrec(await mocFunctions.tcBalanceOf(mocImpl.address), 0);
+          assertPrec(await mocFunctions.tcBalanceOf(mocImpl.target.toString()), 0);
         });
       });
     });
@@ -294,7 +294,7 @@ timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
         it("THEN Operations fails with Unhandled Error", async function () {
           await expectPauseEvent(mocFunctions.executeQueue());
           // tokens are returned
-          assertPrec(await mocFunctions.tpBalanceOf(0, mocImpl.address), 0);
+          assertPrec(await mocFunctions.tpBalanceOf(0, mocImpl.target.toString()), 0);
         });
       });
     });
@@ -314,7 +314,7 @@ timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
         it("THEN Operations fails with Unhandled Error", async function () {
           await expectPauseEvent(mocFunctions.executeQueue());
           // tokens are returned
-          assertPrec(await mocFunctions.tpBalanceOf(0, mocImpl.address), 0);
+          assertPrec(await mocFunctions.tpBalanceOf(0, mocImpl.target.toString()), 0);
         });
       });
     });
@@ -334,7 +334,7 @@ timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
         it("THEN Operations fails with Unhandled Error", async function () {
           await expectPauseEvent(mocFunctions.executeQueue());
           // tokens are returned
-          assertPrec(await mocFunctions.tpBalanceOf(0, mocImpl.address), 0);
+          assertPrec(await mocFunctions.tpBalanceOf(0, mocImpl.target.toString()), 0);
         });
       });
     });
@@ -354,7 +354,7 @@ timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
         it("THEN Operations fails with Unhandled Error", async function () {
           await expectPauseEvent(mocFunctions.executeQueue());
           // tokens are returned
-          assertPrec(await mocFunctions.tcBalanceOf(mocImpl.address), 0);
+          assertPrec(await mocFunctions.tcBalanceOf(mocImpl.target.toString()), 0);
         });
       });
     });
@@ -374,8 +374,8 @@ timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
         it("THEN Operations fails with Unhandled Error", async function () {
           await expectPauseEvent(mocFunctions.executeQueue());
           // tokens are returned
-          assertPrec(await mocFunctions.tcBalanceOf(mocImpl.address), 0);
-          assertPrec(await mocFunctions.tpBalanceOf(0, mocImpl.address), 0);
+          assertPrec(await mocFunctions.tcBalanceOf(mocImpl.target.toString()), 0);
+          assertPrec(await mocFunctions.tpBalanceOf(0, mocImpl.target.toString()), 0);
         });
       });
     });

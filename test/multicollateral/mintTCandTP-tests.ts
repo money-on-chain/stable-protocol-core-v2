@@ -1,7 +1,7 @@
 import { expect } from "chai";
 import hre, { getNamedAccounts, ethers } from "hardhat";
 import { anyValue } from "@nomicfoundation/hardhat-chai-matchers/withArgs";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { assertPrec } from "../helpers/assertHelper";
@@ -18,7 +18,7 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
   let alicePrevACBalance = new Array<Balance>(3);
   let bucketPrevACBalance = new Array<Balance>(3);
   let feeFlowPrevACBalance = new Array<Balance>(3);
-  let executionTx: ContractTransaction;
+  let executionTx: ContractTransactionResponse;
   let feeToken: ERC20Mock;
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let alice: Address;
@@ -47,12 +47,14 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
       // mint FeeToken to charlie
       await Promise.all([
         feeToken.mint(charlie, pEth(10000)),
-        ...buckets.map(bucket => feeToken.connect(charlieSigner).approve(bucket.mocImpl.address, pEth(10000))),
+        ...buckets.map(bucket =>
+          feeToken.connect(charlieSigner).approve(bucket.mocImpl.target.toString(), pEth(10000)),
+        ),
       ]);
 
       alicePrevACBalance = await Promise.all(mocFunctions.map(mocFunction => mocFunction.acBalanceOf(alice)));
       bucketPrevACBalance = await Promise.all(
-        buckets.map((bucket, index) => mocFunctions[index].acBalanceOf(bucket.mocImpl.address)),
+        buckets.map((bucket, index) => mocFunctions[index].acBalanceOf(bucket.mocImpl.target.toString())),
       );
       feeFlowPrevACBalance = await Promise.all(
         mocFunctions.map(mocFunction => mocFunction.acBalanceOf(mocFeeFlowAddress)),
@@ -60,12 +62,30 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
 
       enqueueOperations = async () => {
         await Promise.all([
-          mocFunctions[0].mintTCandTP({ tp: tps[0].address, from: alice, qTP: 23500, execute: false }), // 100 AC0
-          mocFunctions[1].mintTCandTP({ tp: tps[1].address, from: alice, to: bob, qTP: 525, execute: false }), // 200 AC1
-          mocFunctions[2].mintTCandTP({ tp: tps[2].address, from: alice, qTP: 93458, vendor, execute: false }), // 300 AC2
-          mocFunctions[0].mintTCandTP({ tp: tps[1].address, from: charlie, qTP: 525, execute: false }), // 100 AC0
-          mocFunctions[1].mintTCandTP({ tp: tps[0].address, from: charlie, to: bob, qTP: 23500, execute: false }), // 200 AC1
-          mocFunctions[2].mintTCandTP({ tp: tps[0].address, from: charlie, qTP: 23500, vendor, execute: false }), // 300 AC2
+          mocFunctions[0].mintTCandTP({ tp: tps[0].target.toString(), from: alice, qTP: 23500, execute: false }), // 100 AC0
+          mocFunctions[1].mintTCandTP({ tp: tps[1].target.toString(), from: alice, to: bob, qTP: 525, execute: false }), // 200 AC1
+          mocFunctions[2].mintTCandTP({
+            tp: tps[2].target.toString(),
+            from: alice,
+            qTP: 93458,
+            vendor,
+            execute: false,
+          }), // 300 AC2
+          mocFunctions[0].mintTCandTP({ tp: tps[1].target.toString(), from: charlie, qTP: 525, execute: false }), // 100 AC0
+          mocFunctions[1].mintTCandTP({
+            tp: tps[0].target.toString(),
+            from: charlie,
+            to: bob,
+            qTP: 23500,
+            execute: false,
+          }), // 200 AC1
+          mocFunctions[2].mintTCandTP({
+            tp: tps[0].target.toString(),
+            from: charlie,
+            qTP: 23500,
+            vendor,
+            execute: false,
+          }), // 300 AC2
         ]);
       };
     });
@@ -80,7 +100,7 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                 });
                 describe("AND queue is executed", function () {
                   // execution fee are paid on Coinbase that is configured as Collateral on bucket 1
-                  const executionFeeOnAC1 = mintTCandTPExecCost.mul(3);
+                  const executionFeeOnAC1 = mintTCandTPExecCost * 3n;
                   before(async function () {
                     executionTx = await mocFunctions[0].executeQueue();
                   });
@@ -115,47 +135,47 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                   });
                   it("THEN bucket 0 balance increase 970.8 AC0", async function () {
                     // 454.14 TC0 + 100 TP0 + 316.66 TC0 + 100 TP0 = 970.8 Ac0
-                    const bucket0Address = buckets[0].mocImpl.address;
-                    const diff = (await mocFunctions[0].acBalanceOf(bucket0Address)).sub(bucketPrevACBalance[0]);
+                    const bucket0Address = buckets[0].mocImpl.target.toString();
+                    const diff = (await mocFunctions[0].acBalanceOf(bucket0Address)) - bucketPrevACBalance[0];
                     assertPrec("970.807394831163931200", diff);
                   });
                   it("THEN bucket 1 balance increase 1800 AC1", async function () {
                     // 600 TC1 + 200 TP1 + 800 TC1 + 200 TP0 = 1800 AC1
-                    const bucket1Address = buckets[1].mocImpl.address;
-                    const diff = (await mocFunctions[1].acBalanceOf(bucket1Address)).sub(bucketPrevACBalance[1]);
+                    const bucket1Address = buckets[1].mocImpl.target.toString();
+                    const diff = (await mocFunctions[1].acBalanceOf(bucket1Address)) - bucketPrevACBalance[1];
                     assertPrec(1800, diff);
                   });
                   it("THEN bucket 2 balance increase 2550 AC2", async function () {
                     // 750 TC2 + 300 TP2 + 1200 TC2 + 300 TP0 = 2550 AC2
-                    const bucket2Address = buckets[2].mocImpl.address;
-                    const diff = (await mocFunctions[2].acBalanceOf(bucket2Address)).sub(bucketPrevACBalance[2]);
+                    const bucket2Address = buckets[2].mocImpl.target.toString();
+                    const diff = (await mocFunctions[2].acBalanceOf(bucket2Address)) - bucketPrevACBalance[2];
                     assertPrec("2550.000000000000000007", diff);
                   });
                   it("THEN Moc Fee Flow balance increase 44.33 AC0 (8% qACFee)", async function () {
-                    const diff = (await mocFunctions[0].acBalanceOf(mocFeeFlowAddress)).sub(feeFlowPrevACBalance[0]);
+                    const diff = (await mocFunctions[0].acBalanceOf(mocFeeFlowAddress)) - feeFlowPrevACBalance[0];
                     assertPrec("44.331258253159781168", diff);
                   });
                   it("THEN Moc Fee Flow balance increase 64 AC1 (8% qACFee)", async function () {
-                    const diff = (await mocFunctions[1].acBalanceOf(mocFeeFlowAddress)).sub(feeFlowPrevACBalance[1]);
+                    const diff = (await mocFunctions[1].acBalanceOf(mocFeeFlowAddress)) - feeFlowPrevACBalance[1];
                     assertPrec(64, diff);
                   });
                   it("THEN Moc Fee Flow balance increase 84 AC2 (8% qACFee)", async function () {
-                    const diff = (await mocFunctions[2].acBalanceOf(mocFeeFlowAddress)).sub(feeFlowPrevACBalance[2]);
+                    const diff = (await mocFunctions[2].acBalanceOf(mocFeeFlowAddress)) - feeFlowPrevACBalance[2];
                     assertPrec(84, diff);
                   });
                   it("THEN alice balance decrease 598.47 AC0 (554.14 qAC + 8% qACFee)", async function () {
                     const aliceActualACBalance = await mocFunctions[0].acBalanceOf(alice);
-                    const diff = alicePrevACBalance[0].sub(aliceActualACBalance);
+                    const diff = alicePrevACBalance[0] - aliceActualACBalance;
                     assertPrec("598.471986417657045768", diff);
                   });
                   it("THEN alice balance decrease 864 AC1 (800 qAC + 8% qACFee)", async function () {
                     const aliceActualACBalance = await mocFunctions[1].acBalanceOf(alice);
-                    const diff = alicePrevACBalance[1].sub(aliceActualACBalance).sub(executionFeeOnAC1);
+                    const diff = alicePrevACBalance[1] - aliceActualACBalance - executionFeeOnAC1;
                     assertPrec(864, diff);
                   });
                   it("THEN alice balance decrease 1239 AC2 (1050 qAC + 8% qACFee + 10% qACVendorMarkup)", async function () {
                     const aliceActualACBalance = await mocFunctions[2].acBalanceOf(alice);
-                    const diff = alicePrevACBalance[2].sub(aliceActualACBalance);
+                    const diff = alicePrevACBalance[2] - aliceActualACBalance;
                     assertPrec("1239.000000000000000001", diff);
                   });
                   it("THEN Moc Fee Flow Fee Token balance increase 116.66 ((416.66 + 1000 + 1500) * 8%) * 50%)", async function () {
@@ -177,7 +197,7 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                     // qACVendorMarkup: 0
                     // qFeeTokenVendorMarkup: 0
                     const args = [
-                      tps[0].address,
+                      tps[0].target.toString(),
                       alice,
                       alice,
                       pEth("454.140728164497264600"),
@@ -205,7 +225,7 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                     // qACVendorMarkup: 0
                     // qFeeTokenVendorMarkup: 0
                     const args = [
-                      tps[1].address,
+                      tps[1].target.toString(),
                       alice,
                       bob,
                       pEth(600),
@@ -233,7 +253,7 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                     // qACVendorMarkup: 10% qAC
                     // qFeeTokenVendorMarkup: 0
                     const args = [
-                      tps[2].address,
+                      tps[2].target.toString(),
                       alice,
                       alice,
                       pEth("750.000000000000000001"),
@@ -261,7 +281,7 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                     // qACVendorMarkup: 0
                     // qFeeTokenVendorMarkup: 0
                     const args = [
-                      tps[1].address,
+                      tps[1].target.toString(),
                       charlie,
                       charlie,
                       pEth("316.666666666666666600"),
@@ -289,7 +309,7 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                     // qACVendorMarkup: 0
                     // qFeeTokenVendorMarkup: 0
                     const args = [
-                      tps[0].address,
+                      tps[0].target.toString(),
                       charlie,
                       bob,
                       pEth(800),
@@ -317,7 +337,7 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                     // qACVendorMarkup: 0
                     // qFeeTokenVendorMarkup: 1500 * 10%
                     const args = [
-                      tps[0].address,
+                      tps[0].target.toString(),
                       charlie,
                       charlie,
                       pEth("1200.000000000000000005"),

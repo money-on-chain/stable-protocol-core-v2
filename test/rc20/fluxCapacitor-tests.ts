@@ -1,6 +1,6 @@
 import { expect } from "chai";
 import { getNamedAccounts } from "hardhat";
-import { ContractTransaction, BigNumber } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
@@ -29,9 +29,9 @@ timedDescribe("Feature: MocCARC20 Flux capacitor", function () {
     let mocImpl: MocCARC20;
     let mocFunctions: any;
     let mocQueue: MocQueue;
-    let operId: BigNumber;
+    let operId: bigint;
     let alice: Address;
-    let execTx: ContractTransaction;
+    let execTx: ContractTransactionResponse;
     let prevACBalance: Balance;
     let prevTPBalance: Balance;
     let prevTCBalance: Balance;
@@ -69,7 +69,7 @@ timedDescribe("Feature: MocCARC20 Flux capacitor", function () {
         });
         it("THEN AC is returned", async function () {
           assertPrec(await mocImpl.qACLockedInPending(), 0);
-          assertPrec(prevACBalance.add(pEth(100000)), await mocFunctions.acBalanceOf(alice));
+          assertPrec(prevACBalance + pEth(100000), await mocFunctions.acBalanceOf(alice));
         });
       });
     });
@@ -91,7 +91,7 @@ timedDescribe("Feature: MocCARC20 Flux capacitor", function () {
             .withArgs(operId, ERROR_SELECTOR.INVALID_FLUX_CAPACITOR_OPERATION);
         });
         it("THEN TP is returned", async function () {
-          assertPrec(prevTPBalance.add(pEth(2473931)), await mocFunctions.tpBalanceOf(TP_0, alice));
+          assertPrec(prevTPBalance + pEth(2473931), await mocFunctions.tpBalanceOf(TP_0, alice));
         });
       });
     });
@@ -114,8 +114,8 @@ timedDescribe("Feature: MocCARC20 Flux capacitor", function () {
             .withArgs(operId, ERROR_SELECTOR.INVALID_FLUX_CAPACITOR_OPERATION);
         });
         it("THEN TC and AC are returned", async function () {
-          assertPrec(prevTCBalance.add(pEth(10001)), await mocFunctions.tcBalanceOf(alice));
-          assertPrec(prevACBalance.add(pEth(100000)), await mocFunctions.acBalanceOf(alice));
+          assertPrec(prevTCBalance + pEth(10001), await mocFunctions.tcBalanceOf(alice));
+          assertPrec(prevACBalance + pEth(100000), await mocFunctions.acBalanceOf(alice));
         });
       });
     });
@@ -139,8 +139,8 @@ timedDescribe("Feature: MocCARC20 Flux capacitor", function () {
             .withArgs(operId, ERROR_SELECTOR.INVALID_FLUX_CAPACITOR_OPERATION);
         });
         it("THEN TP and AC are returned", async function () {
-          assertPrec(prevTPBalance.add(pEth(2350235)), await mocFunctions.tpBalanceOf(TP_0, alice));
-          assertPrec(prevACBalance.add(pEth(100000)), await mocFunctions.acBalanceOf(alice));
+          assertPrec(prevTPBalance + pEth(2350235), await mocFunctions.tpBalanceOf(TP_0, alice));
+          assertPrec(prevACBalance + pEth(100000), await mocFunctions.acBalanceOf(alice));
         });
       });
     });
@@ -163,8 +163,8 @@ timedDescribe("Feature: MocCARC20 Flux capacitor", function () {
             .withArgs(operId, ERROR_SELECTOR.INVALID_FLUX_CAPACITOR_OPERATION);
         });
         it("THEN TC and Tps are returned", async function () {
-          assertPrec(prevTCBalance.add(pEth(10000001)), await mocFunctions.tcBalanceOf(alice));
-          assertPrec(prevTPBalance.add(pEth(2350235)), await mocFunctions.tpBalanceOf(TP_0, alice));
+          assertPrec(prevTCBalance + pEth(10000001), await mocFunctions.tcBalanceOf(alice));
+          assertPrec(prevTPBalance + pEth(2350235), await mocFunctions.tpBalanceOf(TP_0, alice));
         });
       });
     });
@@ -187,7 +187,7 @@ timedDescribe("Feature: MocCARC20 Flux capacitor", function () {
         });
         it("THEN AC is returned", async function () {
           assertPrec(await mocImpl.qACLockedInPending(), 0);
-          assertPrec(prevACBalance.add(pEth(100000)), await mocFunctions.acBalanceOf(alice));
+          assertPrec(prevACBalance + pEth(100000), await mocFunctions.acBalanceOf(alice));
         });
       });
     });

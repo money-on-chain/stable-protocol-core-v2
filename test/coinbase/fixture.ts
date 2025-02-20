@@ -40,7 +40,7 @@ export const fixtureDeployedMocCoinbase = memoizee(
   ): (() => Promise<MoCCoinbaseContracts>) => {
     return deployments.createFixture(async ({ ethers }) => {
       await deployments.fixture();
-      const signer = ethers.provider.getSigner();
+      const [signer] = await ethers.getSigners();
 
       const deployedMocContract = await deployments.getOrNull("MocCACoinbaseProxy");
       if (!deployedMocContract) throw new Error("No MocCACoinbase deployed.");
@@ -79,7 +79,10 @@ export const fixtureDeployedMocCoinbase = memoizee(
           contractName: queueContract,
           mocMultiCollateralGuardAddress: deployedMocMultiCollateralGuard.address,
         });
-        await Promise.all([mocImpl.setMocQueue(mocQueue.address), mocQueue.registerBucket(mocImpl.address)]);
+        await Promise.all([
+          mocImpl.setMocQueue(mocQueue.target.toString()),
+          mocQueue.registerBucket(mocImpl.target.toString()),
+        ]);
       } else {
         mocQueue = MocQueue__factory.connect(await mocImpl.mocQueue(), signer);
       }

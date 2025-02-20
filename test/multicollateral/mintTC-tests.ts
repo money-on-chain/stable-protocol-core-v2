@@ -1,7 +1,7 @@
 import { expect } from "chai";
 import hre, { getNamedAccounts, ethers } from "hardhat";
 import { anyValue } from "@nomicfoundation/hardhat-chai-matchers/withArgs";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { assertPrec } from "../helpers/assertHelper";
@@ -15,7 +15,7 @@ timedDescribe("Feature: multicollateral mint Collateral Tokens", function () {
   let mocFunctions = new Array<any>(3);
   let buckets = new Array<any>(3);
   let alicePrevACBalance = new Array<Balance>(3);
-  let executionTx: ContractTransaction;
+  let executionTx: ContractTransactionResponse;
   let feeToken: ERC20Mock;
   let alice: Address;
   let bob: Address;
@@ -44,7 +44,9 @@ timedDescribe("Feature: multicollateral mint Collateral Tokens", function () {
       // mint FeeToken to charlie
       await Promise.all([
         feeToken.mint(charlie, pEth(10000)),
-        ...buckets.map(bucket => feeToken.connect(charlieSigner).approve(bucket.mocImpl.address, pEth(10000))),
+        ...buckets.map(bucket =>
+          feeToken.connect(charlieSigner).approve(bucket.mocImpl.target.toString(), pEth(10000)),
+        ),
       ]);
 
       enqueueOperations = async () => {
@@ -67,7 +69,7 @@ timedDescribe("Feature: multicollateral mint Collateral Tokens", function () {
             });
             describe("AND queue is executed", function () {
               // execution fee are paid on Coinbase that is configured as Collateral on bucket 1
-              const executionFeeOnAC1 = tcMintExecCost.mul(3);
+              const executionFeeOnAC1 = tcMintExecCost * 3n;
               before(async function () {
                 executionTx = await mocFunctions[0].executeQueue();
               });
@@ -81,13 +83,13 @@ timedDescribe("Feature: multicollateral mint Collateral Tokens", function () {
                 assertPrec(300, await mocFunctions[2].tcBalanceOf(alice));
               });
               it("THEN bucket 0 balance increase 200 AC0", async function () {
-                assertPrec(200, await mocFunctions[0].acBalanceOf(buckets[0].mocImpl.address));
+                assertPrec(200, await mocFunctions[0].acBalanceOf(buckets[0].mocImpl.target.toString()));
               });
               it("THEN bucket 1 balance increase 400 AC1", async function () {
-                assertPrec(400, await mocFunctions[1].acBalanceOf(buckets[1].mocImpl.address));
+                assertPrec(400, await mocFunctions[1].acBalanceOf(buckets[1].mocImpl.target.toString()));
               });
               it("THEN bucket 2 balance increase 600 AC2", async function () {
-                assertPrec(600, await mocFunctions[2].acBalanceOf(buckets[2].mocImpl.address));
+                assertPrec(600, await mocFunctions[2].acBalanceOf(buckets[2].mocImpl.target.toString()));
               });
               it("THEN Moc Fee Flow balance increase 5 AC0 (5% qACFee)", async function () {
                 assertPrec(5, await mocFunctions[0].acBalanceOf(mocFeeFlowAddress));
@@ -100,17 +102,17 @@ timedDescribe("Feature: multicollateral mint Collateral Tokens", function () {
               });
               it("THEN alice balance decrease 105 AC0 (100 qAC + 5% qACFee)", async function () {
                 const aliceActualACBalance = await mocFunctions[0].acBalanceOf(alice);
-                const diff = alicePrevACBalance[0].sub(aliceActualACBalance);
+                const diff = alicePrevACBalance[0] - aliceActualACBalance;
                 assertPrec(105, diff);
               });
               it("THEN alice balance decrease 210 AC1 (200 qAC + 5% qACFee)", async function () {
                 const aliceActualACBalance = await mocFunctions[1].acBalanceOf(alice);
-                const diff = alicePrevACBalance[1].sub(aliceActualACBalance).sub(executionFeeOnAC1);
+                const diff = alicePrevACBalance[1] - aliceActualACBalance - executionFeeOnAC1;
                 assertPrec(210, diff);
               });
               it("THEN alice AC balance decrease 345 AC 2 (200 qAC + 5% qACFee + 10% qACVendorMarkup)", async function () {
                 const aliceActualACBalance = await mocFunctions[2].acBalanceOf(alice);
-                const diff = alicePrevACBalance[2].sub(aliceActualACBalance);
+                const diff = alicePrevACBalance[2] - aliceActualACBalance;
                 assertPrec(345, diff);
               });
               it("THEN Moc Fee Flow Fee Token balance increase 15 ((100 + 200 + 300) * 5% * 50%)", async function () {

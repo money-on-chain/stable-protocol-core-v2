@@ -29,8 +29,8 @@ timedDescribe("Feature: multicollateral micro liquidation validations", function
       mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], ...mocContracts });
       mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], ...mocContracts });
       mocFunctions[2] = await mocFunctionsRC20({ ...buckets[2], ...mocContracts });
-      tp0 = tps[0].address;
-      mocCore0 = buckets[0].mocImpl.address;
+      tp0 = tps[0].target.toString();
+      mocCore0 = buckets[0].mocImpl.target.toString();
 
       await Promise.all([
         // add collateral
@@ -85,7 +85,7 @@ timedDescribe("Feature: multicollateral micro liquidation validations", function
         it("THEN tx reverts because buckets are below liquidation", async () => {
           for (let bucket of buckets) {
             await expect(
-              mocMultiCollateralGuard.execMicroLiquidation(bucket.mocImpl.address, alice),
+              mocMultiCollateralGuard.execMicroLiquidation(bucket.mocImpl.target.toString(), alice),
             ).to.be.revertedWithCustomError(mocMultiCollateralGuard, ERRORS.MICRO_LIQUIDATION_NOT_AVAILABLE);
           }
         });
@@ -93,7 +93,8 @@ timedDescribe("Feature: multicollateral micro liquidation validations", function
       describe("WHEN asks if bucket micro liquidation is available", () => {
         it("THEN returns false", async () => {
           for (let bucket of buckets) {
-            expect(await mocMultiCollateralGuard.isMicroLiquidationAvailable(bucket.mocImpl.address)).to.be.false;
+            expect(await mocMultiCollateralGuard.isMicroLiquidationAvailable(bucket.mocImpl.target.toString())).to.be
+              .false;
           }
         });
       });
@@ -101,7 +102,10 @@ timedDescribe("Feature: multicollateral micro liquidation validations", function
         it("THEN returns 0 because there is no target bucket available to rebalance", async () => {
           for (let bucket of buckets) {
             const { targetBucket, targetTP, qACToSwap, qTPToRebalance, qACExecFee } =
-              await mocMultiCollateralGuard.getACAndTPtoRebalanceOnMicroLiquidation(bucket.mocImpl.address, BASEFEE);
+              await mocMultiCollateralGuard.getACAndTPtoRebalanceOnMicroLiquidation(
+                bucket.mocImpl.target.toString(),
+                BASEFEE,
+              );
             expect(targetBucket).to.be.equal(CONSTANTS.ZERO_ADDRESS);
             expect(targetTP).to.be.equal(CONSTANTS.ZERO_ADDRESS);
             expect(qACToSwap).to.be.equal(0);

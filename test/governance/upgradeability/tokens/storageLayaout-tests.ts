@@ -18,8 +18,8 @@ timedDescribe("Feature: Check MocRC20 storage layout compatibility using openzep
         initializer: false,
       });
 
-      mocRC20 = MocRC20__factory.connect(mocTCProxy.address, ethers.provider.getSigner());
-      await mocRC20.initialize("UUPS Test", "UTM", deployer, governorMock.address, {
+      mocRC20 = MocRC20__factory.connect(mocTCProxy.target.toString(), await ethers.getSigner(deployer));
+      await mocRC20.initialize("UUPS Test", "UTM", deployer, governorMock.target.toString(), {
         gasLimit: GAS_LIMIT_PATCH,
       });
       await mocRC20.grantRole(MINTER_ROLE, deployer);
@@ -29,7 +29,7 @@ timedDescribe("Feature: Check MocRC20 storage layout compatibility using openzep
       it("THEN it succeeds as it is consistent with the previous storage", async () => {
         const mocRC20MockFactory = await ethers.getContractFactory("MocRC20Mock");
         expect(await mocRC20.totalSupply()).to.be.equal(10);
-        await upgrades.upgradeProxy(mocRC20.address, mocRC20MockFactory);
+        await upgrades.upgradeProxy(mocRC20.target.toString(), mocRC20MockFactory);
         expect(await mocRC20.totalSupply()).to.be.equal(11);
       });
     });

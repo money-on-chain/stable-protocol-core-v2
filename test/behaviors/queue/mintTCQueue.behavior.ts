@@ -1,5 +1,5 @@
 import hre, { getNamedAccounts } from "hardhat";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
 import { assertPrec } from "../../helpers/assertHelper";
@@ -25,7 +25,7 @@ const mintTCQueueBehavior = function () {
   let deployer: Address;
   let alice: Address;
   let assertACResult: any;
-  let execTx: ContractTransaction;
+  let execTx: ContractTransactionResponse;
   let prevACBalance: Balance;
   const TP_0 = 0;
   const {
@@ -51,7 +51,7 @@ const mintTCQueueBehavior = function () {
       });
     });
     describe("WHEN an user registers a mint 10 TC operation, sending 100 AC", function () {
-      let queueTx: ContractTransaction;
+      let queueTx: ContractTransactionResponse;
       beforeEach(async function () {
         operId = await mocQueue.operIdCount();
         queueTx = await mocFunctions.mintTC({ from: alice, qTC: 10, qACmax: 100, execute: false });
@@ -63,7 +63,9 @@ const mintTCQueueBehavior = function () {
         assertPrec(await mocImpl.qACLockedInPending(), 100);
       });
       it("THEN an operation queued event is emitted", async function () {
-        await expect(queueTx).to.emit(mocQueue, "OperationQueued").withArgs(mocImpl.address, operId, OperType.mintTC);
+        await expect(queueTx)
+          .to.emit(mocQueue, "OperationQueued")
+          .withArgs(mocImpl.target.toString(), operId, OperType.mintTC);
       });
       describe("AND refreshACBalance is called", function () {
         beforeEach(async function () {
@@ -89,10 +91,10 @@ const mintTCQueueBehavior = function () {
           assertPrec(await mocImpl.qACLockedInPending(), 0);
         });
         it("THEN queue executor receives the corresponding execution fees", async function () {
-          const mocQueueBalance = await ethersGetBalance(mocQueue.address);
+          const mocQueueBalance = await ethersGetBalance(mocQueue.target.toString());
           expect(mocQueueBalance).to.be.equal(0);
           const executorBalanceAfter = await ethersGetBalance(deployer);
-          expect(executorBalanceAfter).to.be.equal(tcMintExecCost.add(executorBalanceBefore));
+          expect(executorBalanceAfter).to.be.equal(tcMintExecCost + executorBalanceBefore);
         });
       });
     });
@@ -192,7 +194,7 @@ const mintTCQueueBehavior = function () {
         });
         it("THEN AC is returned", async function () {
           assertPrec(await mocImpl.qACLockedInPending(), 0);
-          assertPrec(prevACBalance.add(pEth(10.5)), await mocFunctions.acBalanceOf(alice));
+          assertPrec(prevACBalance + pEth(10.5), await mocFunctions.acBalanceOf(alice));
         });
       });
     });

@@ -19,7 +19,7 @@ timedDescribe("Feature: multicollateral real TC available to redeem", function (
   let verifyCoverage: () => Promise<void>;
   let assertTCAvailableToRedeem = async (bucket: any, expectedValue: any, message?: string, tolerance?: number) =>
     assertPrec(
-      await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket.mocImpl.address),
+      await mocMultiCollateralGuard.getRealTCAvailableToRedeem(bucket.mocImpl.target.toString()),
       expectedValue,
       message,
       tolerance,
@@ -28,7 +28,7 @@ timedDescribe("Feature: multicollateral real TC available to redeem", function (
     expect(await tx)
       .to.emit(bucket.mocQueue, "OperationError")
       .withArgs(
-        (await bucket.mocQueue.operIdCount()).sub(1),
+        (await bucket.mocQueue.operIdCount()) - 1n,
         ERROR_SELECTOR.INSUFFICIENT_TC_TO_REDEEM,
         "Insufficient tc to redeem",
       );
@@ -80,7 +80,7 @@ timedDescribe("Feature: multicollateral real TC available to redeem", function (
       });
       describe("AND mints 2350 TP 0 on bucket 0", () => {
         beforeEach(async () => {
-          await mocFunctions[0].mintTP({ tp: tp0.address, from: deployer, qTP: 2350 });
+          await mocFunctions[0].mintTP({ tp: tp0.target.toString(), from: deployer, qTP: 2350 });
         });
         it("THEN there are TC are available to redeem: 954.58 on bucket 0 and 500 on bucket 1", async () => {
           // bucket 0:
@@ -104,7 +104,7 @@ timedDescribe("Feature: multicollateral real TC available to redeem", function (
         });
         describe("AND mints 23500 TP 0 on bucket 1", () => {
           beforeEach(async () => {
-            await mocFunctions[1].mintTP({ tp: tp0.address, from: deployer, qTP: 23500 });
+            await mocFunctions[1].mintTP({ tp: tp0.target.toString(), from: deployer, qTP: 23500 });
           });
           it("THEN there are TC are available to redeem: 954.58 on bucket 0 and 45.85 on bucket 1", async () => {
             // bucket 0:
@@ -129,7 +129,7 @@ timedDescribe("Feature: multicollateral real TC available to redeem", function (
           });
           describe("WHEN TP0 price goes to 150 on bucket 1", () => {
             beforeEach(async () => {
-              await bucket1.priceProviders[tp0.address].poke(pEth(150));
+              await bucket1.priceProviders[tp0.target.toString()].poke(pEth(150));
             });
             it("THEN there are TC are available to redeem: 837.56 on bucket 0 and 0 on bucket 1", async () => {
               // bucket 0:
@@ -160,7 +160,7 @@ timedDescribe("Feature: multicollateral real TC available to redeem", function (
           });
           describe("WHEN TP0 price goes to 300 on bucket 1", () => {
             beforeEach(async () => {
-              await bucket1.priceProviders[tp0.address].poke(pEth(300));
+              await bucket1.priceProviders[tp0.target.toString()].poke(pEth(300));
             });
             it("THEN there are TC are available to redeem: 912.52 on bucket 0 and 0 on bucket 1", async () => {
               // bucket 0:
@@ -192,8 +192,8 @@ timedDescribe("Feature: multicollateral real TC available to redeem", function (
           });
           describe("WHEN TP0 is updated being 37 TC available on bucket 0 and -787 on bucket 1", () => {
             beforeEach(async () => {
-              await bucket0.priceProviders[tp0.address].poke(pEth(12));
-              await bucket1.priceProviders[tp0.address].poke(pEth(100));
+              await bucket0.priceProviders[tp0.target.toString()].poke(pEth(12));
+              await bucket1.priceProviders[tp0.target.toString()].poke(pEth(100));
             });
             it("THEN there are not TC available to redeem on any bucket because bucket 1 limits bucket 0", async () => {
               // bucket 0:
@@ -213,7 +213,7 @@ timedDescribe("Feature: multicollateral real TC available to redeem", function (
           });
           describe("WHEN TP0 price goes to 220 on bucket 1", () => {
             beforeEach(async () => {
-              await bucket1.priceProviders[tp0.address].poke(pEth(220));
+              await bucket1.priceProviders[tp0.target.toString()].poke(pEth(220));
             });
             it("THEN there are TC are available to redeem: 954.58 on bucket 0 and 46.49 on bucket 1", async () => {
               // bucket 0:
@@ -351,7 +351,7 @@ timedDescribe("Feature: multicollateral real TC available to redeem", function (
           });
           describe("WHEN TP0 price is updated on bucket 0 causing the combined coverage to drop extremely", () => {
             beforeEach(async () => {
-              await bucket0.priceProviders[tp0.address].poke(1000);
+              await bucket0.priceProviders[tp0.target.toString()].poke(1000);
             });
             it("THEN there not TC available to redeem on any bucket", async () => {
               await assertTCAvailableToRedeem(bucket0, 0);

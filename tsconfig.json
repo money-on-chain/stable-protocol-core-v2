@@ -13,7 +13,7 @@
     "resolveJsonModule": true,
     "sourceMap": true,
     "strict": true,
-    "target": "es5",
+    "target": "ESNext",
     // Generate d.ts files
     "declaration": true,
   },

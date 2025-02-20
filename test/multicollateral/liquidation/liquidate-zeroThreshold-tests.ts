@@ -1,6 +1,6 @@
 import { expect } from "chai";
 import { getNamedAccounts, ethers } from "hardhat";
-import { ContractTransaction, BigNumber } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { loadFixture, setNextBlockBaseFeePerGas } from "@nomicfoundation/hardhat-network-helpers";
 import { assertPrec } from "../../helpers/assertHelper";
@@ -43,10 +43,10 @@ timedDescribe("Feature: multicollateral liquidate using no threshold", () => {
       mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], ...mocContracts });
       mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], ...mocContracts });
       mocFunctions[2] = await mocFunctionsRC20({ ...buckets[2], ...mocContracts });
-      tp0 = tps[0].address;
-      tp1 = tps[1].address;
-      mocCore0 = buckets[0].mocImpl.address;
-      mocCore2 = buckets[2].mocImpl.address;
+      tp0 = tps[0].target.toString();
+      tp1 = tps[1].target.toString();
+      mocCore0 = buckets[0].mocImpl.target.toString();
+      mocCore2 = buckets[2].mocImpl.target.toString();
 
       await Promise.all([
         // add collateral
@@ -63,28 +63,23 @@ timedDescribe("Feature: multicollateral liquidate using no threshold", () => {
       ]);
 
       await mocMultiCollateralGuard.execute(alice);
+      const [signer] = await ethers.getSigners();
 
       // set price and add liquidity to the swap router
       const coinbaseRC20Wrapper = IWrapper__factory.connect(
         await mocMultiCollateralGuard.coinbaseRC20Wrapper(),
-        ethers.provider.getSigner(),
+        signer,
       );
 
-      swapRouter = SwapRouterMock__factory.connect(
-        await mocMultiCollateralGuard.swapRouter(),
-        ethers.provider.getSigner(),
-      );
+      swapRouter = SwapRouterMock__factory.connect(await mocMultiCollateralGuard.swapRouter(), signer);
       await coinbaseRC20Wrapper.deposit({ value: pEth(2000) });
-      await coinbaseRC20Wrapper.transfer(swapRouter.address, pEth(2000));
-      await buckets[2].collateralAsset.transfer(swapRouter.address, pEth(2000));
+      await coinbaseRC20Wrapper.transfer(swapRouter.target.toString(), pEth(2000));
+      await buckets[2].collateralAsset.transfer(swapRouter.target.toString(), pEth(2000));
       await swapRouter.setPrice(pEth(1));
 
       // bucket 0 acCoinbasePrice
       const acCoinbasePriceProviderAddress = await mocMultiCollateralGuard.acCoinbasePriceProvider(await mocCore0);
-      const acCoinbasePrice = PriceProviderMock__factory.connect(
-        acCoinbasePriceProviderAddress,
-        ethers.provider.getSigner(),
-      );
+      const acCoinbasePrice = PriceProviderMock__factory.connect(acCoinbasePriceProviderAddress, signer);
       // use an AC coinbase price != 1
       await acCoinbasePrice.poke(pEth(0.9));
 
@@ -92,9 +87,9 @@ timedDescribe("Feature: multicollateral liquidate using no threshold", () => {
       await buckets[0].mocImpl.setLiqEnabled(true);
     });
     describe("WHEN bucket 0 AC price falls making coverage go below the liquidation threshold", () => {
-      let qACToSwap: BigNumber;
-      let qTPToRebalance: BigNumber;
-      let qACExecFee: BigNumber;
+      let qACToSwap: bigint;
+      let qTPToRebalance: bigint;
+      let qACExecFee: bigint;
       before(async () => {
         await buckets[0].priceProviders[tp0].poke(pEth(15));
         await buckets[0].priceProviders[tp1].poke(pEth(4));
@@ -122,7 +117,7 @@ timedDescribe("Feature: multicollateral liquidate using no threshold", () => {
           assertPrec(qACExecFee, "0.111111111111111111");
         });
         describe("AND the liquidation is executed", () => {
-          let execTX: ContractTransaction;
+          let execTX: ContractTransactionResponse;
           before(async () => {
             await setNextBlockBaseFeePerGas(BASEFEE);
             execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, alice, { gasPrice: BASEFEE });

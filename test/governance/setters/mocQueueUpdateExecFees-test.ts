@@ -8,7 +8,7 @@ const fixtureDeploy = async (): Promise<{
   mocQueue: MocQueue;
 }> => {
   await deployments.fixture();
-  const signer = ethers.provider.getSigner();
+  const [signer] = await ethers.getSigners();
 
   const deployedMocQueue = await deployments.getOrNull("MocQueueCARC20Proxy");
   if (!deployedMocQueue) throw new Error("No MocQueue deployed.");
@@ -37,7 +37,8 @@ timedDescribe("Feature: MocQueue execution fees update", () => {
   before(async () => {
     ({ mocQueue } = await fixtureDeploy());
     const governorAddress = await mocQueue.governor();
-    governorMock = GovernorMock__factory.connect(governorAddress, ethers.provider.getSigner());
+    const [signer] = await ethers.getSigners();
+    governorMock = GovernorMock__factory.connect(governorAddress, signer);
   });
 
   describe("GIVEN the Governor has authorized the change AND mocQueue is empty", () => {

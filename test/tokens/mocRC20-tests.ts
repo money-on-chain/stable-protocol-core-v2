@@ -1,6 +1,6 @@
 import { ethers, getNamedAccounts } from "hardhat";
 import { expect } from "chai";
-import { SignerWithAddress } from "@nomiclabs/hardhat-ethers/signers";
+import { ContractRunner } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { GovernorMock__factory, MocRC20 } from "../../typechain";
 import { BURNER_ROLE, ERRORS, MINTER_ROLE, deployAndInitTC, timedDescribe } from "../helpers/utils";
@@ -8,18 +8,21 @@ import { BURNER_ROLE, ERRORS, MINTER_ROLE, deployAndInitTC, timedDescribe } from
 timedDescribe("Feature: Moc Tokens Role Access restrictions", () => {
   let token: MocRC20;
   let deployer: Address, alice: Address, roleAdmin: Address;
-  let aliceSigner: SignerWithAddress;
+  let aliceSigner: ContractRunner;
   describe("GIVEN there is a MocTC", () => {
     before(async () => {
       ({ alice, deployer, otherUser: roleAdmin } = await getNamedAccounts());
       const governorMockFactory = await ethers.getContractFactory("GovernorMock");
       const governorMockDeployment = await governorMockFactory.deploy();
-      const governorMock = GovernorMock__factory.connect(governorMockDeployment.address, ethers.provider.getSigner());
+      const governorMock = GovernorMock__factory.connect(
+        governorMockDeployment.target.toString(),
+        await ethers.getSigner(deployer),
+      );
       // Makes sure that governance does not interfere
       await governorMock.setIsAuthorized(false);
-      token = (await deployAndInitTC({ adminAddress: roleAdmin, governorAddress: governorMock.address })).connect(
-        await ethers.getSigner(roleAdmin),
-      );
+      token = (
+        await deployAndInitTC({ adminAddress: roleAdmin, governorAddress: governorMock.target.toString() })
+      ).connect(await ethers.getSigner(roleAdmin));
       aliceSigner = await ethers.getSigner(alice);
     });
     describe("WHEN a BURNER Role address invokes mint", () => {
@@ -36,7 +39,7 @@ timedDescribe("Feature: Moc Tokens Role Access restrictions", () => {
         await token.revokeRole(BURNER_ROLE, alice);
         await token.grantRole(MINTER_ROLE, alice);
         await expect(token.connect(aliceSigner).burn(alice, 10)).to.be.revertedWith(
-          `AccessControl: account ${aliceSigner.address.toLowerCase()} is missing role ${BURNER_ROLE}`,
+          `AccessControl: account ${alice.toLowerCase()} is missing role ${BURNER_ROLE}`,
         );
       });
     });

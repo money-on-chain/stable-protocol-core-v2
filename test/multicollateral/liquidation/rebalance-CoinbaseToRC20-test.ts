@@ -1,6 +1,6 @@
 import { expect } from "chai";
 import { getNamedAccounts, ethers } from "hardhat";
-import { ContractTransaction, BigNumber } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { loadFixture, setNextBlockBaseFeePerGas } from "@nomicfoundation/hardhat-network-helpers";
 import { assertPrec } from "../../helpers/assertHelper";
@@ -35,10 +35,10 @@ timedDescribe("Feature: multicollateral micro liquidation from coinbase to RC20"
       mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], ...mocContracts });
       mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], ...mocContracts });
       mocFunctions[2] = await mocFunctionsRC20({ ...buckets[2], ...mocContracts });
-      tp0 = tps[0].address;
-      tp1 = tps[1].address;
-      mocCore0 = buckets[0].mocImpl.address;
-      mocCore1 = buckets[1].mocImpl.address;
+      tp0 = tps[0].target.toString();
+      tp1 = tps[1].target.toString();
+      mocCore0 = buckets[0].mocImpl.target.toString();
+      mocCore1 = buckets[1].mocImpl.target.toString();
 
       await Promise.all([
         // add collateral
@@ -55,21 +55,19 @@ timedDescribe("Feature: multicollateral micro liquidation from coinbase to RC20"
       ]);
 
       await mocMultiCollateralGuard.execute(alice);
+      const [signer] = await ethers.getSigners();
 
       // set price and add liquidity to the swap router
-      const swapRouter = SwapRouterMock__factory.connect(
-        await mocMultiCollateralGuard.swapRouter(),
-        ethers.provider.getSigner(),
-      );
-      await buckets[0].collateralAsset.transfer(swapRouter.address, pEth(2000));
+      const swapRouter = SwapRouterMock__factory.connect(await mocMultiCollateralGuard.swapRouter(), signer);
+      await buckets[0].collateralAsset.transfer(swapRouter.target.toString(), pEth(2000));
       await swapRouter.setPrice(pEth(2)); // 1 Coinbase == 2 RC20
     });
     describe("WHEN bucket 1 AC price falls making coverage go below the micro liquidation threshold", function () {
       let targetBucket: Address;
       let targetTP: Address;
-      let qACToSwap: BigNumber;
-      let qTPToRebalance: BigNumber;
-      let qACExecFee: BigNumber;
+      let qACToSwap: bigint;
+      let qTPToRebalance: bigint;
+      let qACExecFee: bigint;
       before(async () => {
         await buckets[1].priceProviders[tp0].poke(pEth(18));
         await buckets[1].priceProviders[tp1].poke(pEth(2));
@@ -123,13 +121,13 @@ timedDescribe("Feature: multicollateral micro liquidation from coinbase to RC20"
       });
       describe("AND the micro liquidation is executed", () => {
         let executorACBalanceIncrement: Balance;
-        let execTX: ContractTransaction;
+        let execTX: ContractTransactionResponse;
         before(async () => {
           executorACBalanceIncrement = await mocFunctions[1].acBalanceOf(alice);
           await setNextBlockBaseFeePerGas(BASEFEE);
           execTX = await mocMultiCollateralGuard.execMicroLiquidation(mocCore1, alice, { gasPrice: BASEFEE });
           await setNextBlockBaseFeePerGas(0);
-          executorACBalanceIncrement = (await mocFunctions[1].acBalanceOf(alice)).sub(executorACBalanceIncrement);
+          executorACBalanceIncrement = (await mocFunctions[1].acBalanceOf(alice)) - executorACBalanceIncrement;
         });
         it("THEN a MicroLiquidationExecuted event is emitted", async () => {
           await expect(execTX)

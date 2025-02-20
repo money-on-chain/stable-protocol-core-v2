@@ -8,7 +8,7 @@ const fixtureDeploy = async (): Promise<{
   mocVendors: MocVendors;
 }> => {
   await deployments.fixture();
-  const signer = ethers.provider.getSigner();
+  const [signer] = await ethers.getSigners();
 
   const deployedMocVendors = await deployments.getOrNull("MocVendorsCARC20Proxy");
   if (!deployedMocVendors) throw new Error("No MocVendors deployed.");
@@ -27,7 +27,8 @@ timedDescribe("Feature: Verify all MocVendors config settings are protected by g
   before(async () => {
     ({ mocVendors } = await fixtureDeploy());
     const governorAddress = await mocVendors.governor();
-    governorMock = GovernorMock__factory.connect(governorAddress, ethers.provider.getSigner());
+    const [signer] = await ethers.getSigners();
+    governorMock = GovernorMock__factory.connect(governorAddress, signer);
     mockAddress = governorAddress;
   });
 

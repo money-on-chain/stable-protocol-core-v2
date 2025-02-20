@@ -1,13 +1,14 @@
 import { expect } from "chai";
 import { deployments, ethers, getNamedAccounts } from "hardhat";
-import { Contract } from "ethers";
 import {
+  IGovernor,
   MocCACoinbase,
   MocMultiCollateralGuard,
   MocQueue,
   MocRC20,
   MocRC20Mock,
   MocRC20Mock__factory,
+  MocUpgradeChangerMock,
 } from "../../../../typechain";
 import { fixtureDeployedMocCoinbase } from "../../../coinbase/fixture";
 import { deployAeropagusGovernor, ERRORS, timedDescribe, tpParams, noVendor } from "../../../helpers/utils";
@@ -18,10 +19,10 @@ timedDescribe("Feature: MocRC20 Upgradeability UUPS", () => {
   let mocQueue: MocQueue;
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let mocTCProxyAsTCMock: MocRC20Mock;
-  let mocRC20MockImpl: Contract;
-  let governor: Contract;
-  let changeContract: Contract;
-  let wrongChangeContract: Contract;
+  let mocRC20MockImpl: MocRC20Mock;
+  let governor: IGovernor;
+  let changeContract: MocUpgradeChangerMock;
+  let wrongChangeContract: MocUpgradeChangerMock;
 
   before(async () => {
     const { deployer } = await getNamedAccounts();
@@ -30,38 +31,38 @@ timedDescribe("Feature: MocRC20 Upgradeability UUPS", () => {
 
     // set a real governor
     governor = await deployAeropagusGovernor(deployer);
-    await mocTCProxy.changeGovernor(governor.address);
+    await mocTCProxy.changeGovernor(governor.target.toString());
 
     const mocRC20MockFactory = await ethers.getContractFactory("MocRC20Mock");
     mocRC20MockImpl = await mocRC20MockFactory.deploy();
 
     const changerFactory = await ethers.getContractFactory("MocUpgradeChangerMock");
-    changeContract = await changerFactory.deploy(mocTCProxy.address, mocRC20MockImpl.address);
+    changeContract = await changerFactory.deploy(mocTCProxy.target.toString(), mocRC20MockImpl.target.toString());
 
     wrongChangeContract = await changerFactory.deploy(
       (
         await deployments.get("CollateralTokenCARC20Proxy")
       ).implementation!,
-      mocRC20MockImpl.address,
+      mocRC20MockImpl.target.toString(),
     );
 
     // mint 10 TC
     const execFee = await mocQueue.execCost(1); // mintTC execution fee
-    await mocImpl.mintTC(10, deployer, noVendor, { value: execFee.add(100) });
+    await mocImpl.mintTC(10, deployer, noVendor, { value: execFee + 100n });
     await mocMultiCollateralGuard.execute(deployer);
   });
 
   describe("GIVEN a Changer contract is set up to upgrade MocRC20", () => {
     describe("WHEN update the contract calling the implementation", () => {
       it("THEN tx reverts because update only can be called by a proxy", async () => {
-        await expect(governor.executeChange(wrongChangeContract.address)).to.be.revertedWith(
+        await expect(governor.executeChange(wrongChangeContract.target.toString())).to.be.revertedWith(
           "Function must be called through delegatecall",
         );
       });
     });
     describe("WHEN the governor didn't authorize the upgrade", () => {
       it("THEN it fails, as it's protected by onlyAuthorizedChanger", async () => {
-        await expect(mocTCProxy.upgradeTo(mocRC20MockImpl.address)).to.be.revertedWithCustomError(
+        await expect(mocTCProxy.upgradeTo(mocRC20MockImpl.target.toString())).to.be.revertedWithCustomError(
           mocTCProxy,
           ERRORS.NOT_AUTH_CHANGER,
         );
@@ -69,8 +70,9 @@ timedDescribe("Feature: MocRC20 Upgradeability UUPS", () => {
     });
     describe("WHEN the owner updates the contract through governance", () => {
       before(async function () {
-        await governor.executeChange(changeContract.address);
-        mocTCProxyAsTCMock = MocRC20Mock__factory.connect(mocTCProxy.address, ethers.provider.getSigner());
+        await governor.executeChange(changeContract.target.toString());
+        const [signer] = await ethers.getSigners();
+        mocTCProxyAsTCMock = MocRC20Mock__factory.connect(mocTCProxy.target.toString(), signer);
       });
       it("THEN the new method and values are returned correctly", async function () {
         const newVariable = await mocTCProxyAsTCMock.newVariable();

@@ -24,7 +24,7 @@ timedDescribe("Feature: MocQueue Pausing", function () {
 
       ({ mocQueue } = mocContracts);
       const governorAddress = await mocQueue.governor();
-      const governorMock = GovernorMock__factory.connect(governorAddress, ethers.provider.getSigner());
+      const governorMock = GovernorMock__factory.connect(governorAddress, await ethers.getSigner(pauser));
       await governorMock.setIsAuthorized(true);
       await mocQueue.setPauser(pauser);
       await mocQueue.makeStoppable();

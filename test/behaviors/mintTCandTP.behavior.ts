@@ -1,5 +1,5 @@
 import hre, { getNamedAccounts, ethers } from "hardhat";
-import { BigNumber, ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
@@ -27,7 +27,7 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
   let expectEvent: any;
   let assertACResult: any;
   let tps: Address[];
-  let tx: ContractTransaction;
+  let tx: ContractTransactionResponse;
   const TP_0 = 0;
   const TP_1 = 1;
   const TP_4 = 4;
@@ -45,7 +45,7 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
       ({ alice, bob, vendor } = await getNamedAccounts());
       expectEvent = expectEventFor(mocContracts, "TCandTPMinted");
       assertACResult = mocFunctions.assertACResult(mintTCandTPExecCost);
-      tps = mocContracts.mocPeggedTokens.map((it: any) => it.address);
+      tps = mocContracts.mocPeggedTokens.map((it: any) => it.target.toString());
     }
     describe("GIVEN the protocol is empty", function () {
       describe("WHEN alice asks for 2350 TP using mintTCandTP", function () {
@@ -128,7 +128,7 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
         qAC = 45.4 AC + 10 AC + 8% for Moc Fee Flow
         coverage = (3100 + 54.4) / 110  
         */
-        let tcPriceBefore: BigNumber;
+        let tcPriceBefore: bigint;
         let alicePrevTCBalance: Balance;
         let alicePrevTPBalance: Balance;
         let alicePrevACBalance: Balance;
@@ -148,7 +148,7 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
             mocFunctions.tcBalanceOf(alice),
             mocFunctions.tpBalanceOf(TP_0, alice),
             mocFunctions.assetBalanceOf(alice),
-            mocFunctions.acBalanceOf(mocImpl.address),
+            mocFunctions.acBalanceOf(mocImpl.target.toString()),
             mocFunctions.acBalanceOf(mocFeeFlowAddress),
           ]);
           tx = await mocFunctions.mintTCandTP({ from: alice, qTP: 2350, qACmax: "59.847198641765704576" });
@@ -163,33 +163,33 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
           assertPrec(tcPriceBefore, await mocImpl.getPTCac());
         });
         it("THEN nACcb, nTCcb and nTP matches with AC balance and total supplies", async function () {
-          assertPrec(await mocImpl.nACcb(), await mocFunctions.acBalanceOf(mocImpl.address));
+          assertPrec(await mocImpl.nACcb(), await mocFunctions.acBalanceOf(mocImpl.target.toString()));
           assertPrec(await mocImpl.nTCcb(), await mocContracts.mocCollateralToken.totalSupply());
           assertPrec((await mocImpl.pegContainer(TP_0))[0], await mocContracts.mocPeggedTokens[TP_0].totalSupply());
         });
         it("THEN alice TC balance increase 45.41 TC", async function () {
           const aliceActualTCBalance = await mocFunctions.tcBalanceOf(alice);
-          const diff = aliceActualTCBalance.sub(alicePrevTCBalance);
+          const diff = aliceActualTCBalance - alicePrevTCBalance;
           assertPrec("45.414072816449726460", diff);
         });
         it("THEN alice TP balance increase 2350 TP", async function () {
           const aliceActualTPBalance = await mocFunctions.tpBalanceOf(TP_0, alice);
-          const diff = aliceActualTPBalance.sub(alicePrevTPBalance);
+          const diff = aliceActualTPBalance - alicePrevTPBalance;
           assertPrec(2350, diff);
         });
         it("THEN alice AC balance decrease 59.84 AC", async function () {
           const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-          const diff = alicePrevACBalance.sub(aliceActualACBalance);
+          const diff = alicePrevACBalance - aliceActualACBalance;
           assertACResult("59.847198641765704576", diff);
         });
         it("THEN Moc balance increase 55.41 AC", async function () {
-          const mocActualACBalance = await mocFunctions.acBalanceOf(mocImpl.address);
-          const diff = mocActualACBalance.sub(mocPrevACBalance);
+          const mocActualACBalance = await mocFunctions.acBalanceOf(mocImpl.target.toString());
+          const diff = mocActualACBalance - mocPrevACBalance;
           assertPrec("55.414072816449726460", diff);
         });
         it("THEN Moc Fee Flow balance increase 8% of 45.4 AC + 8% of 10 AC", async function () {
           const mocFeeFlowActualACBalance = await mocFunctions.acBalanceOf(mocFeeFlowAddress);
-          const diff = mocFeeFlowActualACBalance.sub(mocFeeFlowPrevACBalance);
+          const diff = mocFeeFlowActualACBalance - mocFeeFlowPrevACBalance;
           assertPrec("4.433125825315978116", diff);
         });
         it("THEN a TCandTPMinted event is emitted", async function () {
@@ -291,12 +291,12 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
         });
         it("THEN alice AC balance decrease 65.38 Asset (54.4 qAC + 8% qACFee + 10% qACVendorMarkup)", async function () {
           const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-          const diff = alicePrevACBalance.sub(aliceActualACBalance);
+          const diff = alicePrevACBalance - aliceActualACBalance;
           assertACResult("65.388605923410677222", diff);
         });
         it("THEN vendor AC balance increase 5.54 Asset", async function () {
           const vendorActualACBalance = await mocFunctions.acBalanceOf(vendor);
-          const diff = vendorActualACBalance.sub(vendorPrevACBalance);
+          const diff = vendorActualACBalance - vendorPrevACBalance;
           assertPrec("5.541407281644972646", diff);
         });
         it("THEN a TCandTPMinted event is emitted", async function () {
@@ -445,7 +445,9 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
           await loadFixture(aliceHasTCAndTPSetup);
           // mint FeeToken to alice
           await mocContracts.feeToken.mint(alice, pEth(50));
-          await mocContracts.feeToken.connect(await ethers.getSigner(alice)).approve(mocImpl.address, pEth(50));
+          await mocContracts.feeToken
+            .connect(await ethers.getSigner(alice))
+            .approve(mocImpl.target.toString(), pEth(50));
 
           // initialize previous balances
           alicePrevACBalance = await mocFunctions.assetBalanceOf(alice);
@@ -460,12 +462,12 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
           });
           it("THEN alice AC balance decrease 55.41 Asset", async function () {
             const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-            const diff = alicePrevACBalance.sub(aliceActualACBalance);
+            const diff = alicePrevACBalance - aliceActualACBalance;
             assertACResult("55.414072816449726460", diff);
           });
           it("THEN alice Fee Token balance decrease 2.21 (55.41 * 8% * 50%)", async function () {
             const aliceActualFeeTokenBalance = await mocContracts.feeToken.balanceOf(alice);
-            const diff = alicePrevFeeTokenBalance.sub(aliceActualFeeTokenBalance);
+            const diff = alicePrevFeeTokenBalance - aliceActualFeeTokenBalance;
             assertPrec("2.216562912657989058", diff);
           });
           it("THEN Moc Fee Flow AC balance doesn't change", async function () {
@@ -474,7 +476,7 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
           });
           it("THEN Moc Fee Flow Fee Token balance increase 2.21 (55.41 * 8% * 50%)", async function () {
             const mocFeeFlowActualFeeTokenBalance = await mocContracts.feeToken.balanceOf(mocFeeFlowAddress);
-            const diff = mocFeeFlowActualFeeTokenBalance.sub(mocFeeFlowPrevFeeTokenBalance);
+            const diff = mocFeeFlowActualFeeTokenBalance - mocFeeFlowPrevFeeTokenBalance;
             assertPrec("2.216562912657989058", diff);
           });
           it("THEN Fee Token is used as fee payment method", async function () {
@@ -510,12 +512,12 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
           });
           it("THEN alice AC balance decrease 55.41 Asset", async function () {
             const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-            const diff = alicePrevACBalance.sub(aliceActualACBalance);
+            const diff = alicePrevACBalance - aliceActualACBalance;
             assertACResult("55.414072816449726460", diff);
           });
           it("THEN alice Fee Token balance decrease 2.21 (55.41 * 8% * 50%)", async function () {
             const aliceActualFeeTokenBalance = await mocContracts.feeToken.balanceOf(alice);
-            const diff = alicePrevFeeTokenBalance.sub(aliceActualFeeTokenBalance);
+            const diff = alicePrevFeeTokenBalance - aliceActualFeeTokenBalance;
             assertPrec("2.216562912657989058", diff);
           });
           it("THEN Moc Fee Flow AC balance doesn't change", async function () {
@@ -524,7 +526,7 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
           });
           it("THEN Moc Fee Flow Fee Token balance increase 2.21 (55.41 * 8% * 50%)", async function () {
             const mocFeeFlowActualFeeTokenBalance = await mocContracts.feeToken.balanceOf(mocFeeFlowAddress);
-            const diff = mocFeeFlowActualFeeTokenBalance.sub(mocFeeFlowPrevFeeTokenBalance);
+            const diff = mocFeeFlowActualFeeTokenBalance - mocFeeFlowPrevFeeTokenBalance;
             assertPrec("2.216562912657989058", diff);
           });
           it("THEN Fee Token is used as fee payment method", async function () {

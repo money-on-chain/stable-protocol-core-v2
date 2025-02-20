@@ -18,8 +18,8 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
   let alice: Address;
   let tp0: Address;
   let tp1: Address;
-  const minOperWaitingBlk = 4;
-  const maxOperWaitingBlk = 10;
+  const minOperWaitingBlk = 4n;
+  const maxOperWaitingBlk = 10n;
   const execute = false;
 
   let initialBlockNumber: number;
@@ -43,8 +43,8 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
       ({ mocBucketContracts: buckets, mocPeggedTokens: tps, mocMultiCollateralGuard } = mocContracts);
       mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], ...mocContracts });
       mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], ...mocContracts });
-      tp0 = tps[0].address;
-      tp1 = tps[1].address;
+      tp0 = tps[0].target.toString();
+      tp1 = tps[1].target.toString();
 
       // outside the Promise.all because could revert if min is set before the max
       await buckets[0].mocQueue.setMaxOperWaitingBlk(maxOperWaitingBlk);

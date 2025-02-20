@@ -4,5 +4,5 @@ export async function calcBucketScore(bucket: any) {
     bucket.mocImpl.getTotalACavailable(),
     bucket.mocImpl.getCtargemaCA(),
   ]);
-  return bucketCoverage.mul(bucketACAvailable).div(bucketCtargema);
+  return (bucketCoverage * bucketACAvailable) / bucketCtargema;
 }

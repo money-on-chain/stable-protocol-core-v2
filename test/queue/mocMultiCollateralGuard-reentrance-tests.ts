@@ -24,12 +24,15 @@ timedDescribe("Feature: mocMultiCollateralGuard reentrance tests", () => {
       ({ mocMultiCollateralGuard } = mocContracts);
       const factory = await ethers.getContractFactory("ReentrancyAttackerMock");
       reentrancyAttacker = await factory.deploy();
-      reentracyAttack = (op: string) => reentrancyAttacker.forward(mocMultiCollateralGuard.address, op, false);
+      reentracyAttack = (op: string) =>
+        reentrancyAttacker.forward(mocMultiCollateralGuard.target.toString(), op, false);
     });
 
     describe("WHEN a reentrance attacker contract reentrant execute", () => {
       it("THEN tx fails because there is a reentrant call", async () => {
-        const op = mocMultiCollateralGuard.interface.encodeFunctionData("execute", [reentrancyAttacker.address]);
+        const op = mocMultiCollateralGuard.interface.encodeFunctionData("execute", [
+          reentrancyAttacker.target.toString(),
+        ]);
         await expect(reentracyAttack(op)).to.be.revertedWith(ERRORS.REENTRACYGUARD);
       });
     });
