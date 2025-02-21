@@ -11,6 +11,7 @@ import { IERC20Upgradeable } from "../../interfaces/IMocRC20.sol";
  * @title MocRC20Mock
  * @dev Only for upgradeability testing purposes.
  */
+/// @custom:oz-upgrades-unsafe-allow missing-initializer
 contract MocRC20Mock is MocRC20 {
     uint256 public newVariable;
 

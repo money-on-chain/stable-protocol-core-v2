@@ -55,6 +55,8 @@ timedDescribe("Feature: multicollateral liquidate using liquidation threshold", 
         mocFunctions[0].mintTC({ from, qTC: 1500, execute }),
         mocFunctions[1].mintTC({ from, qTC: 1500, execute }),
         mocFunctions[2].mintTC({ from, qTC: 1500, execute }),
+      ]);
+      await Promise.all([
         // add TPs
         mocFunctions[0].mintTP({ from, tp: tp0, qTP: 23500, execute }), // 100 AC
         mocFunctions[0].mintTP({ from, tp: tp1, qTP: 52.5, execute }), // 10 AC
@@ -142,6 +144,7 @@ timedDescribe("Feature: multicollateral liquidate using liquidation threshold", 
           before(async () => {
             await setNextBlockBaseFeePerGas(BASEFEE);
             execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, alice, { gasPrice: BASEFEE });
+            await execTX.wait();
             await setNextBlockBaseFeePerGas(0);
           });
           it("THEN a PartialLiquidationExecuted event is emitted", async () => {
@@ -187,6 +190,7 @@ timedDescribe("Feature: multicollateral liquidate using liquidation threshold", 
             before(async () => {
               await setNextBlockBaseFeePerGas(BASEFEE);
               execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, alice, { gasPrice: BASEFEE });
+              await execTX.wait();
               await setNextBlockBaseFeePerGas(0);
             });
             it("THEN a PartialLiquidationExecuted event is emitted", async () => {
@@ -228,6 +232,7 @@ timedDescribe("Feature: multicollateral liquidate using liquidation threshold", 
               before(async () => {
                 await setNextBlockBaseFeePerGas(BASEFEE);
                 execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, alice, { gasPrice: BASEFEE });
+                await execTX.wait();
                 await setNextBlockBaseFeePerGas(0);
               });
               it("THEN a PartialLiquidationExecuted event is emitted", async () => {

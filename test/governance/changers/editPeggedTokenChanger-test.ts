@@ -66,7 +66,7 @@ timedDescribe("Feature: Governance protected Pegged Token edition ", () => {
       const deployedChanger = await changerFactory.deploy(mocProxy.target.toString(), mocPeggedToken.target.toString());
       const [signer] = await ethers.getSigners();
 
-      changeContract = EditPeggedTokenChangerTemplate__factory.connect(deployedChanger.address, signer);
+      changeContract = EditPeggedTokenChangerTemplate__factory.connect(deployedChanger.target.toString(), signer);
     });
     describe("WHEN the changer is executed", () => {
       it("THEN it fails as the param is not yet set", async function () {

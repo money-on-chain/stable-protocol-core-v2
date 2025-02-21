@@ -103,7 +103,7 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
       finalFixturedDescribe(aliceHasTP0Setup, "WHEN alice tries to swap 1 wei TP 0", function () {
         it("THEN tx reverts because the amount of TP is too low and out of precision", async function () {
           await expect(
-            mocFunctions.swapTPforTP({ iFrom: TP_0, iTo: TP_1, from: alice, qTP: 1, applyPrecision: false }),
+            mocFunctions.swapTPforTP({ iFrom: TP_0, iTo: TP_1, from: alice, qTP: 1n, applyPrecision: false }),
           ).to.be.revertedWithCustomError(mocImpl, ERRORS.QTP_BELOW_MINIMUM);
         });
       });
@@ -197,7 +197,7 @@ const swapTPforTPBehavior = function (setup: BaseSetupFunction) {
         describe("WHEN alice tries to swap 235 wei TP 0", function () {
           it("THEN tx reverts because the amount of TP is too low to swap for TP 1", async function () {
             await expect(
-              mocFunctions.swapTPforTP({ iFrom: TP_0, iTo: TP_1, from: alice, qTP: 235, applyPrecision: false }),
+              mocFunctions.swapTPforTP({ iFrom: TP_0, iTo: TP_1, from: alice, qTP: 235n, applyPrecision: false }),
             ).to.be.revertedWithCustomError(mocImpl, ERRORS.QTP_BELOW_MINIMUM);
           });
         });

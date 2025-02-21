@@ -52,11 +52,11 @@ timedDescribe("Feature: MocCoinbase mint TC", function () {
       beforeEach(async function () {
         queueTx = mocFunctions.mintTC({
           from: deployer,
-          qTC: 10,
-          qACmax: 1,
+          qTC: 10n,
+          qACmax: 1n,
           execute: false,
           applyPrecision: false,
-          execFee: 0,
+          execFee: 0n,
         });
       });
       it("THEN Tx fails with wrong execution fee", async function () {

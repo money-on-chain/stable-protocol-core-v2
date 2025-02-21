@@ -45,6 +45,8 @@ timedDescribe("Feature: multicollateral micro liquidation from coinbase to RC20"
         mocFunctions[0].mintTC({ from, qTC: 1500, execute }),
         mocFunctions[1].mintTC({ from, qTC: 1500, execute }),
         mocFunctions[2].mintTC({ from, qTC: 1500, execute }),
+      ]);
+      await Promise.all([
         // add TPs
         mocFunctions[0].mintTP({ from, tp: tp0, qTP: 23500, execute }), // 100 AC
         mocFunctions[0].mintTP({ from, tp: tp1, qTP: 52.5, execute }), // 10 AC
@@ -126,6 +128,7 @@ timedDescribe("Feature: multicollateral micro liquidation from coinbase to RC20"
           executorACBalanceIncrement = await mocFunctions[1].acBalanceOf(alice);
           await setNextBlockBaseFeePerGas(BASEFEE);
           execTX = await mocMultiCollateralGuard.execMicroLiquidation(mocCore1, alice, { gasPrice: BASEFEE });
+          await execTX.wait();
           await setNextBlockBaseFeePerGas(0);
           executorACBalanceIncrement = (await mocFunctions[1].acBalanceOf(alice)) - executorACBalanceIncrement;
         });

@@ -58,7 +58,7 @@ describe("Feature: Governance protected Pegged Token addition - MultiCollateral"
   });
   describe("WHEN trying to setup a Changer with a bucket that is not set on the MultiCollateralGuard", () => {
     it("THEN tx fails because bucket does not exist", async () => {
-      const fakeBucket = { address: deployer };
+      const fakeBucket = { target: deployer };
       await expect(
         deployChanger({ overwriteBuckets: [...buckets.slice(0, -1), fakeBucket] }),
       ).to.be.revertedWithCustomError(changer, ERRORS.BUCKET_DOES_NOT_EXIST);
@@ -100,7 +100,7 @@ describe("Feature: Governance protected Pegged Token addition - MultiCollateral"
       it("THEN getTPAmount returns is increased on all the buckets", async function () {
         const newTPAmount = await Promise.all(buckets.map((it: any) => it.getTpAmount()));
         // all the TP amount are the same
-        expect(new Set(newTPAmount.map((it: any) => it.toNumber())).size).to.equal(1);
+        expect(new Set(newTPAmount.map((it: any) => Number(it))).size).to.equal(1);
         // TP amount increased
         expect(prevTpAmount + 1n).to.be.equal(newTPAmount[0]);
       });

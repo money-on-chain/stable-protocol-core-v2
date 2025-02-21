@@ -1,6 +1,5 @@
 import { expect } from "chai";
 import { ethers, getNamedAccounts } from "hardhat";
-
 import {
   IGovernor,
   MocCACoinbase,
@@ -56,7 +55,8 @@ timedDescribe("Feature: MocCoinbase Upgradeability UUPS", () => {
         expect(newAndOldVariable).to.be.equal(54);
 
         // This method returns the sum of and "old" state variable (protThrld) and the newVariable using the new MocCoreExpansion
-        const newAndOldVariableWithExpansion = await mocProxyAsCoinbaseMock.getExpansionCustomMockValue();
+        //const mocProxyAsContract = await (mocProxyAsCoinbaseMock as Contract);
+        const newAndOldVariableWithExpansion = await mocProxyAsCoinbaseMock.getExpansionCustomMockValue.staticCall();
         expect(newAndOldVariableWithExpansion).to.be.equal(54);
       });
     });

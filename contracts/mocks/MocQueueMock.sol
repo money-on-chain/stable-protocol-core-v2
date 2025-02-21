@@ -9,6 +9,7 @@ import { UpgradableMock } from "./upgradeability/MocUpgradeMocks.sol";
  * @title MocQueueMock: Allows Deferral execution without error handling
  * @dev Intended to allow Deferral testing using behaviors, including error tests
  */
+/// @custom:oz-upgrades-unsafe-allow missing-initializer
 contract MocQueueMock is MocQueueBasefeeMock, UpgradableMock {
     function _executeMintTC(MocOperations bucket_, uint256 operId_) internal override {
         MocCore.MintTCParams memory params = operationsMintTC[operId_];

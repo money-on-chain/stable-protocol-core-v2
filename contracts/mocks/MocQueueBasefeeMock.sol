@@ -7,6 +7,7 @@ import { MocQueue, MocCore, MocOperations } from "../queue/MocQueue.sol";
  * @title MocQueueBasefeeMock
  * @dev allows basefee manipulation to simplify tests
  */
+/// @custom:oz-upgrades-unsafe-allow missing-initializer
 contract MocQueueBasefeeMock is MocQueue {
     /**
      * @dev by returning 1 on basefee == 0 scenarios, we allow retro-compatibility with tests

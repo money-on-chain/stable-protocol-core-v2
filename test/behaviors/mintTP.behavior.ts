@@ -135,7 +135,7 @@ const mintTPBehavior = function (setup: BaseSetupFunction) {
       finalFixturedDescribe(collateralizedProtocolSetup, "WHEN alice tries to mint 1 wei TP", function () {
         it("THEN tx reverts because the amount of TP is too low and out of precision", async function () {
           await expect(
-            mocFunctions.mintTP({ from: alice, qTP: 1, applyPrecision: false }),
+            mocFunctions.mintTP({ from: alice, qTP: 1n, applyPrecision: false }),
           ).to.be.revertedWithCustomError(mocImpl, ERRORS.QAC_NEEDED_MUST_BE_GREATER_ZERO);
         });
       });
@@ -216,7 +216,7 @@ const mintTPBehavior = function (setup: BaseSetupFunction) {
             ctargemaTP = 5.54
             => TP available to mint = 131738.22
             */
-            await expect(mocFunctions.mintTP({ from: alice, qTP: 131738.23 })).to.be.revertedWithCustomError(
+            await expect(mocFunctions.mintTP({ from: alice, qTP: "131738.23" })).to.be.revertedWithCustomError(
               mocImpl,
               ERRORS.INSUFFICIENT_TP_TO_MINT,
             );

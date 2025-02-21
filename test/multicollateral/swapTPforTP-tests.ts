@@ -326,7 +326,7 @@ timedDescribe("Feature: multicollateral swap Pegged Token for another Pegged Tok
         it("THEN bucket 0 emit a low coverage event swapping TP1 for TP0 because ctargemaTP is lower", async function () {
           await expect(executionTx)
             .to.emit(buckets[0].mocQueue, "OperationError")
-            .withArgs((await buckets[0].mocQueue.operIdCount()) - 1, ERROR_SELECTOR.LOW_COVERAGE, "Low coverage"); // operID == 7
+            .withArgs((await buckets[0].mocQueue.operIdCount()) - 1n, ERROR_SELECTOR.LOW_COVERAGE, "Low coverage"); // operID == 7
         });
         it("THEN all the buckets emit a TPSwappedForTP event", async function () {
           await Promise.all(buckets.map(bucket => expect(executionTx).to.emit(bucket.mocQueue, "TPSwappedForTP")));

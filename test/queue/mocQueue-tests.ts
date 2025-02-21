@@ -14,8 +14,6 @@ import {
   timedDescribe,
   setNextBlockBaseFeePerGas,
   pEth,
-  setAutoMine,
-  mine,
   noVendor,
 } from "../helpers/utils";
 import { ERC20Mock, MocCARC20, MocMultiCollateralGuard, MocQueue, NonPayableMock } from "../../typechain";
@@ -299,11 +297,13 @@ timedDescribe("Feature: MocQueue with a MocCARC20 bucket", function () {
         const qTC = pEth(10);
         let qACmax = pEth(1);
         await setNextBlockBaseFeePerGas(BASEFEE);
-        await mocImpl.connect(bobSigner).mintTC(qTC, qACmax, bob, noVendor, netParams);
+        let tx = await mocImpl.connect(bobSigner).mintTC(qTC, qACmax, bob, noVendor, netParams);
+        await tx.wait();
         qACmax = pEth(100);
         await setNextBlockBaseFeePerGas(newBasefee);
         const newNetParams = { value: tcMintExecCost * newBasefee, gasPrice };
-        await mocImpl.connect(aliceSigner).mintTC(qTC, qACmax, alice, noVendor, newNetParams);
+        tx = await mocImpl.connect(aliceSigner).mintTC(qTC, qACmax, alice, noVendor, newNetParams);
+        await tx.wait();
       });
       describe("AND queue is executed", function () {
         beforeEach(async function () {
@@ -333,19 +333,14 @@ timedDescribe("Feature: MocQueue with a MocCARC20 bucket", function () {
       const maxSize = 15n;
       beforeEach(async function () {
         operId = await mocQueue.operIdCount();
-        await setNextBlockBaseFeePerGas(BASEFEE);
-        // disable autoMine so that basefee doesn't change
-        await setAutoMine(false);
-        // queues 16 mintTC operations
-        await Promise.all(
-          Array.from(Array(Number(maxSize) + 1).keys()).map(i =>
-            mocImpl
-              .connect(i % 2 == 0 ? aliceSigner : bobSigner)
-              .mintTC(i, i * 100, i % 2 == 0 ? alice : bob, noVendor, netParams),
-          ),
-        );
-        await mine();
-        await setAutoMine(true);
+        // queues maxSize + 1 mintTC operations
+        for (let i = 0; i < Number(maxSize) + 1; i++) {
+          await setNextBlockBaseFeePerGas(BASEFEE);
+          let signer = i % 2 == 0 ? aliceSigner : bobSigner;
+          await (
+            await mocImpl.connect(signer).mintTC(i, i * 100, i % 2 == 0 ? alice : bob, noVendor, netParams)
+          ).wait();
+        }
       });
       describe("AND queue is executed", function () {
         beforeEach(async function () {

@@ -130,17 +130,18 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
         execTx = await governor.executeChange(changeContract.target.toString());
       });
       it("THEN the new bucket is added", async function () {
-        const newBucket = buckets[2];
+        const newBucketAddress = buckets[2].target.toString();
         const liqParams = {
-          acCoinbasePriceProvider: await mocMultiCollateralGuard.acCoinbasePriceProvider(newBucket.target.toString()),
-          maxACtoSwapProvider: await mocMultiCollateralGuard.maxACtoSwapProvider(newBucket.target.toString()),
-          rtcThrld: await mocMultiCollateralGuard.rtcThrld(newBucket.target.toString()),
-          microLiquidationThrld: await mocMultiCollateralGuard.microLiquidationThrld(newBucket.target.toString()),
-          penaltyRate: await mocMultiCollateralGuard.penaltyRate(newBucket.target.toString()),
+          acCoinbasePriceProvider: await mocMultiCollateralGuard.acCoinbasePriceProvider(newBucketAddress),
+          maxACtoSwapProvider: await mocMultiCollateralGuard.maxACtoSwapProvider(newBucketAddress),
+          rtcThrld: await mocMultiCollateralGuard.rtcThrld(newBucketAddress),
+          microLiquidationThrld: await mocMultiCollateralGuard.microLiquidationThrld(newBucketAddress),
+          penaltyRate: await mocMultiCollateralGuard.penaltyRate(newBucketAddress),
+          swapFee: Array(2).fill(CONSTANTS.SWAP_FEE),
         };
         await expect(execTx)
           .to.emit(mocMultiCollateralGuard, "BucketChange")
-          .withArgs(prevBucketAmount, newBucket.target.toString(), Object.values(liqParams));
+          .withArgs(prevBucketAmount, newBucketAddress, Object.values(liqParams));
       });
       it("THEN getBucketAmount is increased", async function () {
         expect(prevBucketAmount + 1n).to.be.equal(await mocMultiCollateralGuard.getBucketAmount());

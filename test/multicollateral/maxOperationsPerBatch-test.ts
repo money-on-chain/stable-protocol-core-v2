@@ -28,7 +28,7 @@ timedDescribe("Feature: multicollateral max operations per batch", function () {
       let receiverBalanceBefore: Balance;
       let execTx: ContractTransactionResponse;
       const maxSize = 15;
-      const operEnqueued = 20n;
+      const operEnqueued = 20;
       before(async function () {
         await Promise.all(
           Array.from(Array(operEnqueued).keys()).map(i =>
@@ -42,10 +42,9 @@ timedDescribe("Feature: multicollateral max operations per batch", function () {
           execTx = await mocFunctions[0].executeQueue({ recipient: executor });
         });
         it("THEN only max batch size operations are executed", async function () {
-          const operExecutedEvents =
-            (await execTx.wait())?.logs?.filter(event => {
-              return event.topics[0] === buckets[0].mocQueue.interface.getEventTopic("OperationExecuted");
-            }) || [];
+          const receipt = await execTx.wait();
+          const expectedTopic = buckets[0].mocQueue.interface.getEvent("OperationExecuted").topicHash;
+          const operExecutedEvents = receipt?.logs?.filter(event => event.topics[0] === expectedTopic) || [];
           expect(operExecutedEvents.length).to.be.equal(maxSize);
         });
         describe("AND queues are executed again", function () {
@@ -53,16 +52,15 @@ timedDescribe("Feature: multicollateral max operations per batch", function () {
             execTx = await mocFunctions[0].executeQueue({ recipient: executor });
           });
           it("THEN the remaining operations are executed", async function () {
-            const operExecutedEvents =
-              (await execTx.wait())?.logs?.filter(event => {
-                return event.topics[0] === buckets[0].mocQueue.interface.getEventTopic("OperationExecuted");
-              }) || [];
-            expect(operExecutedEvents.length).to.be.equal(Number(operEnqueued) - maxSize);
+            const receipt = await execTx.wait();
+            const expectedTopic = buckets[0].mocQueue.interface.getEvent("OperationExecuted").topicHash;
+            const operExecutedEvents = receipt?.logs?.filter(event => event.topics[0] === expectedTopic) || [];
+            expect(operExecutedEvents.length).to.be.equal(operEnqueued - maxSize);
           });
           it("THEN execution Fees are delivered to the receiver account", async function () {
             const receiverBalanceAfter = await ethersGetBalance(executor);
             expect(receiverBalanceAfter - receiverBalanceBefore).to.be.equal(
-              execCostParams.tcMintExecCost * operEnqueued,
+              execCostParams.tcMintExecCost * BigInt(operEnqueued),
             );
           });
         });

@@ -37,6 +37,8 @@ timedDescribe("Feature: multicollateral micro liquidation validations", function
         await mocFunctions[0].mintTC({ from, qTC: 1500, execute }),
         await mocFunctions[1].mintTC({ from, qTC: 1500, execute }),
         await mocFunctions[2].mintTC({ from, qTC: 1500, execute }),
+      ]);
+      await Promise.all([
         // add TPs
         await mocFunctions[0].mintTP({ from, tp: tp0, qTP: 23500, execute }),
         await mocFunctions[1].mintTP({ from, tp: tp0, qTP: 23500, execute }),

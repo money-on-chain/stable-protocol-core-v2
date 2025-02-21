@@ -13,6 +13,7 @@ import { MocCARC20 } from "../../collateral/rc20/MocCARC20.sol";
  * @title UpgradableMock
  * @dev Only for upgradeability testing purposes. Generic contract for initialize a mock and get a custom method.
  */
+/// @custom:oz-upgrades-unsafe-allow missing-initializer
 abstract contract UpgradableMock {
     uint256 public newVariable;
 
@@ -27,6 +28,7 @@ abstract contract UpgradableMock {
  * @title MocCoinbaseMock
  * @dev Only for upgradeability testing purposes. Extends MocCACoinbase adding a new variable.
  */
+/// @custom:oz-upgrades-unsafe-allow missing-initializer
 contract MocCoinbaseMock is MocCACoinbase, UpgradableMock {
     function getCustomMockValue() external view override returns (uint256) {
         return newVariable + (protThrld / PRECISION);
@@ -37,6 +39,7 @@ contract MocCoinbaseMock is MocCACoinbase, UpgradableMock {
  * @title MocCARC20Mock
  * @dev Only for upgradeability testing purposes. Extends MocCARC20Mock adding a new variable.
  */
+/// @custom:oz-upgrades-unsafe-allow missing-initializer
 contract MocCARC20Mock is MocCARC20, UpgradableMock {
     function getCustomMockValue() external view override returns (uint256) {
         return newVariable + (protThrld / PRECISION);

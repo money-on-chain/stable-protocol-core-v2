@@ -297,7 +297,7 @@ const feeTokenBehavior = function () {
     describe("GIVEN Alice has only enough AC to cover Operation, but not platform fee\n", function () {
       beforeEach(async function () {
         const execFee = await mocQueue.execCost(OperType.mintTC);
-        const aliceACBalance: Balance = await mocFunctions.acBalanceOf(alice);
+        const aliceACBalance = await mocFunctions.acBalanceOf(alice);
         // Empty Alice AC balance except for the strictly needed for mintTC
         mocFunctions.acTransfer({
           from: alice,

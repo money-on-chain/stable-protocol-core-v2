@@ -55,7 +55,7 @@ timedDescribe("Feature: MocRC20 Upgradeability UUPS", () => {
         expect(newAndOldVariable).to.be.equal(54);
 
         // This method returns the sum of and "old" state variable (protThrld) and the newVariable using the new MocCoreExpansion
-        const newAndOldVariableWithExpansion = await mocProxyAsRC20Mock.getExpansionCustomMockValue();
+        const newAndOldVariableWithExpansion = await mocProxyAsRC20Mock.getExpansionCustomMockValue.staticCall();
         expect(newAndOldVariableWithExpansion).to.be.equal(54);
       });
     });

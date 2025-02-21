@@ -51,7 +51,9 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
       async function openPositionsSetup() {
         await loadFixture(baseSetup);
         await mocFunctions.mintTC({ from: alice, qTC: 1000 });
-        await Promise.all([23500, 105, 9345.8].map((qTP, i) => mocFunctions.mintTP({ i, from: alice, qTP })));
+        await Promise.all(
+          [23500, 105, 9345.8].map((qTP, i) => mocFunctions.mintTP({ i, from: alice, qTP, qACmax: qTP * 10 })),
+        );
       }
       describe("AND settlement is executed without TP price variations", function () {
         let tx: ContractTransactionResponse;
@@ -86,11 +88,8 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
         });
         it("THEN SuccessFeeDistributed event is emitted", async function () {
           // mocGain: 0
-          // tpGain[0]: 0
-          // tpGain[1]: 0
-          // tpGain[2]: 0
-          // tpGain[3]: 0
-          await expect(tx).to.emit(mocImpl, "SuccessFeeDistributed").withArgs(0, [0, 0, 0, 0]);
+          // tpGain[i]: 0
+          await expect(tx).to.emit(mocImpl, "SuccessFeeDistributed").withArgs(0, [0, 0, 0, 0, 0]);
         });
       });
       describe("AND TPs prices have changed +100%, +50% and -25% respectively", function () {
@@ -165,9 +164,10 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
               // tpGain[1]: 26.25
               // tpGain[2]: 0
               // tpGain[3]: 0
+              // tpGain[4]: 0
               await expect(tx)
                 .to.emit(mocImpl, "SuccessFeeDistributed")
-                .withArgs(pEth("5.666666666666666666"), [pEth(11750), pEth("26.250000000000000001"), 0, 0]);
+                .withArgs(pEth("5.666666666666666666"), [pEth(11750), pEth("26.250000000000000001"), 0, 0, 0]);
             });
           });
           describe("AND TPs prices have changed again +50%, -50% and +100% respectively", function () {
@@ -260,9 +260,10 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
               // tpGain[1]: 0
               // tpGain[2]: 2336.45
               // tpGain[3]: 0
+              // tpGain[4]: 0
               await expect(tx)
                 .to.emit(mocImpl, "SuccessFeeDistributed")
-                .withArgs(pEth(7), [pEth("23500.000000000000000117"), 0, pEth("2336.450000000000000467"), 0]);
+                .withArgs(pEth(7), [pEth("23500.000000000000000117"), 0, pEth("2336.450000000000000467"), 0, 0]);
             });
           });
         });
@@ -314,11 +315,8 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
               });
               it("THEN SuccessFeeDistributed event is emitted", async function () {
                 // mocGain: 0
-                // tpGain[0]: 0
-                // tpGain[1]: 0
-                // tpGain[2]: 0
-                // tpGain[3]: 0
-                await expect(tx).to.emit(mocImpl, "SuccessFeeDistributed").withArgs(0, [0, 0, 0, 0]);
+                // tpGain[i]: 0
+                await expect(tx).to.emit(mocImpl, "SuccessFeeDistributed").withArgs(0, [0, 0, 0, 0, 0]);
               });
             });
           });

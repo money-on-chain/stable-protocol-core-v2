@@ -33,7 +33,6 @@ describe("Feature: Governance protected bucket edition ", () => {
     governor = await deployAeropagusGovernor(deployer);
     await bucket.mocImpl.changeGovernor(governor.target.toString());
     await mocMultiCollateralGuard.changeGovernor(governor.target.toString());
-
     changerFactory = await ethers.getContractFactory("EditBucketChangerTemplate");
   });
   describe("WHEN trying to setup an edit Changer with invalid bucket address value", () => {
@@ -51,7 +50,7 @@ describe("Feature: Governance protected bucket edition ", () => {
         bucket.mocImpl.target.toString(),
       );
       const [signer] = await ethers.getSigners();
-      changeContract = EditBucketChangerTemplate__factory.connect(deployedChanger.address, signer);
+      changeContract = EditBucketChangerTemplate__factory.connect(deployedChanger.target.toString(), signer);
     });
     describe("WHEN the changer is executed", () => {
       it("THEN it fails as the param is not yet set", async function () {

@@ -49,6 +49,8 @@ timedDescribe("Feature: multicollateral bucket liquidated", () => {
         mocFunctions[0].mintTC({ from, qTC: 1500, execute }),
         mocFunctions[1].mintTC({ from, qTC: 1500, execute }),
         mocFunctions[2].mintTC({ from, qTC: 1500, execute }),
+      ]);
+      await Promise.all([
         // add TPs
         mocFunctions[0].mintTP({ from, tp: tp0, qTP: 23500, execute }), // 100 AC
         mocFunctions[0].mintTP({ from, tp: tp1, qTP: 52.5, execute }), // 10 AC
@@ -127,10 +129,12 @@ timedDescribe("Feature: multicollateral bucket liquidated", () => {
           before(async () => {
             await setNextBlockBaseFeePerGas(BASEFEE);
             // First liquidation will move all the TP0 and part of the AC to other bucket, but won't clear it completely
-            await mocMultiCollateralGuard.execLiquidation(mocCore0, alice, { gasPrice: BASEFEE });
+            execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, alice, { gasPrice: BASEFEE });
+            await execTX.wait();
             // Second liquidation will move all the TP1, empty the bucket AC and so, actually liquidate it
             await setNextBlockBaseFeePerGas(BASEFEE);
             execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, alice, { gasPrice: BASEFEE });
+            await execTX.wait();
             await setNextBlockBaseFeePerGas(0);
           });
           it("THEN a BucketLiquidated event is emitted", async () => {

@@ -56,6 +56,8 @@ timedDescribe("Feature: multicollateral liquidate using RTC threshold", () => {
         mocFunctions[0].mintTC({ from, qTC: 1500, execute }),
         mocFunctions[1].mintTC({ from, qTC: 1500, execute }),
         mocFunctions[2].mintTC({ from, qTC: 1500, execute }),
+      ]);
+      await Promise.all([
         // add TPs
         mocFunctions[0].mintTP({ from, tp: tp0, qTP: 23500, execute }), // 100 AC
         mocFunctions[0].mintTP({ from, tp: tp1, qTP: 52.5, execute }), // 10 AC
@@ -105,7 +107,7 @@ timedDescribe("Feature: multicollateral liquidate using RTC threshold", () => {
             BASEFEE,
           ));
       });
-      it("AND other buckets coverage are above the rtc threshold", async () => {
+      it("THEN other buckets coverage are above the rtc threshold", async () => {
         expect(await buckets[1].mocImpl.getCglb()).to.be.greaterThan(await mocMultiCollateralGuard.rtcThrld(mocCore1));
         expect(await buckets[2].mocImpl.getCglb()).to.be.greaterThan(await mocMultiCollateralGuard.rtcThrld(mocCore2));
       });
@@ -168,6 +170,7 @@ timedDescribe("Feature: multicollateral liquidate using RTC threshold", () => {
           executorACBalanceIncrement = await mocFunctions[0].acBalanceOf(alice);
           await setNextBlockBaseFeePerGas(BASEFEE);
           execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, alice, { gasPrice: BASEFEE });
+          await execTX.wait();
           await setNextBlockBaseFeePerGas(0);
           executorACBalanceIncrement = (await mocFunctions[0].acBalanceOf(alice)) - executorACBalanceIncrement;
         });
@@ -228,6 +231,7 @@ timedDescribe("Feature: multicollateral liquidate using RTC threshold", () => {
           before(async () => {
             await setNextBlockBaseFeePerGas(BASEFEE);
             execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, alice, { gasPrice: BASEFEE });
+            await execTX.wait();
             await setNextBlockBaseFeePerGas(0);
           });
           it("THEN a PartialLiquidationExecuted event is emitted", async () => {

@@ -70,7 +70,7 @@ const swapTPforTCBehavior = function (setup: BaseSetupFunction) {
       finalFixturedDescribe(collateralizedProtocolSetup, "WHEN alice tries to swap 1 wei TP 0", function () {
         it("THEN tx reverts because the amount of TP is too low and out of precision", async function () {
           await expect(
-            mocFunctions.swapTPforTC({ from: alice, qTP: 1, applyPrecision: false }),
+            mocFunctions.swapTPforTC({ from: alice, qTP: 1n, applyPrecision: false }),
           ).to.be.revertedWithCustomError(mocImpl, ERRORS.QTC_BELOW_MINIMUM);
         });
       });

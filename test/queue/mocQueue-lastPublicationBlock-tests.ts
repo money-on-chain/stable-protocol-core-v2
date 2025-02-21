@@ -2,9 +2,10 @@ import { expect } from "chai";
 import { ethers, getNamedAccounts, network } from "hardhat";
 import { Address } from "hardhat-deploy/types";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
+import { ContractTransactionResponse } from "ethers";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
-import { mineNBlocks, timedDescribe, tpParams } from "../helpers/utils";
+import { CONSTANTS, getSigner, mineNBlocks, timedDescribe, tpParams } from "../helpers/utils";
 import { MocMultiCollateralGuard } from "../../typechain";
 import { assertPrec } from "../helpers/assertHelper";
 import { fixtureDeployedMulticollateral } from "../multicollateral/fixture";
@@ -14,22 +15,24 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
   let buckets = new Array<any>(2);
   let tps = new Array<any>(2);
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
-  let from: Address;
   let alice: Address;
   let tp0: Address;
   let tp1: Address;
   const minOperWaitingBlk = 4n;
   const maxOperWaitingBlk = 10n;
-  const execute = false;
+  const gasLimit = 1_000_000;
+  // we use a common shared mintTC params
+  let mintTcParams: { from: string; qTC: number; execute: boolean; netParams: { gasLimit: number } };
 
   let initialBlockNumber: number;
   let op1BlockNumber: number;
   let op2BlockNumber: number;
   let op3BlockNumber: number;
   let op4BlockNumber: number;
-  const waitTx = async (op: any) => {
-    await mineNBlocks(1);
-    return (await op.wait()).blockNumber;
+
+  const waitTx = async (op: ContractTransactionResponse) => {
+    await mineNBlocks(1, 30);
+    return (await op.wait())?.blockNumber || 0;
   };
 
   describe("GIVEN MocQueues with min waiting set to 4 blocks and max waiting set to 10", function () {
@@ -38,13 +41,20 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
     }
     before(async () => {
       ({ alice } = await getNamedAccounts());
-      from = alice;
+      mintTcParams = { from: alice, qTC: 1, execute: false, netParams: { gasLimit } };
       const mocContracts = await loadFixture(fixture);
       ({ mocBucketContracts: buckets, mocPeggedTokens: tps, mocMultiCollateralGuard } = mocContracts);
-      mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], ...mocContracts });
+      // To simplify single Tx per Operation, we disable automatic allowance and later give full allowance to Alice
+      const useAllowance = false;
+      mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], ...mocContracts }, useAllowance);
       mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], ...mocContracts });
       tp0 = tps[0].target.toString();
       tp1 = tps[1].target.toString();
+
+      // Give alice infinite allowance to Operate
+      await buckets[0].collateralAsset
+        .connect(await getSigner(alice))
+        .increaseAllowance(buckets[0].mocImpl.target.toString(), CONSTANTS.MAX_UINT256);
 
       // outside the Promise.all because could revert if min is set before the max
       await buckets[0].mocQueue.setMaxOperWaitingBlk(maxOperWaitingBlk);
@@ -66,34 +76,34 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
       await network.provider.send("evm_setAutomine", [false]);
     });
     after(async () => {
-      // start hardhat auto mine configuration
+      // re-start hardhat auto mine configuration
       await network.provider.send("evm_setAutomine", [true]);
     });
     describe("GIVEN the useMaxLastPublicationBlock set on true", () => {
       before(async () => {
-        await waitTx(await mocMultiCollateralGuard.setUseMaxLastPublicationBlock(true));
+        await waitTx(await mocMultiCollateralGuard.setUseMaxLastPublicationBlock(true, { gasLimit }));
       });
       describe("AND 2 operations are enqueued and TP0 price is updated", () => {
         before(async () => {
-          const tx1 = await mocFunctions[0].mintTC({ from, qTC: 1, execute });
+          const tx1 = await mocFunctions[0].mintTC(mintTcParams);
           op1BlockNumber = await waitTx(tx1);
 
-          const tx2 = await mocFunctions[0].mintTC({ from, qTC: 1, execute });
+          const tx2 = await mocFunctions[0].mintTC(mintTcParams);
           op2BlockNumber = await waitTx(tx2);
 
-          await buckets[0].priceProviders[tp0].setLastPublicationBlock(op2BlockNumber);
+          await buckets[0].priceProviders[tp0].setLastPublicationBlock(op2BlockNumber, { gasLimit });
         });
         describe("AND minOperWaitingBlk passed, 2 operations are enqueued and TP1 price is updated", () => {
           before(async () => {
             // this operation will be executed with price update but after the minOperWaitingBlk
             await mineNBlocks(minOperWaitingBlk);
-            const tx3 = await mocFunctions[0].mintTC({ from, qTC: 1, execute });
+            const tx3 = await mocFunctions[0].mintTC(mintTcParams);
             op3BlockNumber = await waitTx(tx3);
 
-            await buckets[0].priceProviders[tp1].setLastPublicationBlock(op3BlockNumber);
+            await buckets[0].priceProviders[tp1].setLastPublicationBlock(op3BlockNumber, { gasLimit });
 
             // this operation will be executed without price update by maxOperWaitingBlk
-            const tx4 = await mocFunctions[0].mintTC({ from, qTC: 1, execute });
+            const tx4 = await mocFunctions[0].mintTC(mintTcParams);
             op4BlockNumber = await waitTx(tx4);
           });
           it("THEN ops 1 and 2 were before the max last publication block, op3 in the same block and op 4 after it", async () => {
@@ -116,7 +126,8 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
           });
           describe("WHEN queue is executed", () => {
             before(async () => {
-              await waitTx(await mocMultiCollateralGuard.execute(alice));
+              const queueTx = await mocMultiCollateralGuard.execute(alice, { gasLimit });
+              await waitTx(queueTx);
             });
             it("THEN op1 and 2 were executed, op 3 was on the queue less than min blocks and op4 was enqueued after last price update", async () => {
               assertPrec(await mocFunctions[0].tcBalanceOf(alice), 2);
@@ -124,7 +135,7 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
             describe("AND queue is executed after minOperWaitingBlk", () => {
               before(async () => {
                 await mineNBlocks(minOperWaitingBlk);
-                await waitTx(await mocMultiCollateralGuard.execute(alice));
+                await waitTx(await mocMultiCollateralGuard.execute(alice, { gasLimit }));
               });
               it("THEN op 3 was executed, op4 is still pending", async () => {
                 assertPrec(await mocFunctions[0].tcBalanceOf(alice), 3);
@@ -135,7 +146,7 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
               describe("AND queue is executed after maxOperWaitingBlk", () => {
                 before(async () => {
                   await mineNBlocks(maxOperWaitingBlk);
-                  await waitTx(await mocMultiCollateralGuard.execute(alice));
+                  await waitTx(await mocMultiCollateralGuard.execute(alice, { gasLimit }));
                 });
                 it("THEN op 4 was executed, queue is empty", async () => {
                   assertPrec(await mocFunctions[0].tcBalanceOf(alice), 4);
@@ -150,25 +161,24 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
 
     describe("GIVEN the useMaxLastPublicationBlock set on false", () => {
       before(async () => {
-        await waitTx(await mocMultiCollateralGuard.setUseMaxLastPublicationBlock(false));
+        await waitTx(await mocMultiCollateralGuard.setUseMaxLastPublicationBlock(false, { gasLimit }));
       });
       describe("AND 3 operations are enqueued and all prices are updated except one (on the same block that the 3th operation)", () => {
         before(async () => {
-          const tx1 = await mocFunctions[1].mintTC({ from, qTC: 1, execute });
+          const tx1 = await mocFunctions[1].mintTC(mintTcParams);
           op1BlockNumber = await waitTx(tx1);
 
-          const tx2 = await mocFunctions[1].mintTC({ from, qTC: 1, execute });
+          const tx2 = await mocFunctions[1].mintTC(mintTcParams);
           op2BlockNumber = await waitTx(tx2);
 
           // this operation will be executed with price update but after the minOperWaitingBlk
           await mineNBlocks(minOperWaitingBlk);
-          const tx3 = await mocFunctions[1].mintTC({ from, qTC: 1, execute });
+          const tx3 = await mocFunctions[1].mintTC(mintTcParams);
           op3BlockNumber = await waitTx(tx3);
-
           await Promise.all([
-            buckets[0].priceProviders[tp0].setLastPublicationBlock(op3BlockNumber),
-            buckets[0].priceProviders[tp1].setLastPublicationBlock(op3BlockNumber),
-            buckets[1].priceProviders[tp0].setLastPublicationBlock(op3BlockNumber),
+            buckets[0].priceProviders[tp0].setLastPublicationBlock(op3BlockNumber, { gasLimit }),
+            buckets[0].priceProviders[tp1].setLastPublicationBlock(op3BlockNumber, { gasLimit }),
+            buckets[1].priceProviders[tp0].setLastPublicationBlock(op3BlockNumber, { gasLimit }),
           ]);
         });
         it("THEN readyToExecute return false, no operations can be executed", async function () {
@@ -176,18 +186,20 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
         });
         describe("WHEN queue is executed", () => {
           before(async () => {
-            await waitTx(await mocMultiCollateralGuard.execute(alice));
+            const execTx = await mocMultiCollateralGuard.execute(alice, { gasLimit });
+            await waitTx(execTx);
           });
           it("THEN all operations remain in the queue", async () => {
             assertPrec(await mocFunctions[1].tcBalanceOf(alice), 0);
           });
         });
-        describe("AND the last price is updated and 1 more operation is enqueued", () => {
+        describe("AND the last price is updated AND 1 more operation is enqueued", () => {
           before(async () => {
-            await buckets[1].priceProviders[tp1].setLastPublicationBlock(op3BlockNumber);
-
+            await buckets[1].priceProviders[tp1].setLastPublicationBlock(op3BlockNumber, {
+              gasLimit,
+            });
             // this operation will be executed without price update by maxOperWaitingBlk
-            const tx4 = await mocFunctions[1].mintTC({ from, qTC: 1, execute });
+            const tx4 = await mocFunctions[1].mintTC(mintTcParams);
             op4BlockNumber = await waitTx(tx4);
           });
           it("THEN ops 1 and 2 were before min last publication block, op3 in the same block and op 4 after it", async () => {
@@ -204,7 +216,7 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
           });
           describe("WHEN queue is executed", () => {
             before(async () => {
-              await waitTx(await mocMultiCollateralGuard.execute(alice));
+              await waitTx(await mocMultiCollateralGuard.execute(alice, { gasLimit }));
             });
             it("THEN op1 and 2 were executed, op 3 was on the queue less than min blocks and op4 was enqueued after last price update", async () => {
               assertPrec(await mocFunctions[1].tcBalanceOf(alice), 2);
@@ -212,7 +224,7 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
             describe("AND queue is executed after minOperWaitingBlk", () => {
               before(async () => {
                 await mineNBlocks(minOperWaitingBlk);
-                await waitTx(await mocMultiCollateralGuard.execute(alice));
+                await waitTx(await mocMultiCollateralGuard.execute(alice, { gasLimit }));
               });
               it("THEN op 3 was executed, op4 is still pending", async () => {
                 assertPrec(await mocFunctions[1].tcBalanceOf(alice), 3);
@@ -223,7 +235,7 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
               describe("AND queue is executed after maxOperWaitingBlk", () => {
                 before(async () => {
                   await mineNBlocks(maxOperWaitingBlk);
-                  await waitTx(await mocMultiCollateralGuard.execute(alice));
+                  await waitTx(await mocMultiCollateralGuard.execute(alice, { gasLimit }));
                 });
                 it("THEN op 4 was executed, queue is empty", async () => {
                   assertPrec(await mocFunctions[1].tcBalanceOf(alice), 4);

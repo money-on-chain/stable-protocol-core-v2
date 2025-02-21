@@ -96,7 +96,7 @@ const redeemTPBehavior = function (setup: BaseSetupFunction) {
       finalFixturedDescribe(aliceHasDifferentTokeensSetup, "WHEN alice tries to redeem 1 wei TP", function () {
         it("THEN tx reverts because the amount of TP is too low and out of precision", async function () {
           await expect(
-            mocFunctions.redeemTP({ from: alice, qTP: 1, applyPrecision: false }),
+            mocFunctions.redeemTP({ from: alice, qTP: 1n, applyPrecision: false }),
           ).to.be.revertedWithCustomError(mocImpl, ERRORS.QAC_NEEDED_MUST_BE_GREATER_ZERO);
         });
       });

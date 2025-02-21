@@ -390,7 +390,7 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
           finalFixturedDescribe(devaluateTPSetup, "WHEN alice tries to redeem 1 wei TC", function () {
             it("THEN tx reverts because the amount of TC is too low and out of precision", async function () {
               await expect(
-                mocFunctions.redeemTC({ from: alice, qTC: 1, applyPrecision: false }),
+                mocFunctions.redeemTC({ from: alice, qTC: 1n, applyPrecision: false }),
               ).to.be.revertedWithCustomError(mocImpl, ERRORS.QAC_NEEDED_MUST_BE_GREATER_ZERO);
             });
           });

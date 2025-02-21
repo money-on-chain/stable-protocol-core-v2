@@ -701,10 +701,6 @@ export function describeEspecial(beforeEachComponent: SetupFunction, name: strin
   });
 }
 
-export function setAutoMine(autoMine: boolean) {
-  return network.provider.send("evm_setAutomine", [autoMine]);
-}
-
 export type BaseSetupFunction = () => Promise<{ mocContracts: MoCContracts; mocFunctions: MoCFunctions }>;
 
 export type MoCContracts = MoCRC20Contracts | MoCCoinbaseContracts;

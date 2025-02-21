@@ -318,7 +318,8 @@ const swapTCforTPBehavior = function (setup: BaseSetupFunction) {
         }
         finalFixturedDescribe(protocolWith100000TCSetup, "WHEN alice tries to swap 3000.1 TC", function () {
           it("THEN tx reverts because alice doesn't have that much TC", async function () {
-            await expect(mocFunctions.swapTCforTP({ from: alice, qTC: "3000.000000000000000001" })).to.be.revertedWith(
+            const qTC = "3000.000000000000000001";
+            await expect(mocFunctions.swapTCforTP({ from: alice, qTC, qACmax: 30000 })).to.be.revertedWith(
               ERRORS.ERC20_TRANF_EXCEEDS_BALANCE,
             );
           });
@@ -422,7 +423,7 @@ const swapTCforTPBehavior = function (setup: BaseSetupFunction) {
           finalFixturedDescribe(TP0RevaluesSetup, "WHEN alice tries to swap 1 wei TC for TP", function () {
             it("THEN tx reverts because the amount of TC is too low and out of precision", async function () {
               await expect(
-                mocFunctions.swapTCforTP({ from: alice, qTC: 1, applyPrecision: false }),
+                mocFunctions.swapTCforTP({ from: alice, qTC: 1n, applyPrecision: false }),
               ).to.be.revertedWithCustomError(mocImpl, ERRORS.QAC_NEEDED_MUST_BE_GREATER_ZERO);
             });
           });

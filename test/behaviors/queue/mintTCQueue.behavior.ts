@@ -128,7 +128,7 @@ const mintTCQueueBehavior = function () {
         beforeEach(async function () {
           operId = await mocQueue.operIdCount();
           prevACBalance = await mocFunctions.acBalanceOf(alice);
-          await mocFunctions.mintTC({ from: alice, qTC: 1, qACmax: pEth(1), applyPrecision: false, execute: false });
+          await mocFunctions.mintTC({ from: alice, qTC: 1n, qACmax: pEth(1), applyPrecision: false, execute: false });
         });
         describe("AND Collateral Asset relation with Pegged Token price falls to 1 making TC price falls too", function () {
           beforeEach(async function () {

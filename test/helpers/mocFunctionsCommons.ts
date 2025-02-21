@@ -1,7 +1,12 @@
 // @ts-nocheck
 import { ethers, getNamedAccounts } from "hardhat";
 import { Address } from "hardhat-deploy/types";
+import { MocMultiCollateralGuard } from "../../typechain";
 import { getBlock, mineNBlocks, pEth, noVendor } from "./utils";
+
+export const toACmax = q => {
+  return typeof q === "number" ? BigInt(q * 10) : typeof q === "string" ? q : BigInt(q) * 10n;
+};
 
 const redeemTC =
   (mocImpl, mocCollateralToken) =>
@@ -107,7 +112,7 @@ const coinbaseTransfer = async ({ from, to, amount, applyPrecision = true }) => 
  * startFromBucket params allows to deterministically execute the queue starting from a given bucket
  */
 const executeQueue =
-  mocMultiCollateralGuard =>
+  (mocMultiCollateralGuard: MocMultiCollateralGuard) =>
   async ({
     from,
     recipient,
@@ -123,9 +128,9 @@ const executeQueue =
     signer = await ethers.getSigner(from);
     // This helps the tests to be more deterministic, as they'll all start execution on the same bucket
     if (startFromBucket != "any") {
-      const bucketsAmount = await mocMultiCollateralGuard.getBucketAmount();
+      const bucketsAmount = Number(await mocMultiCollateralGuard.getBucketAmount());
       if (bucketsAmount != 1) {
-        const block = await getBlock();
+        const block = await getBlock("latest");
         const blocksToMine = (bucketsAmount - ((block.number + 1) % bucketsAmount) + startFromBucket) % bucketsAmount;
         if (blocksToMine) await mineNBlocks(blocksToMine);
       }
@@ -136,6 +141,7 @@ const executeQueue =
 const execWrap = mocMultiCollateralGuard => (execFee, f) => async args => {
   // if not value provided, send enough coinbase to pay execution fee
   if (args.netParams === undefined) args.netParams = { value: execFee };
+  else if (args.netParams.value === undefined) args.netParams.value = execFee;
   if (args.execute === false) {
     return f(args);
   }
