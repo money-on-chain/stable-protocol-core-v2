@@ -2,7 +2,8 @@
 pragma solidity 0.8.20;
 
 import { IChangeContract } from "../../interfaces/IChangeContract.sol";
-import { MocCore, PeggedTokenParams } from "../../core/MocCore.sol";
+import { PeggedTokenParams } from "../../core/MocCore.sol";
+import { MocOperations } from "../../core/MocOperations.sol";
 import { MocMultiCollateralGuard } from "../../multiCollateral/MocMultiCollateralGuard.sol";
 import { MocHelper } from "../../utils/MocHelper.sol";
 import { MocRC20 } from "../../tokens/MocRC20.sol";
@@ -28,7 +29,7 @@ contract AddPeggedTokenChangerTemplate is IChangeContract, MocHelper {
 
     // ------- Structs -------
     struct Params {
-        MocCore bucket;
+        MocOperations bucket;
         PeggedTokenParams peggedTokenParams;
     }
 
@@ -76,7 +77,7 @@ contract AddPeggedTokenChangerTemplate is IChangeContract, MocHelper {
         validateChanger(mocMultiCollateralGuard, peggedToken, paramsArray);
 
         for (uint256 i = 0; i < paramsArray.length; i++) {
-            MocCore bucket = paramsArray[i].bucket;
+            MocOperations bucket = paramsArray[i].bucket;
             bucket.addPeggedToken(peggedToken, paramsArray[i].peggedTokenParams);
             // Now the new Pegged Token will be minted and redeemed by all the buckets
             peggedToken.grantRole(BURNER_ROLE, address(bucket));
@@ -103,7 +104,7 @@ contract AddPeggedTokenChangerTemplate is IChangeContract, MocHelper {
         bool validBurnerRole;
         bool validAdminRole;
         for (uint256 i = 0; i < paramsArray_.length; i++) {
-            (, bool exists) = mocMultiCollateralGuard_.bucketIndex(address(paramsArray_[i].bucket));
+            (, bool exists, ) = mocMultiCollateralGuard_.bucketIndex(paramsArray_[i].bucket);
             if (!exists) revert BucketDoesNotExist();
 
             // revert if a bucket is twice on the params array

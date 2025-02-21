@@ -16,7 +16,7 @@ timedDescribe("Feature: MocCARC20 mint TC", function () {
   describe("GIVEN a MocCARC20 implementation deployed with mocQueueMock", function () {
     beforeEach(async function () {
       ({ deployer } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, true);
+      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, "MocQueueMock");
       this.mocContracts = await fixtureDeploy();
       mocFunctions = await mocFunctionsRC20(this.mocContracts);
       this.mocFunctions = mocFunctions;
@@ -65,7 +65,7 @@ timedDescribe("Feature: MocCARC20 mint TC", function () {
   });
   describe("GIVEN a MocCARC20 implementation deployed behind MocQueue", function () {
     beforeEach(async function () {
-      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, false);
+      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, "MocQueueBasefeeMock");
       this.mocContracts = await fixtureDeploy();
       this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
     });

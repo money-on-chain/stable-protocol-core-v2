@@ -33,7 +33,7 @@ const swapTCforTPBehavior = function (setup: BaseSetupFunction) {
   const {
     mocAddresses: { mocFeeFlowAddress },
     queueParams: {
-      execFeeParams: { swapTCforTPExecFee },
+      execCostParams: { swapTCforTPExecCost },
     },
   } = getNetworkDeployParams(hre);
 
@@ -49,7 +49,7 @@ const swapTCforTPBehavior = function (setup: BaseSetupFunction) {
       ({ mocImpl, feeToken } = mocContracts);
       ({ deployer, alice, bob, vendor } = await getNamedAccounts());
       expectEvent = expectEventFor(mocContracts, "TCSwappedForTP");
-      assertACResult = mocFunctions.assertACResult(swapTCforTPExecFee);
+      assertACResult = mocFunctions.assertACResult(swapTCforTPExecCost);
       tp0 = mocContracts.mocPeggedTokens[0].address;
     }
 

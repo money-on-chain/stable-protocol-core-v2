@@ -3,7 +3,7 @@ import { ContractTransaction } from "ethers";
 import { expect } from "chai";
 import { Address } from "hardhat-deploy/dist/types";
 import { assertPrec } from "../../helpers/assertHelper";
-import { Balance, ERROR_SELECTOR, OperId, expectEventFor, noVendor, pEth } from "../../helpers/utils";
+import { Balance, ERRORS, expectEventFor, noVendor, OperType, pEth } from "../../helpers/utils";
 import { ERC20Mock, MocCACoinbase, MocCARC20, MocQueue, PriceProviderMock } from "../../../typechain";
 
 const feeTokenBehavior = function () {
@@ -296,7 +296,7 @@ const feeTokenBehavior = function () {
     });
     describe("GIVEN Alice has only enough AC to cover Operation, but not platform fee\n", function () {
       beforeEach(async function () {
-        const execFee = await mocQueue.execFee(1); // mintTC execution fee
+        const execFee = await mocQueue.execCost(OperType.mintTC);
         const aliceACBalance: Balance = await mocFunctions.acBalanceOf(alice);
         // Empty Alice AC balance except for the strictly needed for mintTC
         mocFunctions.acTransfer({
@@ -308,18 +308,17 @@ const feeTokenBehavior = function () {
       });
       describe("AND she has enough feeToken and allowance at queuing time", function () {
         describe("BUT transfer it after she registers a mint 10 TC Operation", function () {
-          let operId: OperId;
           beforeEach(async function () {
-            operId = await mocQueue.operIdCount();
             await feeToken.mint(alice, pEth(100));
             await feeToken.connect(await ethers.getSigner(alice)).approve(spender, pEth(100));
             await mocFunctions.mintTC({ from: alice, qTC: 10, qACmax: 10, execute: false });
             await feeToken.connect(await ethers.getSigner(alice)).transfer(vendor, pEth(100));
           });
           it("THEN execution emits OperationError as it fallbacks to AC, and there is not enough", async function () {
-            await expect(mocFunctions.executeQueue())
-              .to.emit(mocQueue, "OperationError")
-              .withArgs(operId, ERROR_SELECTOR.INSUFFICIENT_QAC_SENT, "Insufficient qac sent");
+            await expect(mocFunctions.executeQueue()).to.be.revertedWithCustomError(
+              mocImpl,
+              ERRORS.INSUFFICIENT_QAC_SENT,
+            );
           });
         });
       });

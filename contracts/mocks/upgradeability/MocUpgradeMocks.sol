@@ -48,7 +48,6 @@ contract MocCARC20Mock is MocCARC20, UpgradableMock {
  * @dev Only for upgradeability testing purposes. Extends UpgraderUUPSTemplate so that it
  * can upgrade, via UUPS, the original Moc compatible implementation
  */
-// solhint-disable no-empty-blocks
 contract MocUpgradeChangerMock is UpgraderUUPSChangerTemplate {
     constructor(
         UUPSUpgradeable _proxy,

@@ -30,7 +30,7 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
   const {
     mocAddresses: { mocFeeFlowAddress },
     queueParams: {
-      execFeeParams: { mintTCandTPExecFee },
+      execCostParams: { mintTCandTPExecCost },
     },
   } = getNetworkDeployParams(hre);
 
@@ -80,7 +80,7 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                 });
                 describe("AND queue is executed", function () {
                   // execution fee are paid on Coinbase that is configured as Collateral on bucket 1
-                  const executionFeeOnAC1 = mintTCandTPExecFee.mul(3);
+                  const executionFeeOnAC1 = mintTCandTPExecCost.mul(3);
                   before(async function () {
                     executionTx = await mocFunctions[0].executeQueue();
                   });

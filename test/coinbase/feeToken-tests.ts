@@ -6,7 +6,7 @@ import { fixtureDeployedMocCoinbase } from "./fixture";
 timedDescribe("Feature: MocCoinbase Fee Token", function () {
   describe("GIVEN a MocCoinbase implementation deployed", function () {
     beforeEach(async function () {
-      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, false);
+      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, "MocQueueMock");
       this.mocContracts = await fixtureDeploy();
       this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
     });

@@ -14,7 +14,7 @@ import { fixtureDeployedMocCoinbase } from "./fixture";
 timedDescribe("Feature: MocCoinbase swap TP for TP", function () {
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock", function () {
     const setup = async () => {
-      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, true);
+      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, "MocQueueMock");
       const mocContracts = await fixtureDeploy();
       const mocFunctions = await mocFunctionsCoinbase(mocContracts);
       return { mocFunctions, mocContracts };
@@ -32,7 +32,7 @@ timedDescribe("Feature: MocCoinbase swap TP for TP", function () {
     let feeRecipient: Address;
     const setup = async function () {
       ({ deployer, otherUser: feeRecipient } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, false);
+      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, "MocQueueBasefeeMock");
       const mocContracts = await fixtureDeploy();
       const mocFunctions = await mocFunctionsCoinbase(mocContracts);
       return { mocContracts, mocFunctions };
@@ -77,7 +77,7 @@ timedDescribe("Feature: MocCoinbase swap TP for TP", function () {
             noVendor,
           ]);
           await nonPayable.forward(mocImpl.address, data, {
-            value: (await mocQueue.execFee(OperType.swapTPforTP)).add(qACSent),
+            value: (await mocQueue.execCost(OperType.swapTPforTP)).add(qACSent),
           });
         });
         describe("AND execution is evaluated", () => {

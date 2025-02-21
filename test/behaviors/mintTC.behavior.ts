@@ -19,8 +19,9 @@ const mintTCBehavior = function () {
   const TP_0 = 0;
   const {
     mocAddresses: { mocFeeFlowAddress },
+    feeParams,
     queueParams: {
-      execFeeParams: { tcMintExecFee },
+      execCostParams: { tcMintExecCost },
     },
   } = getNetworkDeployParams(hre);
 
@@ -31,7 +32,7 @@ const mintTCBehavior = function () {
       ({ mocImpl } = mocContracts);
       ({ deployer, alice, bob, vendor } = await getNamedAccounts());
       expectTCMinted = expectEventFor(mocContracts, "TCMinted");
-      assertACResult = mocFunctions.assertACResult(tcMintExecFee);
+      assertACResult = mocFunctions.assertACResult(tcMintExecCost);
     });
     describe("WHEN alice tries to mint 0 TC", function () {
       it("THEN tx reverts because the amount of TC is too low and out of precision", async function () {
@@ -190,7 +191,7 @@ const mintTCBehavior = function () {
       let alicePrevACBalance: Balance;
       beforeEach(async function () {
         alicePrevACBalance = await mocFunctions.assetBalanceOf(alice);
-        await mocImpl.setFeeRetainer(pEth(0.2)); // 20%
+        await mocImpl.setOperationsFee({ ...feeParams, feeRetainer: pEth(0.2) }); // 20%
         tx = await mocFunctions.mintTC({ from: alice, to: bob, qTC: 100 });
       });
       it("THEN bob receives 100 TC", async function () {

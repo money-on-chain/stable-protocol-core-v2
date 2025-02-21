@@ -3,9 +3,9 @@ import { Address } from "hardhat-deploy/types";
 import { DeployParameters } from "../types";
 
 const ONE = BigNumber.from((1e18).toString());
-const DAY_BLOCK_SPAN = 2880;
-const WEEK_BLOCK_SPAN = DAY_BLOCK_SPAN * 7;
-const MONTH_BLOCK_SPAN = DAY_BLOCK_SPAN * 30;
+const DAY_TIME_SPAN = 2880;
+const WEEK_TIME_SPAN = DAY_TIME_SPAN * 7;
+const MONTH_TIME_SPAN = DAY_TIME_SPAN * 30;
 
 // Moc Addresses are picked up by network configuration
 type AddBucketParams = Omit<DeployParameters, "mocAddresses"> & { bucketId: string; mocMultiCollateralGuard?: Address };
@@ -15,21 +15,21 @@ export const addBucketConfig: AddBucketParams = {
   coreParams: {
     protThrld: ONE.mul(2), // 2
     liqThrld: ONE.mul(104).div(100), // 1.04
-    emaCalculationBlockSpan: DAY_BLOCK_SPAN,
+    emaCalculationTimeSpan: DAY_TIME_SPAN,
     successFee: ONE.mul(10).div(100), // 10%
     appreciationFactor: ONE.mul(50).div(100), // 50%
     tcInterestRate: ONE.mul(5).div(100000), // 0.005% : weekly 0.0025 / 365 * 7
-    tcInterestPaymentBlockSpan: WEEK_BLOCK_SPAN,
-    decayBlockSpan: DAY_BLOCK_SPAN,
+    tcInterestPaymentTimeSpan: WEEK_TIME_SPAN,
+    decayTimeSpan: DAY_TIME_SPAN,
     transferMaxGas: 3000,
   },
   settlementParams: {
-    bes: MONTH_BLOCK_SPAN,
+    settlementTimeSpan: MONTH_TIME_SPAN,
   },
   feeParams: {
     feeRetainer: ONE.mul(0), // 0%
-    mintFee: ONE.mul(5).div(100), // 5%
-    redeemFee: ONE.mul(5).div(100), // 5%
+    tcMintFee: ONE.mul(5).div(100), // 5%
+    tcRedeemFee: ONE.mul(5).div(100), // 5%
     swapTPforTPFee: ONE.mul(1).div(100), // 1%
     swapTPforTCFee: ONE.mul(1).div(100), // 1%
     swapTCforTPFee: ONE.mul(1).div(100), // 1%
@@ -55,16 +55,16 @@ export const addBucketConfig: AddBucketParams = {
   queueParams: {
     minOperWaitingBlk: 1,
     maxOperPerBatch: 10,
-    execFeeParams: {
-      tcMintExecFee: BigNumber.from("1000000"),
-      tcRedeemExecFee: BigNumber.from("1000001"),
-      tpMintExecFee: BigNumber.from("1000002"),
-      tpRedeemExecFee: BigNumber.from("1000003"),
-      mintTCandTPExecFee: BigNumber.from("2000000"),
-      redeemTCandTPExecFee: BigNumber.from("2000001"),
-      swapTPforTPExecFee: BigNumber.from("2000002"),
-      swapTPforTCExecFee: BigNumber.from("1000003"),
-      swapTCforTPExecFee: BigNumber.from("1000004"),
+    execCostParams: {
+      tcMintExecCost: BigNumber.from("1000000"),
+      tcRedeemExecCost: BigNumber.from("1000001"),
+      tpMintExecCost: BigNumber.from("1000002"),
+      tpRedeemExecCost: BigNumber.from("1000003"),
+      mintTCandTPExecCost: BigNumber.from("2000000"),
+      redeemTCandTPExecCost: BigNumber.from("2000001"),
+      swapTPforTPExecCost: BigNumber.from("2000002"),
+      swapTPforTCExecCost: BigNumber.from("1000003"),
+      swapTCforTPExecCost: BigNumber.from("1000004"),
     },
   },
   gasLimit: 6800000,

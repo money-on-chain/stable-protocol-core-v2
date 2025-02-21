@@ -17,7 +17,6 @@ import {
   finalFixturedDescribe,
   ERRORS,
   noVendor,
-  pEth,
 } from "../../helpers/utils";
 import { MocCACoinbase, MocCARC20, MocQueue } from "../../../typechain";
 
@@ -33,7 +32,7 @@ const redeemTCQueueBehavior = function (setup: BaseSetupFunction) {
   let prevTCBalance: Balance;
   const TP_0 = 0;
   const {
-    execFeeParams: { tcRedeemExecFee },
+    execCostParams: { tcRedeemExecCost },
   } = getNetworkDeployParams(hre).queueParams;
   describe("Feature: redeem Collateral Token", function () {
     async function baseSetup() {
@@ -56,11 +55,7 @@ const redeemTCQueueBehavior = function (setup: BaseSetupFunction) {
             recipient: deployer,
             vendor: noVendor,
           };
-          const tcAvailableToRedeem = pEth(100);
-          await expect(mocImpl.execRedeemTC(redeemTCParams, tcAvailableToRedeem)).to.be.revertedWithCustomError(
-            mocImpl,
-            ERRORS.ONLY_QUEUE,
-          );
+          await expect(mocImpl.execRedeemTC(redeemTCParams)).to.be.revertedWithCustomError(mocImpl, ERRORS.ONLY_QUEUE);
         });
       });
       describe("WHEN alice registers a redeems 20 TC Operation, expecting at least 21 AC", function () {
@@ -140,7 +135,7 @@ const redeemTCQueueBehavior = function (setup: BaseSetupFunction) {
                 assertPrec(prevTCBalance, await mocFunctions.tcBalanceOf(alice));
               });
               it("THEN alice spent the execution fees", async function () {
-                assertPrec(await ethersGetBalance(alice), alicePrevBalance.sub(tcRedeemExecFee));
+                assertPrec(await ethersGetBalance(alice), alicePrevBalance.sub(tcRedeemExecCost));
               });
             });
           });
@@ -185,7 +180,7 @@ const redeemTCQueueBehavior = function (setup: BaseSetupFunction) {
             const mocQueueBalance = await ethersGetBalance(mocQueue.address);
             expect(mocQueueBalance).to.be.equal(0);
             const executorBalanceAfter = await ethersGetBalance(deployer);
-            expect(executorBalanceAfter).to.be.equal(tcRedeemExecFee.add(executorBalanceBefore));
+            expect(executorBalanceAfter).to.be.equal(tcRedeemExecCost.add(executorBalanceBefore));
           });
         });
       });

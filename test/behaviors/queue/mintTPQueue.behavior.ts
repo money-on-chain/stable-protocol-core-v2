@@ -12,7 +12,6 @@ import {
   OperType,
   ERRORS,
   noVendor,
-  pEth,
 } from "../../helpers/utils";
 import { MocCACoinbase, MocCARC20, MocQueue, MocRC20 } from "../../../typechain";
 
@@ -29,14 +28,14 @@ const mintTPQueueBehavior = function () {
   let prevACBalance: Balance;
   const TP_0 = 0;
   const {
-    execFeeParams: { tpMintExecFee },
+    execCostParams: { tpMintExecCost },
   } = getNetworkDeployParams(hre).queueParams;
   describe("Feature: mint Pegged Token", function () {
     beforeEach(async function () {
       mocFunctions = this.mocFunctions;
       ({ mocImpl, mocQueue, mocPeggedTokens: tps } = this.mocContracts);
       ({ deployer, alice } = await getNamedAccounts());
-      assertACResult = mocFunctions.assertACResult(-tpMintExecFee);
+      assertACResult = mocFunctions.assertACResult(-tpMintExecCost);
     });
     describe("WHEN an user tries to execute a mint TP operation without the queue", function () {
       it("THEN tx reverts only MocQueue can execute operations", async function () {
@@ -48,11 +47,7 @@ const mintTPQueueBehavior = function () {
           recipient: deployer,
           vendor: noVendor,
         };
-        const tpAvailableToMint = pEth(100);
-        await expect(mocImpl.execMintTP(mintTPParams, tpAvailableToMint)).to.be.revertedWithCustomError(
-          mocImpl,
-          ERRORS.ONLY_QUEUE,
-        );
+        await expect(mocImpl.execMintTP(mintTPParams)).to.be.revertedWithCustomError(mocImpl, ERRORS.ONLY_QUEUE);
       });
     });
     describe("WHEN alice sends 100 Asset to mint 100 TP but there is not collateral in the protocol", function () {
@@ -101,7 +96,7 @@ const mintTPQueueBehavior = function () {
           const mocQueueBalance = await ethersGetBalance(mocQueue.address);
           expect(mocQueueBalance).to.be.equal(0);
           const executorBalanceAfter = await ethersGetBalance(deployer);
-          expect(executorBalanceAfter).to.be.equal(tpMintExecFee.add(executorBalanceBefore));
+          expect(executorBalanceAfter).to.be.equal(tpMintExecCost.add(executorBalanceBefore));
         });
       });
       describe("AND Collateral Asset relation with Pegged Token price falls leaving the system below coverage", function () {

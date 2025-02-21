@@ -39,8 +39,14 @@ timedDescribe("Feature: Verify all MocQueue config settings are protected by gov
     });
     describe(`WHEN setMinOperWaitingBlk is invoked`, () => {
       it("THEN the new value is assigned", async function () {
-        await mocQueue.setMinOperWaitingBlk(100);
-        expect(await mocQueue.minOperWaitingBlk()).to.be.equal(100);
+        await mocQueue.setMinOperWaitingBlk(1);
+        expect(await mocQueue.minOperWaitingBlk()).to.be.equal(1);
+      });
+    });
+    describe(`WHEN setMaxOperWaitingBlk is invoked`, () => {
+      it("THEN the new value is assigned", async function () {
+        await mocQueue.setMaxOperWaitingBlk(101);
+        expect(await mocQueue.maxOperWaitingBlk()).to.be.equal(101);
       });
     });
     describe(`WHEN register bucket is invoked`, () => {
@@ -80,6 +86,11 @@ timedDescribe("Feature: Verify all MocQueue config settings are protected by gov
     describe("WHEN minOperWaitingBlk is invoked", () => {
       it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
         await expectRevertNotAuthorized(mocQueue.setMinOperWaitingBlk(42));
+      });
+    });
+    describe("WHEN maxOperWaitingBlk is invoked", () => {
+      it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
+        await expectRevertNotAuthorized(mocQueue.setMaxOperWaitingBlk(42));
       });
     });
     describe("WHEN registerBucket is invoked", () => {

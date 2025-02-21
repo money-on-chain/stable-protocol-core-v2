@@ -9,7 +9,7 @@ import { Balance, ethersGetBalance, getNetworkDeployParams, timedDescribe } from
 import { fixtureCase1 } from "./fixture";
 
 timedDescribe("Feature: multicollateral max operations per batch", function () {
-  const { execFeeParams } = getNetworkDeployParams(hre).queueParams;
+  const { execCostParams } = getNetworkDeployParams(hre).queueParams;
   let mocFunctions = new Array<any>(3);
   let buckets = new Array<any>(3);
   let deployer: Address;
@@ -62,7 +62,7 @@ timedDescribe("Feature: multicollateral max operations per batch", function () {
           it("THEN execution Fees are delivered to the receiver account", async function () {
             const receiverBalanceAfter = await ethersGetBalance(executor);
             expect(receiverBalanceAfter.sub(receiverBalanceBefore)).to.be.equal(
-              execFeeParams.tcMintExecFee.mul(operEnqueued),
+              execCostParams.tcMintExecCost.mul(operEnqueued),
             );
           });
         });

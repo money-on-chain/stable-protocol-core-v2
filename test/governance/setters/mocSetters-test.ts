@@ -1,9 +1,9 @@
 import { expect } from "chai";
-import { ethers } from "hardhat";
+import hre, { ethers, getNamedAccounts } from "hardhat";
 import { Address } from "hardhat-deploy/types";
 import { fixtureDeployedMocCoinbase } from "../../coinbase/fixture";
 import { GovernorMock, GovernorMock__factory, MocCACoinbase } from "../../../typechain";
-import { ERRORS, timedDescribe } from "../../helpers/utils";
+import { ERRORS, getNetworkDeployParams, timedDescribe } from "../../helpers/utils";
 
 const fixtureDeploy = fixtureDeployedMocCoinbase(1);
 
@@ -11,12 +11,55 @@ timedDescribe("Feature: Verify all MocCore config settings are protected by gove
   let mocProxy: MocCACoinbase;
   let governorMock: GovernorMock;
   let mockAddress: Address;
+  let pauser: Address;
+  const { feeParams } = getNetworkDeployParams(hre);
+  let expectOperationsFee: (expectedFees: any) => any;
 
   before(async () => {
     ({ mocImpl: mocProxy } = await fixtureDeploy());
     const governorAddress = await mocProxy.governor();
     governorMock = GovernorMock__factory.connect(governorAddress, ethers.provider.getSigner());
     mockAddress = governorAddress;
+    ({ alice: pauser } = await getNamedAccounts());
+    await mocProxy.setPauser(pauser);
+
+    expectOperationsFee = async (expectedFees: any) => {
+      const [
+        feeRetainer,
+        feeTokenPct,
+        tcMintFee,
+        tcRedeemFee,
+        swapTCforTPFee,
+        swapTPforTCFee,
+        swapTPforTPFee,
+        mintTCandTPFee,
+        redeemTCandTPFee,
+      ] = await Promise.all([
+        mocProxy.feeRetainer(),
+        mocProxy.feeTokenPct(),
+        mocProxy.tcMintFee(),
+        mocProxy.tcRedeemFee(),
+        mocProxy.swapTCforTPFee(),
+        mocProxy.swapTPforTCFee(),
+        mocProxy.swapTPforTPFee(),
+        mocProxy.mintTCandTPFee(),
+        mocProxy.redeemTCandTPFee(),
+      ]);
+
+      const feeParams = {
+        feeRetainer,
+        feeTokenPct,
+        tcMintFee,
+        tcRedeemFee,
+        swapTCforTPFee,
+        swapTPforTCFee,
+        swapTPforTPFee,
+        mintTCandTPFee,
+        redeemTCandTPFee,
+      };
+
+      expect(expectedFees).to.be.eq(feeParams);
+    };
   });
 
   describe("GIVEN the Governor has authorized the change", () => {
@@ -24,66 +67,29 @@ timedDescribe("Feature: Verify all MocCore config settings are protected by gove
       await governorMock.setIsAuthorized(true);
     });
     // MocEma
-    describe(`WHEN setEmaCalculationBlockSpan is invoked`, () => {
+    describe(`WHEN setEmaCalculationTimeSpan is invoked`, () => {
       it("THEN the new value is assigned", async function () {
-        await mocProxy.setEmaCalculationBlockSpan(42);
-        expect(await mocProxy.emaCalculationBlockSpan()).to.be.equal(42);
+        await mocProxy.setEmaCalculationTimeSpan(40);
+        expect(await mocProxy.emaCalculationTimeSpan()).to.be.equal(40);
       });
     });
     // MocSettlement
-    describe(`WHEN setBes is invoked`, () => {
+    describe(`WHEN setSettlementTimeSpan is invoked`, () => {
       it("THEN the new value is assigned", async function () {
-        await mocProxy.setBes(421);
-        expect(await mocProxy.bes()).to.be.equal(421);
+        await mocProxy.setSettlementTimeSpan(41);
+        expect(await mocProxy.settlementTimeSpan()).to.be.equal(41);
       });
     });
     // MocBaseBucket
-    describe(`WHEN setFeeRetainer is invoked`, () => {
-      it("THEN the new value is assigned", async function () {
-        await mocProxy.setFeeRetainer(422);
-        expect(await mocProxy.feeRetainer()).to.be.equal(422);
-      });
-    });
-    describe(`WHEN setTcMintFee is invoked`, () => {
-      it("THEN the new value is assigned", async function () {
-        await mocProxy.setTcMintFee(43);
-        expect(await mocProxy.tcMintFee()).to.be.equal(43);
-      });
-    });
-    describe(`WHEN setTcRedeemFee is invoked`, () => {
-      it("THEN the new value is assigned", async function () {
-        await mocProxy.setTcRedeemFee(44);
-        expect(await mocProxy.tcRedeemFee()).to.be.equal(44);
-      });
-    });
-    describe(`WHEN setSwapTPforTPFee is invoked`, () => {
-      it("THEN the new value is assigned", async function () {
-        await mocProxy.setSwapTPforTPFee(45);
-        expect(await mocProxy.swapTPforTPFee()).to.be.equal(45);
-      });
-    });
-    describe(`WHEN setRedeemTCandTPFee is invoked`, () => {
-      it("THEN the new value is assigned", async function () {
-        await mocProxy.setRedeemTCandTPFee(46);
-        expect(await mocProxy.redeemTCandTPFee()).to.be.equal(46);
-      });
-    });
-    describe(`WHEN setMintTCandTPFee is invoked`, () => {
-      it("THEN the new value is assigned", async function () {
-        await mocProxy.setMintTCandTPFee(47);
-        expect(await mocProxy.mintTCandTPFee()).to.be.equal(47);
-      });
-    });
-    describe(`WHEN setSwapTPforTCFee is invoked`, () => {
-      it("THEN the new value is assigned", async function () {
-        await mocProxy.setSwapTPforTCFee(48);
-        expect(await mocProxy.swapTPforTCFee()).to.be.equal(48);
-      });
-    });
-    describe(`WHEN setSwapTCforTPFee is invoked`, () => {
-      it("THEN the new value is assigned", async function () {
-        await mocProxy.setSwapTCforTPFee(49);
-        expect(await mocProxy.swapTCforTPFee()).to.be.equal(49);
+    describe(`WHEN setOperationsFee is invoked`, () => {
+      Object.entries(feeParams).forEach(([key]) => {
+        describe(`AND setOperationsFee is invoked to update ${key}`, () => {
+          it(`THEN only ${key} is updated`, async function () {
+            const feeParamsToUpdate = Object.assign({}, feeParams, { [key]: 42 });
+            await mocProxy.setOperationsFee(feeParamsToUpdate);
+            expectOperationsFee(feeParamsToUpdate);
+          });
+        });
       });
     });
     describe(`WHEN setMocFeeFlowAddress is invoked`, () => {
@@ -122,6 +128,12 @@ timedDescribe("Feature: Verify all MocCore config settings are protected by gove
         expect(await mocProxy.liqThrld()).to.be.equal(46);
       });
     });
+    describe(`WHEN setLiqEnable is invoked`, () => {
+      it("THEN the new value is assigned", async function () {
+        await mocProxy.setLiqEnabled(true);
+        expect(await mocProxy.liqEnabled()).to.be.equal(true);
+      });
+    });
     describe(`WHEN setSuccessFee is invoked`, () => {
       it("THEN the new value is assigned", async function () {
         await mocProxy.setSuccessFee(47);
@@ -132,12 +144,6 @@ timedDescribe("Feature: Verify all MocCore config settings are protected by gove
       it("THEN the new value is assigned", async function () {
         await mocProxy.setAppreciationFactor(48);
         expect(await mocProxy.appreciationFactor()).to.be.equal(48);
-      });
-    });
-    describe(`WHEN setFeeTokenPct is invoked`, () => {
-      it("THEN the new value is assigned", async function () {
-        await mocProxy.setFeeTokenPct(50);
-        expect(await mocProxy.feeTokenPct()).to.be.equal(50);
       });
     });
     describe(`WHEN setTCInterestCollectorAddress is invoked`, () => {
@@ -152,10 +158,10 @@ timedDescribe("Feature: Verify all MocCore config settings are protected by gove
         expect(await mocProxy.tcInterestRate()).to.be.equal(51);
       });
     });
-    describe(`WHEN setTCInterestPaymentBlockSpan is invoked`, () => {
+    describe(`WHEN setTCInterestPaymentTimeSpan is invoked`, () => {
       it("THEN the new value is assigned", async function () {
-        await mocProxy.setTCInterestPaymentBlockSpan(52);
-        expect(await mocProxy.tcInterestPaymentBlockSpan()).to.be.equal(52);
+        await mocProxy.setTCInterestPaymentTimeSpan(52);
+        expect(await mocProxy.tcInterestPaymentTimeSpan()).to.be.equal(52);
       });
     });
     describe(`WHEN setMocVendors is invoked`, () => {
@@ -176,10 +182,10 @@ timedDescribe("Feature: Verify all MocCore config settings are protected by gove
         expect(await mocProxy.maxOpDiffProvider()).to.be.equal(mockAddress);
       });
     });
-    describe(`WHEN setDecayBlockSpan is invoked`, () => {
+    describe(`WHEN setDecayTimeSpan is invoked`, () => {
       it("THEN the new value is assigned", async function () {
-        await mocProxy.setDecayBlockSpan(53);
-        expect(await mocProxy.decayBlockSpan()).to.be.equal(53);
+        await mocProxy.setDecayTimeSpan(53);
+        expect(await mocProxy.decayTimeSpan()).to.be.equal(53);
       });
     });
     describe(`WHEN setTransferMaxGas is invoked`, () => {
@@ -194,13 +200,6 @@ timedDescribe("Feature: Verify all MocCore config settings are protected by gove
         expect(await mocProxy.mocQueue()).to.be.equal(mockAddress);
       });
     });
-    describe(`WHEN setAllowDifferentRecipient is invoked`, () => {
-      it("THEN the new value is assigned", async function () {
-        const currentValue = await mocProxy.allowDifferentRecipient();
-        await mocProxy.setAllowDifferentRecipient(!currentValue);
-        expect(await mocProxy.allowDifferentRecipient()).to.be.equal(!currentValue);
-      });
-    });
   });
   describe("GIVEN the Governor has not authorized the change", () => {
     let expectRevertNotAuthorized: (it: any) => any;
@@ -208,59 +207,19 @@ timedDescribe("Feature: Verify all MocCore config settings are protected by gove
       await governorMock.setIsAuthorized(false);
       expectRevertNotAuthorized = it => expect(it).to.be.revertedWithCustomError(mocProxy, ERRORS.NOT_AUTH_CHANGER);
     });
-    describe("WHEN setEmaCalculationBlockSpan is invoked", () => {
+    describe("WHEN setEmaCalculationTimeSpan is invoked", () => {
       it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
-        await expectRevertNotAuthorized(mocProxy.setEmaCalculationBlockSpan(42));
+        await expectRevertNotAuthorized(mocProxy.setEmaCalculationTimeSpan(42));
       });
     });
-    describe("WHEN setBes is invoked", () => {
+    describe("WHEN setSettlementTimeSpan is invoked", () => {
       it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
-        await expectRevertNotAuthorized(mocProxy.setBes(42));
+        await expectRevertNotAuthorized(mocProxy.setSettlementTimeSpan(42));
       });
     });
-    describe("WHEN setFeeRetainer is invoked", () => {
+    describe("WHEN setOperationsFee is invoked", () => {
       it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
-        await expectRevertNotAuthorized(mocProxy.setFeeRetainer(42));
-      });
-    });
-    describe("WHEN setTcMintFee is invoked", () => {
-      it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
-        await expectRevertNotAuthorized(mocProxy.setTcMintFee(42));
-      });
-    });
-    describe("WHEN setTcRedeemFee is invoked", () => {
-      it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
-        await expectRevertNotAuthorized(mocProxy.setTcRedeemFee(42));
-      });
-    });
-    describe("WHEN setSwapTPforTPFee is invoked", () => {
-      it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
-        await expectRevertNotAuthorized(mocProxy.setSwapTPforTPFee(42));
-      });
-    });
-    describe("WHEN setRedeemTCandTPFee is invoked", () => {
-      it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
-        await expectRevertNotAuthorized(mocProxy.setRedeemTCandTPFee(42));
-      });
-    });
-    describe("WHEN setSwapTPforTCFee is invoked", () => {
-      it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
-        await expectRevertNotAuthorized(mocProxy.setSwapTPforTCFee(42));
-      });
-    });
-    describe("WHEN setSwapTCforTPFee is invoked", () => {
-      it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
-        await expectRevertNotAuthorized(mocProxy.setSwapTCforTPFee(42));
-      });
-    });
-    describe("WHEN setMintTCandTPFee is invoked", () => {
-      it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
-        await expectRevertNotAuthorized(mocProxy.setMintTCandTPFee(42));
-      });
-    });
-    describe("WHEN setFeeTokenPct is invoked", () => {
-      it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
-        await expectRevertNotAuthorized(mocProxy.setFeeTokenPct(42));
+        await expectRevertNotAuthorized(mocProxy.setOperationsFee(feeParams));
       });
     });
     describe("WHEN setMocFeeFlowAddress is invoked", () => {
@@ -323,6 +282,12 @@ timedDescribe("Feature: Verify all MocCore config settings are protected by gove
         await expectRevertNotAuthorized(mocProxy.setLiqEnabled(true));
       });
     });
+    describe(`WHEN setLiqEnable is invoked by the pauser`, () => {
+      it("THEN the new value is assigned", async function () {
+        await mocProxy.connect(await ethers.getSigner(pauser)).setLiqEnabled(true);
+        expect(await mocProxy.liqEnabled()).to.be.equal(true);
+      });
+    });
     describe("WHEN setTCInterestCollectorAddress is invoked", () => {
       it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
         await expectRevertNotAuthorized(mocProxy.setTCInterestCollectorAddress(mockAddress));
@@ -333,9 +298,9 @@ timedDescribe("Feature: Verify all MocCore config settings are protected by gove
         await expectRevertNotAuthorized(mocProxy.setTCInterestRate(42));
       });
     });
-    describe("WHEN setTCInterestPaymentBlockSpan is invoked", () => {
+    describe("WHEN setTCInterestPaymentTimeSpan is invoked", () => {
       it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
-        await expectRevertNotAuthorized(mocProxy.setTCInterestPaymentBlockSpan(42));
+        await expectRevertNotAuthorized(mocProxy.setTCInterestPaymentTimeSpan(42));
       });
     });
     describe("WHEN setMocVendors is invoked", () => {
@@ -358,9 +323,9 @@ timedDescribe("Feature: Verify all MocCore config settings are protected by gove
         await expectRevertNotAuthorized(mocProxy.setMaxOpDiffProviderAddress(mockAddress));
       });
     });
-    describe("WHEN setDecayBlockSpan is invoked", () => {
+    describe("WHEN setDecayTimeSpan is invoked", () => {
       it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
-        await expectRevertNotAuthorized(mocProxy.setDecayBlockSpan(42));
+        await expectRevertNotAuthorized(mocProxy.setDecayTimeSpan(42));
       });
     });
     describe("WHEN setTransferMaxGas is invoked", () => {
@@ -371,11 +336,6 @@ timedDescribe("Feature: Verify all MocCore config settings are protected by gove
     describe("WHEN setMocQueue is invoked", () => {
       it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
         await expectRevertNotAuthorized(mocProxy.setMocQueue(mockAddress));
-      });
-    });
-    describe("WHEN setAllowDifferentRecipient is invoked", () => {
-      it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
-        await expectRevertNotAuthorized(mocProxy.setAllowDifferentRecipient(false));
       });
     });
   });

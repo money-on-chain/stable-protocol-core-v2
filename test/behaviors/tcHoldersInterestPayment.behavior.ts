@@ -3,7 +3,7 @@ import { ContractTransaction } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
 import { assertPrec } from "../helpers/assertHelper";
-import { Balance, ERRORS, mineUpTo, pEth } from "../helpers/utils";
+import { Balance, ERRORS, time, pEth } from "../helpers/utils";
 import { MocCACoinbase, MocCARC20 } from "../../typechain";
 
 const tcHoldersInterestPaymentBehavior = function () {
@@ -29,14 +29,14 @@ const tcHoldersInterestPaymentBehavior = function () {
         // assert MocCore balance
         assertPrec(await mocFunctions.acBalanceOf(mocImpl.address), 105000);
       });
-      describe("WHEN tries to execute TC holders interest payment before the corresponding block", function () {
+      describe("WHEN tries to execute TC holders interest payment before the corresponding time", function () {
         before(async function () {
-          await mineUpTo((await mocImpl.nextTCInterestPayment()).sub(2));
+          await time.increaseTo((await mocImpl.nextTCInterestPayment()).sub(2));
         });
-        it("THEN tx fails because block to TC interest payment has not passed", async function () {
+        it("THEN tx fails because needed time to TC interest payment has not passed", async function () {
           await expect(mocImpl.tcHoldersInterestPayment()).to.be.revertedWithCustomError(
             mocImpl,
-            ERRORS.MISSING_BLOCKS_TO_TC_INTEREST_PAYMENT,
+            ERRORS.MISSING_TIME_TO_TC_INTEREST_PAYMENT,
           );
         });
       });
@@ -46,7 +46,7 @@ const tcHoldersInterestPaymentBehavior = function () {
         before(async function () {
           mocPrevACBalance = await mocFunctions.acBalanceOf(mocImpl.address);
           tcInterestCollectorPrevACBalance = await mocFunctions.acBalanceOf(tcInterestCollector);
-          await mineUpTo(await mocImpl.nextTCInterestPayment());
+          await time.increaseTo(await mocImpl.nextTCInterestPayment());
           tx = await mocImpl.tcHoldersInterestPayment();
         });
         it("THEN MoC balance decrease 0.005% of 105000 AC", async function () {
@@ -66,17 +66,17 @@ const tcHoldersInterestPaymentBehavior = function () {
           // interestAmount: 5.25 AC
           await expect(tx).to.emit(mocImpl, "TCInterestPayment").withArgs(pEth(5.25));
         });
-        it("THEN next block to TC interest payment is updated", async function () {
+        it("THEN next time to TC interest payment is updated", async function () {
           assertPrec(
             await mocImpl.nextTCInterestPayment(),
-            (await mocImpl.tcInterestPaymentBlockSpan()).add(tx.blockNumber!),
+            (await mocImpl.tcInterestPaymentTimeSpan()).add(await time.latest()),
           );
         });
         describe("WHEN tries to execute TC holders interest payment again", function () {
-          it("THEN tx fails because block to TC interest payment has not passed", async function () {
+          it("THEN tx fails because needed time to TC interest payment has not passed", async function () {
             await expect(mocImpl.tcHoldersInterestPayment()).to.be.revertedWithCustomError(
               mocImpl,
-              ERRORS.MISSING_BLOCKS_TO_TC_INTEREST_PAYMENT,
+              ERRORS.MISSING_TIME_TO_TC_INTEREST_PAYMENT,
             );
           });
         });
@@ -88,7 +88,7 @@ const tcHoldersInterestPaymentBehavior = function () {
           });
           describe("WHEN TC holders interest payment is executed", function () {
             before(async function () {
-              await mineUpTo(await mocImpl.nextTCInterestPayment());
+              await time.increaseTo(await mocImpl.nextTCInterestPayment());
               tx = await mocImpl.tcHoldersInterestPayment();
             });
             it("THEN a TCInterestPayment event is emitted", async function () {
@@ -104,17 +104,17 @@ const tcHoldersInterestPaymentBehavior = function () {
         });
         describe("WHEN TC holders interest payment is executed", function () {
           before(async function () {
-            await mineUpTo(await mocImpl.nextTCInterestPayment());
+            await time.increaseTo(await mocImpl.nextTCInterestPayment());
             tx = await mocImpl.tcHoldersInterestPayment();
           });
           it("THEN a TCInterestPayment event is emitted", async function () {
             // interestAmount: 0 AC
             await expect(tx).to.emit(mocImpl, "TCInterestPayment").withArgs(0);
           });
-          it("THEN next block to TC interest payment is updated", async function () {
+          it("THEN next time to TC interest payment is updated", async function () {
             assertPrec(
               await mocImpl.nextTCInterestPayment(),
-              (await mocImpl.tcInterestPaymentBlockSpan()).add(tx.blockNumber!),
+              (await mocImpl.tcInterestPaymentTimeSpan()).add(await time.latest()),
             );
           });
         });

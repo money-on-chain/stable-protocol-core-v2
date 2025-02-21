@@ -134,7 +134,7 @@ export const mocFunctionsRC20 = async ({
   mocPeggedTokens,
   priceProviders,
 }): Promise<MoCFunctions> => {
-  const { execFeeParams: execFee } = getNetworkDeployParams(hre).queueParams;
+  const { execCostParams: execFee } = getNetworkDeployParams(hre).queueParams;
   const commonFncs = await mocFunctionsCommons({
     mocImpl,
     mocMultiCollateralGuard,
@@ -145,13 +145,13 @@ export const mocFunctionsRC20 = async ({
   });
   const execWrap = commonFncs.execWrap;
   return {
-    mintTC: execWrap(execFee.tcMintExecFee, mintTC(mocImpl, collateralAsset)),
-    mintTP: execWrap(execFee.tpMintExecFee, mintTP(mocImpl, collateralAsset, mocPeggedTokens)),
-    mintTCandTP: execWrap(execFee.mintTCandTPExecFee, mintTCandTP(mocImpl, collateralAsset, mocPeggedTokens)),
-    swapTPforTP: execWrap(execFee.swapTPforTPExecFee, swapTPforTP(mocImpl, collateralAsset, mocPeggedTokens)),
-    swapTPforTC: execWrap(execFee.swapTPforTCExecFee, swapTPforTC(mocImpl, collateralAsset, mocPeggedTokens)),
+    mintTC: execWrap(execFee.tcMintExecCost, mintTC(mocImpl, collateralAsset)),
+    mintTP: execWrap(execFee.tpMintExecCost, mintTP(mocImpl, collateralAsset, mocPeggedTokens)),
+    mintTCandTP: execWrap(execFee.mintTCandTPExecCost, mintTCandTP(mocImpl, collateralAsset, mocPeggedTokens)),
+    swapTPforTP: execWrap(execFee.swapTPforTPExecCost, swapTPforTP(mocImpl, collateralAsset, mocPeggedTokens)),
+    swapTPforTC: execWrap(execFee.swapTPforTCExecCost, swapTPforTC(mocImpl, collateralAsset, mocPeggedTokens)),
     swapTCforTP: execWrap(
-      execFee.swapTCforTPExecFee,
+      execFee.swapTCforTPExecCost,
       swapTCforTP(mocImpl, collateralAsset, mocCollateralToken, mocPeggedTokens),
     ),
     assetBalanceOf: tBalanceOf(collateralAsset),

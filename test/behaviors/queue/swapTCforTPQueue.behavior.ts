@@ -15,7 +15,6 @@ import {
   finalFixturedDescribe,
   ERRORS,
   noVendor,
-  pEth,
 } from "../../helpers/utils";
 import { MocCACoinbase, MocCARC20, MocQueue, MocRC20 } from "../../../typechain";
 
@@ -35,14 +34,14 @@ const swapTCforTPQueueBehavior = function (setup: BaseSetupFunction) {
   let prevACBalance: Balance;
   const TP_0 = 0;
   const {
-    execFeeParams: { swapTCforTPExecFee },
+    execCostParams: { swapTCforTPExecCost },
   } = getNetworkDeployParams(hre).queueParams;
   describe("Feature: swap Collateral Token for Pegged Token", function () {
     async function baseSetup() {
       ({ mocFunctions, mocContracts } = await loadFixture(setup));
       ({ mocImpl, mocQueue, mocPeggedTokens: tps } = mocContracts);
       ({ alice, bob, deployer: executor } = await getNamedAccounts());
-      assertACResult = mocFunctions.assertACResult(-swapTCforTPExecFee);
+      assertACResult = mocFunctions.assertACResult(-swapTCforTPExecCost);
     }
     describe("GIVEN Alice has 20 TC", function () {
       let queueTx: ContractTransaction;
@@ -63,11 +62,10 @@ const swapTCforTPQueueBehavior = function (setup: BaseSetupFunction) {
             recipient: alice,
             vendor: noVendor,
           };
-          const tcAvailableToRedeem = pEth(100);
-          const tpAvailableToMint = pEth(100);
-          await expect(
-            mocImpl.execSwapTCforTP(swapTCforTPParams, tcAvailableToRedeem, tpAvailableToMint),
-          ).to.be.revertedWithCustomError(mocImpl, ERRORS.ONLY_QUEUE);
+          await expect(mocImpl.execSwapTCforTP(swapTCforTPParams)).to.be.revertedWithCustomError(
+            mocImpl,
+            ERRORS.ONLY_QUEUE,
+          );
         });
       });
       describe("WHEN she registers an Operation to swap 12 TC paying max 10 AC", function () {
@@ -114,7 +112,7 @@ const swapTCforTPQueueBehavior = function (setup: BaseSetupFunction) {
             const mocQueueBalance = await ethersGetBalance(mocQueue.address);
             expect(mocQueueBalance).to.be.equal(0);
             const executorBalanceAfter = await ethersGetBalance(executor);
-            expect(executorBalanceAfter).to.be.equal(swapTCforTPExecFee.add(executorBalanceBefore));
+            expect(executorBalanceAfter).to.be.equal(swapTCforTPExecCost.add(executorBalanceBefore));
           });
         });
         describe("AND Pegged Token has been revaluated leaving the protocol below coverage", function () {

@@ -4,7 +4,7 @@ import { expect } from "chai";
 import { BigNumber, ContractTransaction } from "ethers";
 import { MocCACoinbase, PriceProviderMock } from "../../typechain";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
-import { mineNBlocks, pEth, getNetworkDeployParams, timedDescribe } from "../helpers/utils";
+import { time, pEth, getNetworkDeployParams, timedDescribe } from "../helpers/utils";
 import { assertPrec } from "../helpers/assertHelper";
 import { fixtureDeployedMocCoinbase } from "./../coinbase/fixture";
 
@@ -48,14 +48,14 @@ timedDescribe("Feature: Ema Calculation", function () {
 
   beforeEach(async function () {
     ({ deployer, alice, bob } = await getNamedAccounts());
-    const fixtureDeploy = fixtureDeployedMocCoinbase(peggedAmount, tpParams, true);
+    const fixtureDeploy = fixtureDeployedMocCoinbase(peggedAmount, tpParams, "MocQueueMock");
     mocContracts = await fixtureDeploy();
     mocFunctions = await mocFunctionsCoinbase(mocContracts);
     ({ mocImpl, priceProviders } = mocContracts);
   });
   describe("GIVEN a MocCoinbase implementation deployed with two Pegged Tokens", function () {
     describe("WHEN pegged price changes, but update ema is evaluated before time", function () {
-      it("THEN there is no change, since emaCalculationBlockSpan has not yet passed", async function () {
+      it("THEN there is no change, since emaCalculationTimeSpan has not yet passed", async function () {
         const prevValue = (await mocImpl.tpEma(0)).ema;
         await priceProviders[0].poke(pEth(2));
         expect(await mocImpl.shouldCalculateEma()).to.be.false;
@@ -64,14 +64,14 @@ timedDescribe("Feature: Ema Calculation", function () {
         expect(prevValue).to.be.equal(posValue);
       });
     });
-    describe("WHEN pegged prices has changed, AND emaCalculationBlockSpan blocks has passed", () => {
+    describe("WHEN pegged prices has changed, AND emaCalculationTimeSpan seconds has passed", () => {
       let prevValues: { ema: any }[];
       let assertUpdatedEmas: (tx: ContractTransaction) => void;
       beforeEach(async function () {
         await mocFunctions.mintTC({ from: alice, qTC: 10, qACmax: 15 });
         await mocFunctions.mintTP({ from: alice, qTP: 1 });
         await mocFunctions.mintTP({ from: alice, i: 3, qTP: 1 });
-        await mineNBlocks(coreParams.emaCalculationBlockSpan);
+        await time.increase(coreParams.emaCalculationTimeSpan);
         prevValues = await Promise.all(priceProviders.map((_, i) => mocImpl.tpEma(i)));
         await Promise.all(priceProviders.map(pp => pp.poke(pEth(2))));
         assertUpdatedEmas = async tx => {
@@ -133,7 +133,7 @@ timedDescribe("Feature: Ema Calculation", function () {
       describe("WHEN get ctargemaCA", async () => {
         let ctargemaCA: BigNumber;
         beforeEach(async () => {
-          ctargemaCA = await mocImpl.calcCtargemaCA();
+          ctargemaCA = await mocImpl.getCtargemaCA();
         });
         it("THEN ctargemaCA is equal to 4.61", async () => {
           /*
@@ -154,12 +154,12 @@ timedDescribe("Feature: Ema Calculation", function () {
         */
         beforeEach(async () => {
           await Promise.all([250, 5.33, 925.93, 20.26].map((price, i) => priceProviders[i].poke(pEth(price))));
-          await mineNBlocks(coreParams.emaCalculationBlockSpan);
+          await time.increase(coreParams.emaCalculationTimeSpan);
         });
         describe("WHEN get ctargemaCA", async () => {
           let ctargemaCA: BigNumber;
           beforeEach(async () => {
-            ctargemaCA = await mocImpl.calcCtargemaCA();
+            ctargemaCA = await mocImpl.getCtargemaCA();
           });
           it("THEN ctargemaCA is equal to 4.73", async () => {
             /*

@@ -240,8 +240,6 @@ contract MocCoreExpansion is MocCommons {
      *  and global coverage are not modified.
      *  Reverts if qTP sent are insufficient.
      * @param params_ redeem TC and TP function parameters
-     * @param combinedCglb_ current combined coverage [PREC]
-     * @param combinedCtargemaCA_ combined target coverage adjusted by Ema [PREC]
      * @dev
      *      i_ Pegged Token index
      *      qTC_ amount of Collateral Token to redeem
@@ -256,15 +254,16 @@ contract MocCoreExpansion is MocCommons {
      * @return feeCalcs platform fee detail breakdown
      */
     function redeemTCandTPto(
-        RedeemTCandTPParams memory params_,
-        uint256 combinedCglb_,
-        uint256 combinedCtargemaCA_
+        RedeemTCandTPParams memory params_
     )
         external
         payable
         returns (uint256 qACtoRedeem, uint256 qTPtoRedeem, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        uint256[] memory pACtps = _getPACtps();
+        // emas are updated here
+        (uint256 combinedCglb, uint256 combinedCtargemaCA, uint256[] memory pACtps) = _getMocMultiCollateralGuard()
+            .getCombinedValues(address(this));
+
         uint256 i = _tpi(params_.tp);
         uint256 pACtp = pACtps[i];
         _updateTPtracking(i, pACtp);
@@ -274,8 +273,8 @@ contract MocCoreExpansion is MocCommons {
         uint256 pTCac = _getPTCac(lckAC, nACgain);
         // ctargemaCA and ctargemaTP never should be less than ONE
         // [PREC] = [PREC - PREC] * [PREC - PREC] / [PREC - PREC]
-        uint256 redeemProportion = ((combinedCglb_ - ONE) * (_getCtargemaTP(i, pACtp) - ONE)) /
-            (combinedCtargemaCA_ - ONE);
+        uint256 redeemProportion = ((combinedCglb - ONE) * (_getCtargemaTP(i, pACtp) - ONE)) /
+            (combinedCtargemaCA - ONE);
         // calculate how many TP are needed to redeem TC and not compromise the coverage
         // [N] = [N] * [PREC] * [PREC] / [PREC] * [PREC]
         qTPtoRedeem = (params_.qTC * pACtp * pTCac) / (redeemProportion * PRECISION);
@@ -308,8 +307,6 @@ contract MocCoreExpansion is MocCommons {
      *  received Pegged Token is greater than the Pegged Token sent
      * @dev This function is called by MocCore contract using it's context with delegate call
      * @param params_ swap TP for TP function parameters
-     * @param tpAvailableToMint_ amount of Pegged Token available to mint [N]
-     * @param ctargemaTPRelation_ true if ctargemaTPto > ctargemaTPfrom
      * @dev
      *      iFrom_ owned Pegged Token index
      *      iTo_ target Pegged Token index
@@ -330,19 +327,18 @@ contract MocCoreExpansion is MocCommons {
      *      qFeeTokenVendorMarkup amount of Fee Token needed to pay vendor markup
      */
     function swapTPforTPto(
-        SwapTPforTPParams memory params_,
-        uint256 tpAvailableToMint_,
-        bool ctargemaTPRelation_
+        SwapTPforTPParams memory params_
     )
         external
         payable
         returns (uint256 qACSurcharges, uint256 qTPtoMint, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
         if (params_.tpFrom == params_.tpTo) revert InvalidValue();
+        uint256[] memory pACtps = _getPACtps();
         uint256 iFrom = _tpi(params_.tpFrom);
         uint256 iTo = _tpi(params_.tpTo);
-        uint256 pACtpFrom = _getPACtp(iFrom);
-        uint256 pACtpTo = _getPACtp(iTo);
+        uint256 pACtpFrom = pACtps[iFrom];
+        uint256 pACtpTo = pACtps[iTo];
         _updateTPtracking(iFrom, pACtpFrom);
         _updateTPtracking(iTo, pACtpTo);
         // calculate how many total qAC are redeemed
@@ -353,14 +349,26 @@ contract MocCoreExpansion is MocCommons {
         qTPtoMint = (params_.qTP * pACtpTo) / pACtpFrom;
         if (qTPtoMint < params_.qTPmin || qTPtoMint == 0) revert QtpBelowMinimumRequired(params_.qTPmin, qTPtoMint);
 
+        bool ctargemaTPRelation = _getCtargemaTP(iTo, pACtpTo) > _getCtargemaTP(iFrom, pACtpFrom);
         // if ctargemaTPto > ctargemaTPfrom we need to check coverage
-        if (ctargemaTPRelation_) {
-            (uint256 ctargemaCA, uint256[] memory pACtps) = _updateEmasAndCalcCtargemaCA();
+        if (ctargemaTPRelation) {
+            // emas are updated here
+            (
+                uint256 combinedCglb,
+                uint256 combinedCtargemaCA,
+                uint256 tpAvailableToMint,
+
+            ) = _getMocMultiCollateralGuard().getCombinedAndTP(address(this), params_.tpTo);
+            // evaluates whether or not the system coverage is healthy enough to mint TP
+            // evaluating the multi collateral status, reverts if it's not
+            _evalCombinedCoverage(combinedCglb, combinedCtargemaCA);
+
+            uint256 ctargemaCA = _calcCtargemaCA(pACtps);
             // evaluates whether or not the system coverage is healthy enough to mint TP
             // given the target coverage adjusted by the moving average, reverts if it's not
             _evalCoverage(ctargemaCA, pACtps);
             // evaluates if there are enough TP available to mint, reverts if it's not
-            _evalTPavailableToMint(qTPtoMint, tpAvailableToMint_);
+            _evalTPavailableToMint(qTPtoMint, tpAvailableToMint);
         }
         (qACSurcharges, qFeeTokenTotalNeeded, feeCalcs) = _calcFees(
             params_.sender,
@@ -435,8 +443,6 @@ contract MocCoreExpansion is MocCommons {
      * @notice swap Collateral Token to Pegged Token
      * @dev This function is called by MocCore contract using it's context with delegate call
      * @param params_ swap TC for TP function parameters
-     * @param tcAvailableToRedeem_ amount of Collateral Token available to redeem [N]
-     * @param tpAvailableToMint_ amount of Pegged Token available to mint [N]
      * @dev
      *      i_ Pegged Token index
      *      qTC_ amount of Collateral Token to swap
@@ -455,23 +461,33 @@ contract MocCoreExpansion is MocCommons {
      *      qFeeTokenVendorMarkup amount of Fee Token needed to pay vendor markup
      */
     function swapTCforTPto(
-        SwapTCforTPParams memory params_,
-        uint256 tcAvailableToRedeem_,
-        uint256 tpAvailableToMint_
+        SwapTCforTPParams memory params_
     )
         external
         payable
         returns (uint256 qACSurcharges, uint256 qTPtoMint, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        (uint256 ctargemaCA, uint256[] memory pACtps) = _updateEmasAndCalcCtargemaCA();
+        // emas are updated here
+        (
+            uint256 combinedCglb,
+            uint256 combinedCtargemaCA,
+            uint256 tcAvailableToRedeem,
+            uint256 tpAvailableToMint,
+            uint256[] memory pACtps
+        ) = _getMocMultiCollateralGuard().getCombinedAndTCAndTP(address(this), params_.tp);
+        // evaluates whether or not the system coverage is healthy enough to redeem TC and mint TP
+        // evaluating the multi collateral status, reverts if it's not
+        _evalCombinedCoverage(combinedCglb, combinedCtargemaCA);
+
+        uint256 ctargemaCA = _calcCtargemaCA(pACtps);
         uint256 i = _tpi(params_.tp);
         uint256 pACtp = pACtps[i];
         _updateTPtracking(i, pACtp);
-        // evaluates whether or not the system coverage is healthy enough to redeem TC
+        // evaluates whether or not the system coverage is healthy enough to redeem TC and mint TP
         // given the target coverage adjusted by the moving average, reverts if it's not
         (uint256 lckAC, uint256 nACgain) = _evalCoverage(ctargemaCA, pACtps);
         // evaluates if there are enough Collateral Tokens available to redeem, reverts if there are not
-        _evalTCAvailableToRedeem(params_.qTC, tcAvailableToRedeem_);
+        _evalTCAvailableToRedeem(params_.qTC, tcAvailableToRedeem);
         // calculate how many total qAC are redeemed
         // [N] = [N] * [PREC] / [PREC]
         uint256 qACtotalToRedeem = _mulPrec(params_.qTC, _getPTCac(lckAC, nACgain));
@@ -483,7 +499,7 @@ contract MocCoreExpansion is MocCommons {
         // [N] = ([N] * ([N] - [N]) * [PREC] / [N]) / [PREC]
         qTPtoMint = ((params_.qTC * (_getTotalACavailable(nACgain) - lckAC) * pACtp) / nTCcb) / PRECISION;
         // evaluates if there are enough TP available to mint, reverts if it's not
-        _evalTPavailableToMint(qTPtoMint, tpAvailableToMint_);
+        _evalTPavailableToMint(qTPtoMint, tpAvailableToMint);
         if (qTPtoMint < params_.qTPmin) revert QtpBelowMinimumRequired(params_.qTPmin, qTPtoMint);
 
         (qACSurcharges, qFeeTokenTotalNeeded, feeCalcs) = _calcFees(

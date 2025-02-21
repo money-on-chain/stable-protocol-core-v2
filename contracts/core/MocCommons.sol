@@ -275,8 +275,8 @@ abstract contract MocCommons is MocEma {
 
     /**
      * @notice ask to oracles for flux capacitor settings
-     * @return absolute maximum transaction allowed for a certain number of blocks
-     * @return differential maximum transaction allowed for a certain number of blocks
+     * @return absolute maximum transaction allowed for a certain number of seconds
+     * @return differential maximum transaction allowed for a certain number of seconds
      */
     function _peekFluxCapacitorSettings() internal view returns (uint256, uint256) {
         bytes32 maxAbsoluteOp;
@@ -295,20 +295,20 @@ abstract contract MocCommons is MocEma {
 
     /**
      * @notice returns lineal decay factor
-     * @param blocksAmount_ amount of blocks to ask for the decay
+     * @param timeSpan_ amount of seconds to ask for the decay
      * @return newAbsoluteAccumulator absolute accumulator updated by lineal decay factor [N]
      * @return newDifferentialAccumulator differential accumulator updated by lineal decay factor [N]
      */
     function _calcAccWithDecayFactor(
-        uint256 blocksAmount_
+        uint256 timeSpan_
     ) internal view returns (uint256 newAbsoluteAccumulator, int256 newDifferentialAccumulator) {
         unchecked {
             // [N] = [N] - [N]
-            uint256 blocksElapsed = block.number + blocksAmount_ - lastOperationBlockNumber;
+            uint256 timeElapsed = block.timestamp + timeSpan_ - lastOperationTimeStamp;
             // [PREC] = [N] * [PREC] / [N]
-            uint256 blocksRatio = (blocksElapsed * PRECISION) / decayBlockSpan;
-            if (blocksRatio >= ONE) return (0, 0);
-            uint256 decayFactor = ONE - blocksRatio;
+            uint256 timeRatio = (timeElapsed * PRECISION) / decayTimeSpan;
+            if (timeRatio >= ONE) return (0, 0);
+            uint256 decayFactor = ONE - timeRatio;
             // [N] = [N] * [PREC] / [PREC]
             newAbsoluteAccumulator = (absoluteAccumulator * decayFactor) / PRECISION;
             // [N] = [N] * [PREC] / [PREC]
@@ -344,7 +344,7 @@ abstract contract MocCommons is MocEma {
             // update storage
             absoluteAccumulator = newAbsoluteAccumulator;
             differentialAccumulator = newDifferentialAccumulator;
-            lastOperationBlockNumber = block.number;
+            lastOperationTimeStamp = block.timestamp;
         }
     }
 
@@ -391,10 +391,11 @@ abstract contract MocCommons is MocEma {
 
     /**
      * @notice gets the max amount of AC allowed to operate to mint TP with, restricted by accumulators
+     * @param timeSpan_ amount of seconds to project the decay into the future
      * @return maxQAC minimum regarding maxAbsoluteOperation and maxOperationalDifference
      */
-    function maxQACToMintTP() external view returns (uint256 maxQAC) {
-        (uint256 newAbsoluteAccumulator, int256 newDifferentialAccumulator) = _calcAccWithDecayFactor(1);
+    function maxQACToMintTP(uint256 timeSpan_) external view returns (uint256 maxQAC) {
+        (uint256 newAbsoluteAccumulator, int256 newDifferentialAccumulator) = _calcAccWithDecayFactor(timeSpan_);
         // X = mint amount
         // (AA + X) - |DA + X| <= MODA && X >= 0
         // 1) if DA + X >= 0 ---> AA + X - DA - X <= MODA ---> AA - DA <= MODA
@@ -408,10 +409,11 @@ abstract contract MocCommons is MocEma {
 
     /**
      * @notice gets the max amount of AC allowed to operate to redeem TP with, restricted by accumulators
+     * @param timeSpan_ amount of seconds to project the decay into the future
      * @return maxQAC minimum regarding maxAbsoluteOperation and maxOperationalDifference
      */
-    function maxQACToRedeemTP() external view returns (uint256 maxQAC) {
-        (uint256 newAbsoluteAccumulator, int256 newDifferentialAccumulator) = _calcAccWithDecayFactor(1);
+    function maxQACToRedeemTP(uint256 timeSpan_) external view returns (uint256 maxQAC) {
+        (uint256 newAbsoluteAccumulator, int256 newDifferentialAccumulator) = _calcAccWithDecayFactor(timeSpan_);
         // X = redeem amount
         // (AA + X) - |DA - X| <= MODA && X >= 0
         // 1) if DA - X < 0 ---> AA + X + DA - X <= MODA ---> AA + DA <= MODA

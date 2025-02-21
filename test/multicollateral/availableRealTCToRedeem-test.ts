@@ -50,17 +50,17 @@ timedDescribe("Feature: multicollateral real TC available to redeem", function (
 
       verifyCoverage = async () => {
         const [
-          { cglob: bucket0LocalCglb },
-          { cglob: bucket1LocalCglb },
+          bucket0LocalCglb,
+          bucket1LocalCglb,
           bucket0CtargemaCA,
           bucket1CtargemaCA,
           combinedCglb,
           combinedCtargemaCA,
         ] = await Promise.all([
-          bucket0.mocImpl.getCglbAndLckAC(),
-          bucket1.mocImpl.getCglbAndLckAC(),
-          bucket0.mocImpl.calcCtargemaCA(),
-          bucket1.mocImpl.calcCtargemaCA(),
+          bucket0.mocImpl.getCglb(),
+          bucket1.mocImpl.getCglb(),
+          bucket0.mocImpl.getCtargemaCA(),
+          bucket1.mocImpl.getCtargemaCA(),
           mocMultiCollateralGuard.getCombinedCglb(),
           mocMultiCollateralGuard.getCombinedCtargemaCA(),
         ]);

@@ -19,6 +19,17 @@ contract MocQueue is MocQueueExecFees {
     error NotMocBucket();
     error NotMocMultiCollateralGuard();
 
+    // ------- Errors Strings -------
+    string private constant LOW_COVERAGE = "Low coverage";
+    string private constant INSUFFICIENT_AC_SENT = "Insufficient qac sent";
+    string private constant INSUFFICIENT_TP_SENT = "Insufficient tp sent";
+    string private constant INSUFFICIENT_TC_TO_REDEEM = "Insufficient tc to redeem";
+    string private constant INSUFFICIENT_TP_TO_MINT = "Insufficient tp to mint";
+    string private constant AC_BELOW_MINIMUM = "qAC below minimum required";
+    string private constant TC_BELOW_MINIMUM = "qTc below minimum required";
+    string private constant TP_BELOW_MINIMUM = "qTp below minimum required";
+    string private constant FLUX_CAPACITOR = "Max flux capacitor operation reached";
+
     // ------- Events -------
     event OperationError(uint256 operId_, bytes4 errorCode_, string msg_);
     event UnhandledError(uint256 operId_, bytes reason_);
@@ -177,6 +188,9 @@ contract MocQueue is MocQueueExecFees {
 
     // min amount of blocks the Operation should wait in the Queue before execution
     uint256 public minOperWaitingBlk;
+    // max amount of blocks the Operation should wait in the Queue. Even if there is no price update
+    // it can be executed after this amount of blocks
+    uint256 public maxOperWaitingBlk;
 
     // ------- Modifiers -------
     /// @notice functions with this modifier can be called only by MocMultiCollateralGuard contract
@@ -203,11 +217,14 @@ contract MocQueue is MocQueueExecFees {
         address pauser_,
         MocMultiCollateralGuard mocMultiCollateralGuard_,
         uint256 minOperWaitingBlk_,
-        InitializeMocQueueExecFeesParams calldata mocQueueExecFeesParams_
+        uint256 maxOperWaitingBlk_,
+        InitializeMocQueueExecCostsParams calldata mocQueueExecCostsParams_
     ) external initializer {
+        if (minOperWaitingBlk_ > maxOperWaitingBlk_) revert InvalidValue();
         __MocUpgradable_init(governor_, pauser_);
-        __MocQueueExecFees_init(mocQueueExecFeesParams_);
+        __MocQueueExecFees_init(mocQueueExecCostsParams_);
         minOperWaitingBlk = minOperWaitingBlk_;
+        maxOperWaitingBlk = maxOperWaitingBlk_;
         mocMultiCollateralGuard = mocMultiCollateralGuard_;
     }
 
@@ -485,106 +502,69 @@ contract MocQueue is MocQueueExecFees {
             // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
             bytes4 errorSelector = bytes4(returnData);
             if (errorSelector == MocCommons.InsufficientQacSent.selector) {
-                emit OperationError(operId_, errorSelector, "Insufficient qac sent");
+                emit OperationError(operId_, errorSelector, INSUFFICIENT_AC_SENT);
             } else if (errorSelector == MocBaseBucket.LowCoverage.selector) {
-                emit OperationError(operId_, errorSelector, "Low coverage");
+                emit OperationError(operId_, errorSelector, LOW_COVERAGE);
             } else emit UnhandledError(operId_, returnData);
 
             // On a failed Operation, we unlock user funds
             bucket_.unlockACInPending(params.sender, params.qACmax);
         }
-        // we delete the operation params
-        delete operationsMintTC[operId_];
     }
 
     /**
      * @notice Executes redeem TC handling any error
      * @param bucket_ bucket that is intended to operate
      * @param operId_ operation id
-     * @param normFactors_ array of normalization factors [PREC]
      *
      * May emit {TCRedeemed, OperationError, UnhandledError} events
      */
-    function _executeRedeemTC(MocOperations bucket_, uint256 operId_, uint256[] memory normFactors_) internal virtual {
+    function _executeRedeemTC(MocOperations bucket_, uint256 operId_) internal virtual {
         MocCore.RedeemTCParams memory params = operationsRedeemTC[operId_];
-        MocMultiCollateralGuard mocGuard = mocMultiCollateralGuard;
-        bool unlockFunds = false;
-        if (mocGuard.evalCoverage(normFactors_) == false) {
-            unlockFunds = true;
-            emit OperationError(operId_, MocBaseBucket.LowCoverage.selector, "Low coverage");
-        } else {
-            uint256 tcAvailableToRedeem = mocGuard.calcRealTCAvailableToRedeem(bucket_, normFactors_);
-            try bucket_.execRedeemTC(params, tcAvailableToRedeem) returns (
-                uint256 _qACRedeemed,
-                uint256,
-                MocCore.FeeCalcs memory _feeCalcs
-            ) {
-                _onDeferredTCRedeemed(operId_, params, _qACRedeemed, _feeCalcs);
-            } catch (bytes memory returnData) {
-                unlockFunds = true;
-                // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
-                bytes4 errorSelector = bytes4(returnData);
-                if (errorSelector == MocCommons.InsufficientTCtoRedeem.selector) {
-                    emit OperationError(operId_, errorSelector, "Insufficient tc to redeem");
-                } else if (errorSelector == MocCommons.QacBelowMinimumRequired.selector) {
-                    emit OperationError(operId_, errorSelector, "qAC below minimum required");
-                } else if (errorSelector == MocBaseBucket.LowCoverage.selector) {
-                    emit OperationError(operId_, errorSelector, "Low coverage");
-                } else emit UnhandledError(operId_, returnData);
-            }
-        }
-        if (unlockFunds) {
+        try bucket_.execRedeemTC(params) returns (uint256 _qACRedeemed, uint256, MocCore.FeeCalcs memory _feeCalcs) {
+            _onDeferredTCRedeemed(operId_, params, _qACRedeemed, _feeCalcs);
+        } catch (bytes memory returnData) {
+            // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
+            bytes4 errorSelector = bytes4(returnData);
+            if (errorSelector == MocCommons.InsufficientTCtoRedeem.selector) {
+                emit OperationError(operId_, errorSelector, INSUFFICIENT_TC_TO_REDEEM);
+            } else if (errorSelector == MocCommons.QacBelowMinimumRequired.selector) {
+                emit OperationError(operId_, errorSelector, AC_BELOW_MINIMUM);
+            } else if (errorSelector == MocBaseBucket.LowCoverage.selector) {
+                emit OperationError(operId_, errorSelector, LOW_COVERAGE);
+            } else emit UnhandledError(operId_, returnData);
+
             // On a failed Operation, we unlock user funds
             bucket_.unlockTCInPending(params.sender, params.qTC);
         }
-        // we delete the operation params
-        delete operationsRedeemTC[operId_];
     }
 
     /**
      * @notice Executes mint TP handling any error
      * @param bucket_ bucket that is intended to operate
      * @param operId_ operation id
-     * @param normFactors_ array of normalization factors [PREC]
      *
      * May emit {TPMinted, OperationError, UnhandledError} events
      */
-    function _executeMintTP(MocOperations bucket_, uint256 operId_, uint256[] memory normFactors_) internal virtual {
+    function _executeMintTP(MocOperations bucket_, uint256 operId_) internal virtual {
         MocCore.MintTPParams memory params = operationsMintTP[operId_];
-        MocMultiCollateralGuard mocGuard = mocMultiCollateralGuard;
-        bool unlockFunds = false;
-        if (mocGuard.evalCoverage(normFactors_) == false) {
-            unlockFunds = true;
-            emit OperationError(operId_, MocBaseBucket.LowCoverage.selector, "Low coverage");
-        } else {
-            uint256 realTPAvailableToMint = mocGuard.getRealTPAvailableToMint(bucket_, params.tp);
-            try bucket_.execMintTP(params, realTPAvailableToMint) returns (
-                uint256 _qACtotalNeeded,
-                uint256,
-                MocCore.FeeCalcs memory _feeCalcs
-            ) {
-                _onDeferredTPMinted(operId_, params, _qACtotalNeeded, _feeCalcs);
-            } catch (bytes memory returnData) {
-                unlockFunds = true;
-                // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
-                bytes4 errorSelector = bytes4(returnData);
-                if (errorSelector == MocCommons.MaxFluxCapacitorOperationReached.selector) {
-                    emit OperationError(operId_, errorSelector, "Max flux capacitor operation reached");
-                } else if (errorSelector == MocCommons.InsufficientTPtoMint.selector) {
-                    emit OperationError(operId_, errorSelector, "Insufficient tp to mint");
-                } else if (errorSelector == MocCommons.InsufficientQacSent.selector) {
-                    emit OperationError(operId_, errorSelector, "Insufficient qac sent");
-                } else if (errorSelector == MocBaseBucket.LowCoverage.selector) {
-                    emit OperationError(operId_, errorSelector, "Low coverage");
-                } else emit UnhandledError(operId_, returnData);
-            }
-        }
-        if (unlockFunds) {
-            // On a failed Operation, we unlock user funds
+        try bucket_.execMintTP(params) returns (uint256 _qACtotalNeeded, uint256, MocCore.FeeCalcs memory _feeCalcs) {
+            _onDeferredTPMinted(operId_, params, _qACtotalNeeded, _feeCalcs);
+        } catch (bytes memory returnData) {
+            // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
+            bytes4 errorSelector = bytes4(returnData);
+            if (errorSelector == MocCommons.MaxFluxCapacitorOperationReached.selector) {
+                emit OperationError(operId_, errorSelector, FLUX_CAPACITOR);
+            } else if (errorSelector == MocCommons.InsufficientTPtoMint.selector) {
+                emit OperationError(operId_, errorSelector, INSUFFICIENT_TP_TO_MINT);
+            } else if (errorSelector == MocCommons.InsufficientQacSent.selector) {
+                emit OperationError(operId_, errorSelector, INSUFFICIENT_AC_SENT);
+            } else if (errorSelector == MocBaseBucket.LowCoverage.selector) {
+                emit OperationError(operId_, errorSelector, LOW_COVERAGE);
+            } else emit UnhandledError(operId_, returnData);
+
             bucket_.unlockACInPending(params.sender, params.qACmax);
         }
-        // we delete the operation params
-        delete operationsMintTP[operId_];
     }
 
     /**
@@ -602,18 +582,16 @@ contract MocQueue is MocQueueExecFees {
             // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
             bytes4 errorSelector = bytes4(returnData);
             if (errorSelector == MocCommons.MaxFluxCapacitorOperationReached.selector) {
-                emit OperationError(operId_, errorSelector, "Max flux capacitor operation reached");
+                emit OperationError(operId_, errorSelector, FLUX_CAPACITOR);
             } else if (errorSelector == MocCommons.QacBelowMinimumRequired.selector) {
-                emit OperationError(operId_, errorSelector, "qAC below minimum required");
+                emit OperationError(operId_, errorSelector, AC_BELOW_MINIMUM);
             } else if (errorSelector == MocBaseBucket.LowCoverage.selector) {
-                emit OperationError(operId_, errorSelector, "Low coverage");
+                emit OperationError(operId_, errorSelector, LOW_COVERAGE);
             } else emit UnhandledError(operId_, returnData);
 
             // On a failed Operation, we unlock user funds
             bucket_.unlockTPInPending(params.sender, IERC20Upgradeable(params.tp), params.qTP);
         }
-        // we delete the operation params
-        delete operationsRedeemTP[operId_];
     }
 
     /**
@@ -636,38 +614,28 @@ contract MocQueue is MocQueueExecFees {
             // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
             bytes4 errorSelector = bytes4(returnData);
             if (errorSelector == MocCommons.MaxFluxCapacitorOperationReached.selector) {
-                emit OperationError(operId_, errorSelector, "Max flux capacitor operation reached");
+                emit OperationError(operId_, errorSelector, FLUX_CAPACITOR);
             } else if (errorSelector == MocCommons.InsufficientQacSent.selector) {
-                emit OperationError(operId_, errorSelector, "Insufficient qac sent");
+                emit OperationError(operId_, errorSelector, INSUFFICIENT_AC_SENT);
             } else if (errorSelector == MocBaseBucket.LowCoverage.selector) {
-                emit OperationError(operId_, errorSelector, "Low coverage");
+                emit OperationError(operId_, errorSelector, LOW_COVERAGE);
             } else emit UnhandledError(operId_, returnData);
 
             // On a failed Operation, we unlock user funds
             bucket_.unlockACInPending(params.sender, params.qACmax);
         }
-        // we delete the operation params
-        delete operationsMintTCandTP[operId_];
     }
 
     /**
      * @notice Executes redeem TC and TP handling any error
      * @param bucket_ bucket that is intended to operate
      * @param operId_ operation id
-     * @param normFactors_ array of normalization factors [PREC]
      *
      * May emit {TCandTPRedeemed, OperationError, UnhandledError} events
      */
-    function _executeRedeemTCandTP(
-        MocOperations bucket_,
-        uint256 operId_,
-        uint256[] memory normFactors_
-    ) internal virtual {
+    function _executeRedeemTCandTP(MocOperations bucket_, uint256 operId_) internal virtual {
         MocCore.RedeemTCandTPParams memory params = operationsRedeemTCandTP[operId_];
-        MocMultiCollateralGuard mocGuard = mocMultiCollateralGuard;
-        uint256 combinedCglb = mocGuard.calcCombinedCglb(normFactors_);
-        uint256 combinedCtargemaCA = mocGuard.calcCombinedCtargemaCA(normFactors_);
-        try bucket_.execRedeemTCandTP(params, combinedCglb, combinedCtargemaCA) returns (
+        try bucket_.execRedeemTCandTP(params) returns (
             uint256 _qACRedeemed,
             uint256 _qTPRedeemed,
             uint256,
@@ -678,78 +646,58 @@ contract MocQueue is MocQueueExecFees {
             // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
             bytes4 errorSelector = bytes4(returnData);
             if (errorSelector == MocCommons.MaxFluxCapacitorOperationReached.selector) {
-                emit OperationError(operId_, errorSelector, "Max flux capacitor operation reached");
+                emit OperationError(operId_, errorSelector, FLUX_CAPACITOR);
             } else if (errorSelector == MocCommons.InsufficientQtpSent.selector) {
-                emit OperationError(operId_, errorSelector, "Insufficient tp sent");
+                emit OperationError(operId_, errorSelector, INSUFFICIENT_TP_SENT);
             } else if (errorSelector == MocCommons.QacBelowMinimumRequired.selector) {
-                emit OperationError(operId_, errorSelector, "qAC below minimum required");
+                emit OperationError(operId_, errorSelector, AC_BELOW_MINIMUM);
             } else if (errorSelector == MocBaseBucket.LowCoverage.selector) {
-                emit OperationError(operId_, errorSelector, "Low coverage");
+                emit OperationError(operId_, errorSelector, LOW_COVERAGE);
             } else emit UnhandledError(operId_, returnData);
 
             // On a failed Operation, we unlock user funds
             bucket_.unlockTPInPending(params.sender, IERC20Upgradeable(params.tp), params.qTP);
             bucket_.unlockTCInPending(params.sender, params.qTC);
         }
-        // we delete the operation params
-        delete operationsRedeemTCandTP[operId_];
     }
 
     /**
      * @notice Executes swap TC for TP handling any error
      * @param bucket_ bucket that is intended to operate
      * @param operId_ operation id
-     * @param normFactors_ array of normalization factors [PREC]
      *
      * May emit {TCforTPSwapped, OperationError, UnhandledError} events
      */
-    function _executeSwapTCforTP(
-        MocOperations bucket_,
-        uint256 operId_,
-        uint256[] memory normFactors_
-    ) internal virtual {
+    function _executeSwapTCforTP(MocOperations bucket_, uint256 operId_) internal virtual {
         MocCore.SwapTCforTPParams memory params = operationsSwapTCforTP[operId_];
-        MocMultiCollateralGuard mocGuard = mocMultiCollateralGuard;
-        bool unlockFunds = false;
-        if (mocGuard.evalCoverage(normFactors_) == false) {
-            unlockFunds = true;
-            emit OperationError(operId_, MocBaseBucket.LowCoverage.selector, "Low coverage");
-        } else {
-            uint256 realTCAvailableToRedeem = mocGuard.calcRealTCAvailableToRedeem(bucket_, normFactors_);
-            uint256 realTPAvailableToMint = mocGuard.getRealTPAvailableToMint(bucket_, params.tp);
-            try bucket_.execSwapTCforTP(params, realTCAvailableToRedeem, realTPAvailableToMint) returns (
-                uint256,
-                uint256 qTPMinted,
-                uint256,
-                MocCore.FeeCalcs memory feeCalcs
-            ) {
-                _onDeferredTCforTPSwapped(operId_, params, qTPMinted, feeCalcs);
-            } catch (bytes memory returnData) {
-                unlockFunds = true;
-                // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
-                bytes4 errorSelector = bytes4(returnData);
-                if (errorSelector == MocCommons.MaxFluxCapacitorOperationReached.selector) {
-                    emit OperationError(operId_, errorSelector, "Max flux capacitor operation reached");
-                } else if (errorSelector == MocCommons.InsufficientTCtoRedeem.selector) {
-                    emit OperationError(operId_, errorSelector, "Insufficient tc to redeem");
-                } else if (errorSelector == MocCommons.InsufficientTPtoMint.selector) {
-                    emit OperationError(operId_, errorSelector, "Insufficient tp to mint");
-                } else if (errorSelector == MocCommons.InsufficientQacSent.selector) {
-                    emit OperationError(operId_, errorSelector, "Insufficient qac sent");
-                } else if (errorSelector == MocCommons.QtpBelowMinimumRequired.selector) {
-                    emit OperationError(operId_, errorSelector, "qTp below minimum required");
-                } else if (errorSelector == MocBaseBucket.LowCoverage.selector) {
-                    emit OperationError(operId_, errorSelector, "Low coverage");
-                } else emit UnhandledError(operId_, returnData);
-            }
-        }
-        if (unlockFunds) {
+        try bucket_.execSwapTCforTP(params) returns (
+            uint256,
+            uint256 qTPMinted,
+            uint256,
+            MocCore.FeeCalcs memory feeCalcs
+        ) {
+            _onDeferredTCforTPSwapped(operId_, params, qTPMinted, feeCalcs);
+        } catch (bytes memory returnData) {
+            // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
+            bytes4 errorSelector = bytes4(returnData);
+            if (errorSelector == MocCommons.MaxFluxCapacitorOperationReached.selector) {
+                emit OperationError(operId_, errorSelector, FLUX_CAPACITOR);
+            } else if (errorSelector == MocCommons.InsufficientTCtoRedeem.selector) {
+                emit OperationError(operId_, errorSelector, INSUFFICIENT_TC_TO_REDEEM);
+            } else if (errorSelector == MocCommons.InsufficientTPtoMint.selector) {
+                emit OperationError(operId_, errorSelector, INSUFFICIENT_TP_TO_MINT);
+            } else if (errorSelector == MocCommons.InsufficientQacSent.selector) {
+                emit OperationError(operId_, errorSelector, INSUFFICIENT_AC_SENT);
+            } else if (errorSelector == MocCommons.QtpBelowMinimumRequired.selector) {
+                emit OperationError(operId_, errorSelector, TP_BELOW_MINIMUM);
+            } else if (errorSelector == MocBaseBucket.LowCoverage.selector) {
+                emit OperationError(operId_, errorSelector, LOW_COVERAGE);
+            } else emit UnhandledError(operId_, returnData);
+
             // On a failed Operation, we unlock user funds
             bucket_.unlockTCInPending(params.sender, params.qTC);
             bucket_.unlockACInPending(params.sender, params.qACmax);
         }
-        // we delete the operation params
-        delete operationsSwapTCforTP[operId_];
     }
 
     /**
@@ -772,75 +720,54 @@ contract MocQueue is MocQueueExecFees {
             // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
             bytes4 errorSelector = bytes4(returnData);
             if (errorSelector == MocCommons.MaxFluxCapacitorOperationReached.selector) {
-                emit OperationError(operId_, errorSelector, "Max flux capacitor operation reached");
+                emit OperationError(operId_, errorSelector, FLUX_CAPACITOR);
             } else if (errorSelector == MocCommons.InsufficientQacSent.selector) {
-                emit OperationError(operId_, errorSelector, "Insufficient qac sent");
+                emit OperationError(operId_, errorSelector, INSUFFICIENT_AC_SENT);
             } else if (errorSelector == MocCommons.QtcBelowMinimumRequired.selector) {
-                emit OperationError(operId_, errorSelector, "qTc below minimum required");
+                emit OperationError(operId_, errorSelector, TC_BELOW_MINIMUM);
             } else if (errorSelector == MocBaseBucket.LowCoverage.selector) {
-                emit OperationError(operId_, errorSelector, "Low coverage");
+                emit OperationError(operId_, errorSelector, LOW_COVERAGE);
             } else emit UnhandledError(operId_, returnData);
 
             // On a failed Operation, we unlock user funds
             bucket_.unlockTPInPending(params.sender, IERC20Upgradeable(params.tp), params.qTP);
             bucket_.unlockACInPending(params.sender, params.qACmax);
         }
-        // we delete the operation params
-        delete operationsSwapTPforTC[operId_];
     }
 
     /**
      * @notice Executes swap TP for TP handling any error
      * @param bucket_ bucket that is intended to operate
      * @param operId_ operation id
-     * @param normFactors_ array of normalization factors [PREC]
      *
      * May emit {TPforTPSwapped, OperationError, UnhandledError} events
      */
-    function _executeSwapTPforTP(
-        MocOperations bucket_,
-        uint256 operId_,
-        uint256[] memory normFactors_
-    ) internal virtual {
+    function _executeSwapTPforTP(MocOperations bucket_, uint256 operId_) internal virtual {
         MocCore.SwapTPforTPParams memory params = operationsSwapTPforTP[operId_];
-        MocMultiCollateralGuard mocGuard = mocMultiCollateralGuard;
-        bool unlockFunds = false;
-        // we need to check coverage because target TP is weaker and combined ctargemaCA will increase
-        bool ctargemaTPRelation = bucket_.calcCtargemaTP(params.tpTo) > bucket_.calcCtargemaTP(params.tpFrom);
-        if (ctargemaTPRelation && !mocGuard.evalCoverage(normFactors_)) {
-            unlockFunds = true;
-            emit OperationError(operId_, MocBaseBucket.LowCoverage.selector, "Low coverage");
-        } else {
-            uint256 realTPAvailableToMint = mocGuard.getRealTPAvailableToMint(bucket_, params.tpTo);
-            try bucket_.execSwapTPforTP(params, realTPAvailableToMint, ctargemaTPRelation) returns (
-                uint256,
-                uint256 qTPMinted,
-                uint256,
-                MocCore.FeeCalcs memory feeCalcs
-            ) {
-                _onDeferredTPforTPSwapped(operId_, params, qTPMinted, feeCalcs);
-            } catch (bytes memory returnData) {
-                unlockFunds = true;
-                // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
-                bytes4 errorSelector = bytes4(returnData);
-                if (errorSelector == MocCommons.InsufficientTPtoMint.selector) {
-                    emit OperationError(operId_, errorSelector, "Insufficient tp to mint");
-                } else if (errorSelector == MocCommons.InsufficientQacSent.selector) {
-                    emit OperationError(operId_, errorSelector, "Insufficient qac sent");
-                } else if (errorSelector == MocCommons.QtpBelowMinimumRequired.selector) {
-                    emit OperationError(operId_, errorSelector, "qTp below minimum required");
-                } else if (errorSelector == MocBaseBucket.LowCoverage.selector) {
-                    emit OperationError(operId_, errorSelector, "Low coverage");
-                } else emit UnhandledError(operId_, returnData);
-            }
-        }
-        if (unlockFunds) {
+        try bucket_.execSwapTPforTP(params) returns (
+            uint256,
+            uint256 qTPMinted,
+            uint256,
+            MocCore.FeeCalcs memory feeCalcs
+        ) {
+            _onDeferredTPforTPSwapped(operId_, params, qTPMinted, feeCalcs);
+        } catch (bytes memory returnData) {
+            // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
+            bytes4 errorSelector = bytes4(returnData);
+            if (errorSelector == MocCommons.InsufficientTPtoMint.selector) {
+                emit OperationError(operId_, errorSelector, INSUFFICIENT_TP_TO_MINT);
+            } else if (errorSelector == MocCommons.InsufficientQacSent.selector) {
+                emit OperationError(operId_, errorSelector, INSUFFICIENT_AC_SENT);
+            } else if (errorSelector == MocCommons.QtpBelowMinimumRequired.selector) {
+                emit OperationError(operId_, errorSelector, TP_BELOW_MINIMUM);
+            } else if (errorSelector == MocBaseBucket.LowCoverage.selector) {
+                emit OperationError(operId_, errorSelector, LOW_COVERAGE);
+            } else emit UnhandledError(operId_, returnData);
+
             // On a failed Operation, we unlock user funds
             bucket_.unlockTPInPending(params.sender, IERC20Upgradeable(params.tpFrom), params.qTP);
             bucket_.unlockACInPending(params.sender, params.qACmax);
         }
-        // we delete the operation params
-        delete operationsSwapTPforTP[operId_];
     }
 
     /**
@@ -850,42 +777,36 @@ contract MocQueue is MocQueueExecFees {
      * @param operId_ Id of the Operation to be executed
      * @param operType_ type of the Operation to be executed
      * @param bucket_ bucket that is intended to operate
-     * @param normFactors_ array of normalization factors [PREC]
-     * @return executionFee execution fees corresponding to this Operation
      */
-    function _executeOper(
-        uint256 operId_,
-        OperType operType_,
-        MocOperations bucket_,
-        uint256[] memory normFactors_
-    ) internal returns (uint256 executionFee) {
+    //solhint-disable-next-line code-complexity
+    function _executeOper(uint256 operId_, OperType operType_, MocOperations bucket_) internal {
         if (operType_ == OperType.mintTC) {
             _executeMintTC(bucket_, operId_);
-            executionFee = execFee[OperType.mintTC];
+            delete operationsMintTC[operId_];
         } else if (operType_ == OperType.redeemTC) {
-            _executeRedeemTC(bucket_, operId_, normFactors_);
-            executionFee = execFee[OperType.redeemTC];
+            _executeRedeemTC(bucket_, operId_);
+            delete operationsRedeemTC[operId_];
         } else if (operType_ == OperType.mintTP) {
-            _executeMintTP(bucket_, operId_, normFactors_);
-            executionFee = execFee[OperType.mintTP];
+            _executeMintTP(bucket_, operId_);
+            delete operationsMintTP[operId_];
         } else if (operType_ == OperType.redeemTP) {
             _executeRedeemTP(bucket_, operId_);
-            executionFee = execFee[OperType.redeemTP];
+            delete operationsRedeemTP[operId_];
         } else if (operType_ == OperType.mintTCandTP) {
             _executeMintTCandTP(bucket_, operId_);
-            executionFee = execFee[OperType.mintTCandTP];
+            delete operationsMintTCandTP[operId_];
         } else if (operType_ == OperType.redeemTCandTP) {
-            _executeRedeemTCandTP(bucket_, operId_, normFactors_);
-            executionFee = execFee[OperType.redeemTCandTP];
+            _executeRedeemTCandTP(bucket_, operId_);
+            delete operationsRedeemTCandTP[operId_];
         } else if (operType_ == OperType.swapTCforTP) {
-            _executeSwapTCforTP(bucket_, operId_, normFactors_);
-            executionFee = execFee[OperType.swapTCforTP];
+            _executeSwapTCforTP(bucket_, operId_);
+            delete operationsSwapTCforTP[operId_];
         } else if (operType_ == OperType.swapTPforTC) {
             _executeSwapTPforTC(bucket_, operId_);
-            executionFee = execFee[OperType.swapTPforTC];
+            delete operationsSwapTPforTC[operId_];
         } else if (operType_ == OperType.swapTPforTP) {
-            _executeSwapTPforTP(bucket_, operId_, normFactors_);
-            executionFee = execFee[OperType.swapTPforTP];
+            _executeSwapTPforTP(bucket_, operId_);
+            delete operationsSwapTPforTP[operId_];
         }
     }
 
@@ -896,22 +817,30 @@ contract MocQueue is MocQueueExecFees {
      * @dev does not revert on Operation failure, throws Process and Error
      * events according to the Oper type and result
      * @param executor_ executor address
-     * @param normFactors_ array of normalization factors [PREC]
      * @param maxOperPerBatch_ max amount of operations allowed to be executed
+     * @param blocksSinceLastPublication_ amount of blocks since last price publication
      * @return totalExecutionFee total amount of execution fee to be sent to the execution fee recipient
      * @return totalOperExecuted total amount of operations executed
      */
     function execute(
         address executor_,
-        uint256[] calldata normFactors_,
-        uint256 maxOperPerBatch_
+        uint256 maxOperPerBatch_,
+        uint256 blocksSinceLastPublication_
     ) external onlyMocMultiCollateralGuard returns (uint256 totalExecutionFee, uint256 totalOperExecuted) {
         uint256 operId = firstOperId;
         uint256 lastOperId;
         uint256 limitBlk;
+        uint256 blockToExecute;
         unchecked {
             lastOperId = Math.min(operIdCount, operId + maxOperPerBatch_);
-            limitBlk = block.number - minOperWaitingBlk;
+            if (blocksSinceLastPublication_ >= maxOperWaitingBlk) {
+                blockToExecute = maxOperWaitingBlk;
+            } else {
+                // when maxOperWaitingBlk < blocksSinceLastPublication_, this max is not necessary to calculate
+                // because maxOperWaitingBlk is always > minOperWaitingBlk by parameter
+                blockToExecute = Math.max(minOperWaitingBlk, blocksSinceLastPublication_);
+            }
+            limitBlk = block.number - blockToExecute;
         }
         MocOperations bucket = mocOperations;
         // loop through all pending Operations
@@ -920,16 +849,17 @@ contract MocQueue is MocQueueExecFees {
             // If current Operation has not met the waiting block criteria, we end the loop
             if (operInfo.queuedBlk > limitBlk) break;
 
-            uint256 executionFee = _executeOper(operId, operInfo.operType, bucket, normFactors_);
+            _executeOper(operId, operInfo.operType, bucket);
             emit OperationExecuted(executor_, operId);
             delete opersInfo[operId];
-            operId = unchecked_inc(operId);
             unchecked {
-                totalExecutionFee += executionFee;
+                operId = operId + 1;
+                totalExecutionFee += execCost[operInfo.operType];
             }
         }
         unchecked {
             totalOperExecuted = operId - firstOperId;
+            totalExecutionFee = totalExecutionFee * _getBaseFee();
         }
         // Define new reference to queue beginning
         firstOperId = operId;
@@ -941,8 +871,7 @@ contract MocQueue is MocQueueExecFees {
      */
     function queueMintTC(
         MocCore.MintTCParams calldata params
-    ) external payable notPaused onlyMocBucket returns (uint256 operId) {
-        _transferExecFee(execFee[OperType.mintTC]);
+    ) external notPaused onlyMocBucket returns (uint256 operId) {
         operId = operIdCount;
         opersInfo[operId] = OperInfo(OperType.mintTC, uint248(block.number));
         operationsMintTC[operId] = params;
@@ -956,8 +885,7 @@ contract MocQueue is MocQueueExecFees {
      */
     function queueRedeemTC(
         MocCore.RedeemTCParams calldata params
-    ) external payable notPaused onlyMocBucket returns (uint256 operId) {
-        _transferExecFee(execFee[OperType.redeemTC]);
+    ) external notPaused onlyMocBucket returns (uint256 operId) {
         operId = operIdCount;
         opersInfo[operId] = OperInfo(OperType.redeemTC, uint248(block.number));
         operationsRedeemTC[operId] = params;
@@ -971,8 +899,7 @@ contract MocQueue is MocQueueExecFees {
      */
     function queueMintTP(
         MocCore.MintTPParams calldata params
-    ) external payable notPaused onlyMocBucket returns (uint256 operId) {
-        _transferExecFee(execFee[OperType.mintTP]);
+    ) external notPaused onlyMocBucket returns (uint256 operId) {
         operId = operIdCount;
         opersInfo[operId] = OperInfo(OperType.mintTP, uint248(block.number));
         operationsMintTP[operId] = params;
@@ -986,8 +913,7 @@ contract MocQueue is MocQueueExecFees {
      */
     function queueRedeemTP(
         MocCore.RedeemTPParams calldata params
-    ) external payable notPaused onlyMocBucket returns (uint256 operId) {
-        _transferExecFee(execFee[OperType.redeemTP]);
+    ) external notPaused onlyMocBucket returns (uint256 operId) {
         operId = operIdCount;
         opersInfo[operId] = OperInfo(OperType.redeemTP, uint248(block.number));
         operationsRedeemTP[operId] = params;
@@ -1001,8 +927,7 @@ contract MocQueue is MocQueueExecFees {
      */
     function queueMintTCandTP(
         MocCore.MintTCandTPParams calldata params
-    ) external payable notPaused onlyMocBucket returns (uint256 operId) {
-        _transferExecFee(execFee[OperType.mintTCandTP]);
+    ) external notPaused onlyMocBucket returns (uint256 operId) {
         operId = operIdCount;
         opersInfo[operId] = OperInfo(OperType.mintTCandTP, uint248(block.number));
         operationsMintTCandTP[operId] = params;
@@ -1016,8 +941,7 @@ contract MocQueue is MocQueueExecFees {
      */
     function queueRedeemTCandTP(
         MocCore.RedeemTCandTPParams calldata params
-    ) external payable notPaused onlyMocBucket returns (uint256 operId) {
-        _transferExecFee(execFee[OperType.redeemTCandTP]);
+    ) external notPaused onlyMocBucket returns (uint256 operId) {
         operId = operIdCount;
         opersInfo[operId] = OperInfo(OperType.redeemTCandTP, uint248(block.number));
         operationsRedeemTCandTP[operId] = params;
@@ -1031,8 +955,7 @@ contract MocQueue is MocQueueExecFees {
      */
     function queueSwapTCforTP(
         MocCore.SwapTCforTPParams calldata params
-    ) external payable notPaused onlyMocBucket returns (uint256 operId) {
-        _transferExecFee(execFee[OperType.swapTCforTP]);
+    ) external notPaused onlyMocBucket returns (uint256 operId) {
         operId = operIdCount;
         opersInfo[operId] = OperInfo(OperType.swapTCforTP, uint248(block.number));
         operationsSwapTCforTP[operId] = params;
@@ -1046,8 +969,7 @@ contract MocQueue is MocQueueExecFees {
      */
     function queueSwapTPforTC(
         MocCore.SwapTPforTCParams calldata params
-    ) external payable notPaused onlyMocBucket returns (uint256 operId) {
-        _transferExecFee(execFee[OperType.swapTPforTC]);
+    ) external notPaused onlyMocBucket returns (uint256 operId) {
         operId = operIdCount;
         opersInfo[operId] = OperInfo(OperType.swapTPforTC, uint248(block.number));
         operationsSwapTPforTC[operId] = params;
@@ -1061,8 +983,7 @@ contract MocQueue is MocQueueExecFees {
      */
     function queueSwapTPforTP(
         MocCore.SwapTPforTPParams calldata params
-    ) external payable notPaused onlyMocBucket returns (uint256 operId) {
-        _transferExecFee(execFee[OperType.swapTPforTP]);
+    ) external notPaused onlyMocBucket returns (uint256 operId) {
         operId = operIdCount;
         opersInfo[operId] = OperInfo(OperType.swapTPforTP, uint248(block.number));
         operationsSwapTPforTP[operId] = params;
@@ -1094,7 +1015,18 @@ contract MocQueue is MocQueueExecFees {
      * queue before it can be executed
      */
     function setMinOperWaitingBlk(uint256 minOperWaitingBlk_) external onlyAuthorizedChanger {
+        if (minOperWaitingBlk_ > maxOperWaitingBlk) revert InvalidValue();
         minOperWaitingBlk = minOperWaitingBlk_;
+    }
+
+    /**
+     * @notice sets Moc Queue maximum operation waiting blocks
+     * @param maxOperWaitingBlk_ max amount of blocks the Operation should wait in the Queue.
+     * Even if there is no price update it can be executed after this amount of blocks
+     */
+    function setMaxOperWaitingBlk(uint256 maxOperWaitingBlk_) external onlyAuthorizedChanger {
+        if (minOperWaitingBlk > maxOperWaitingBlk_) revert InvalidValue();
+        maxOperWaitingBlk = maxOperWaitingBlk_;
     }
 
     /**

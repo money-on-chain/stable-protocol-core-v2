@@ -154,10 +154,10 @@ export const mocFunctionsCommons = async ({
 }) => {
   const execWrapFnc = execWrap(mocMultiCollateralGuard);
   return {
-    redeemTC: execWrapFnc(execFee.tcRedeemExecFee, redeemTC(mocImpl, mocCollateralToken)),
-    redeemTP: execWrapFnc(execFee.tpRedeemExecFee, redeemTP(mocImpl, mocPeggedTokens)),
+    redeemTC: execWrapFnc(execFee.tcRedeemExecCost, redeemTC(mocImpl, mocCollateralToken)),
+    redeemTP: execWrapFnc(execFee.tpRedeemExecCost, redeemTP(mocImpl, mocPeggedTokens)),
     redeemTCandTP: execWrapFnc(
-      execFee.redeemTCandTPExecFee,
+      execFee.redeemTCandTPExecCost,
       redeemTCandTP(mocImpl, mocCollateralToken, mocPeggedTokens),
     ),
     liqRedeemTP: liqRedeemTP(mocImpl, mocPeggedTokens),

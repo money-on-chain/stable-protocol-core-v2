@@ -9,7 +9,7 @@ import {
   CONSTANTS,
   ERRORS,
   expectEventFor,
-  mineUpTo,
+  time,
   pEth,
   getNetworkDeployParams,
   finalFixturedDescribe,
@@ -32,7 +32,7 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
   const {
     mocAddresses: { mocFeeFlowAddress },
     queueParams: {
-      execFeeParams: { tcRedeemExecFee },
+      execCostParams: { tcRedeemExecCost },
     },
   } = getNetworkDeployParams(hre);
 
@@ -42,7 +42,7 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
       ({ mocImpl } = mocContracts);
       ({ alice, bob, vendor } = await getNamedAccounts());
       expectEvent = expectEventFor(mocContracts, "TCRedeemed");
-      assertACResult = mocFunctions.assertACResult(-tcRedeemExecFee);
+      assertACResult = mocFunctions.assertACResult(-tcRedeemExecCost);
     }
     describe("GIVEN alice has 300 TC", function () {
       async function collateralizedProtocolSetup() {
@@ -441,7 +441,7 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
             */
             before(async function () {
               await loadFixture(devaluatedTCSetup);
-              await mineUpTo(await mocImpl.nextEmaCalculation());
+              await time.increaseTo(await mocImpl.nextEmaCalculation());
               await mocImpl.updateEmas();
             });
             it("THEN there are 226.71 TC available to redeem", async function () {
@@ -494,7 +494,7 @@ const redeemTCBehavior = function (setup: BaseSetupFunction) {
               */
               before(async function () {
                 await loadFixture(revaluatedTCTo100);
-                await mineUpTo(await mocImpl.nextEmaCalculation());
+                await time.increaseTo(await mocImpl.nextEmaCalculation());
                 await mocImpl.updateEmas();
               });
               it("THEN there are 201.57 TC available to redeem", async function () {

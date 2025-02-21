@@ -4,13 +4,15 @@ pragma solidity 0.8.20;
 import { IChangeContract } from "../../interfaces/IChangeContract.sol";
 import { MocRC20 } from "../../tokens/MocRC20.sol";
 import { MocOperations, MocMultiCollateralGuard, MocQueue } from "../../multiCollateral/MocMultiCollateralGuard.sol";
+import { MocHelper } from "../../utils/MocHelper.sol";
+import { BucketParams } from "../../multiCollateral/MocMultiCollateralBase.sol";
 
 /**
  * @title AddBucketChangerTemplate
  * @notice This contract is a ChangeContract intended to be used with Moc Aeropulus
  * governance system. It allows the addition of a new Bucket to a multi-collateral MOC V2 solution
  */
-contract AddBucketChangerTemplate is IChangeContract {
+contract AddBucketChangerTemplate is IChangeContract, MocHelper {
     bytes32 private constant MINTER_ROLE = keccak256("MINTER_ROLE");
     bytes32 private constant BURNER_ROLE = keccak256("BURNER_ROLE");
     bytes32 private constant DEFAULT_ADMIN_ROLE = 0x00;
@@ -23,18 +25,33 @@ contract AddBucketChangerTemplate is IChangeContract {
 
     MocOperations public immutable bucket;
     MocMultiCollateralGuard public immutable mocMultiCollateralGuard;
+    BucketParams internal bucketParams;
 
     /**
      * @notice Constructor
      * @param mocMultiCollateralGuard_ Address of the multi collateral guard for this bucket to be added
      * @param bucket_ Address of the bucket to be added
      */
-    constructor(MocMultiCollateralGuard mocMultiCollateralGuard_, MocOperations bucket_) {
+    constructor(
+        MocMultiCollateralGuard mocMultiCollateralGuard_,
+        MocOperations bucket_,
+        BucketParams memory bucketParams_
+    ) {
         mocMultiCollateralGuard = mocMultiCollateralGuard_;
         bucket = bucket_;
+        bucketParams = bucketParams_;
 
+        // validate bucket parameters. Reverts if something is wrong
+        validateParameters(bucket);
         // validate changer conditions. Reverts if something is wrong
         validateChanger(mocMultiCollateralGuard_, bucket_);
+    }
+
+    /**
+     * @notice Returns the bucket Params configurations that's going to be added
+     */
+    function getBucketParams() external view returns (BucketParams memory) {
+        return bucketParams;
     }
 
     /**
@@ -43,6 +60,8 @@ contract AddBucketChangerTemplate is IChangeContract {
      * because it is not its responsibility in the current architecture
      */
     function execute() external {
+        // validate bucket parameters. Reverts if something is wrong
+        validateParameters(bucket);
         // validate changer conditions. Reverts if something is wrong
         validateChanger(mocMultiCollateralGuard, bucket);
 
@@ -53,12 +72,9 @@ contract AddBucketChangerTemplate is IChangeContract {
             tpi.grantRole(BURNER_ROLE, address(bucket));
         }
 
-        mocMultiCollateralGuard.addBucket(bucket);
-        MocOperations baseBucket = mocMultiCollateralGuard.buckets(0);
-        // temporarily switch pausers to be able to unpause
-        MocQueue(bucket.mocQueue()).setPauser(address(this));
+        mocMultiCollateralGuard.addBucket(bucket, bucketParams);
+        // unpause the new bucket
         MocQueue(bucket.mocQueue()).unpause();
-        MocQueue(bucket.mocQueue()).setPauser(baseBucket.pauser());
     }
 
     /**
@@ -90,5 +106,19 @@ contract AddBucketChangerTemplate is IChangeContract {
             (, bool exists) = baseBucket.peggedTokenIndex(address(tpi));
             if (!exists) revert TpNotInBaseBucket(address(tpi));
         }
+    }
+
+    function validateParameters(MocOperations bucket_) public {
+        if (bucket_.protThrld() <= ONE) revert InvalidValue();
+        _checkLessThanOne(bucket_.feeRetainer());
+        _checkLessThanOne(bucket_.tcMintFee());
+        _checkLessThanOne(bucket_.tcRedeemFee());
+        _checkLessThanOne(bucket_.swapTPforTPFee());
+        _checkLessThanOne(bucket_.swapTPforTCFee());
+        _checkLessThanOne(bucket_.swapTCforTPFee());
+        _checkLessThanOne(bucket_.redeemTCandTPFee());
+        _checkLessThanOne(bucket_.mintTCandTPFee());
+        _checkLessThanOne(bucket_.feeTokenPct());
+        _checkLessThanOne(bucket_.successFee() + bucket_.appreciationFactor());
     }
 }

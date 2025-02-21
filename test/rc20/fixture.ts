@@ -39,7 +39,11 @@ export type MoCRC20Contracts = {
 };
 
 export const fixtureDeployedMocRC20 = memoizee(
-  (amountPegTokens: number, tpParams?: any, useMockQueue?: boolean): (() => Promise<MoCRC20Contracts>) => {
+  (
+    amountPegTokens: number,
+    tpParams?: any,
+    queueContract?: "MocQueue" | "MocQueueMock" | "MocQueueBasefeeMock",
+  ): (() => Promise<MoCRC20Contracts>) => {
     return deployments.createFixture(async ({ ethers }) => {
       await deployments.fixture();
       const signer = ethers.provider.getSigner();
@@ -68,9 +72,10 @@ export const fixtureDeployedMocRC20 = memoizee(
 
       const { alice, bob, charlie, vendor } = await getNamedAccounts();
 
-      if (useMockQueue) {
+      // MocQueueBasefeeMock is the default Queue for testing environments
+      if (queueContract && queueContract != "MocQueueBasefeeMock") {
         mocQueue = await deployMocQueue({
-          contractName: "MocQueueMock",
+          contractName: queueContract,
           mocMultiCollateralGuardAddress: deployedMocMultiCollateralGuard.address,
         });
         await Promise.all([mocImpl.setMocQueue(mocQueue.address), mocQueue.registerBucket(mocImpl.address)]);

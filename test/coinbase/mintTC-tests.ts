@@ -23,7 +23,7 @@ import { fixtureDeployedMocCoinbase } from "./fixture";
 timedDescribe("Feature: MocCoinbase mint TC", function () {
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock", function () {
     beforeEach(async function () {
-      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, true);
+      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, "MocQueueMock");
       this.mocContracts = await fixtureDeploy();
       this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
     });
@@ -39,7 +39,7 @@ timedDescribe("Feature: MocCoinbase mint TC", function () {
     let feeRecipient: Address;
     beforeEach(async function () {
       ({ deployer, otherUser: feeRecipient } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, false);
+      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, "MocQueueBasefeeMock");
       this.mocContracts = await fixtureDeploy();
       this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
       mocFunctions = this.mocFunctions;
@@ -78,7 +78,7 @@ timedDescribe("Feature: MocCoinbase mint TC", function () {
           // non payable contract registers mintTC operation
           const data = mocImpl.interface.encodeFunctionData("mintTC", [pEth(1), deployer, noVendor]);
           await nonPayable.forward(mocImpl.address, data, {
-            value: (await mocQueue.execFee(OperType.mintTC)).add(qACSent),
+            value: (await mocQueue.execCost(OperType.mintTC)).add(qACSent),
           });
         });
         describe("AND execution is evaluated", () => {

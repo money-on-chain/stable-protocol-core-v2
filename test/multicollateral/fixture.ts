@@ -16,9 +16,9 @@ import {
   MocCARC20__factory,
   MocCACoinbase,
   MocCACoinbase__factory,
-  MocTC__factory,
+  MocRC20__factory,
 } from "../../typechain";
-import { deployAndAddPeggedTokens, deployBucket, pEth, tpParams } from "../helpers/utils";
+import { CONSTANTS, deployAndAddPeggedTokens, deployBucket, pEth, tpParams } from "../helpers/utils";
 
 export const fixtureDeployedMulticollateral = async (
   amountPegTokens: number,
@@ -106,7 +106,7 @@ export const fixtureDeployedMulticollateral = async (
   mocBucketContracts.push({
     mocImpl: mocCARC20,
     mocQueue: MocQueue__factory.connect(await mocCARC20.mocQueue(), signer),
-    mocCollateralToken: MocTC__factory.connect(await mocCARC20.tcToken(), signer),
+    mocCollateralToken: MocRC20__factory.connect(await mocCARC20.tcToken(), signer),
     priceProviders: fillPriceProviders(mocPeggedTokens, mocCARC20PriceProviders),
     collateralAsset: acToken,
   });
@@ -114,12 +114,22 @@ export const fixtureDeployedMulticollateral = async (
   mocBucketContracts.push({
     mocImpl: mocCACoinbase,
     mocQueue: MocQueue__factory.connect(await mocCACoinbase.mocQueue(), signer),
-    mocCollateralToken: MocTC__factory.connect(await mocCACoinbase.tcToken(), signer),
+    mocCollateralToken: MocRC20__factory.connect(await mocCACoinbase.tcToken(), signer),
     priceProviders: fillPriceProviders(peggedTokensToAdd, mocCACoinbasePriceProviders),
   });
 
+  // use same liquidation params for all the buckets
+  const liqParams = {
+    acCoinbasePriceProvider: await mocMultiCollateralGuard.acCoinbasePriceProvider(mocCARC20.address),
+    maxACtoSwapProvider: await mocMultiCollateralGuard.maxACtoSwapProvider(mocCARC20.address),
+    rtcThrld: await mocMultiCollateralGuard.rtcThrld(mocCARC20.address),
+    microLiquidationThrld: await mocMultiCollateralGuard.microLiquidationThrld(mocCARC20.address),
+    penaltyRate: await mocMultiCollateralGuard.penaltyRate(mocCARC20.address),
+    swapFee: [CONSTANTS.SWAP_FEE],
+  };
+
   // add MoC Coinbase bucket to the MultiCollateralGuard
-  await mocMultiCollateralGuard.addBucket(mocCACoinbase.address);
+  await mocMultiCollateralGuard.addBucket(mocCACoinbase.address, liqParams);
   // Assign RRC20 mocMultiCollateralGuard to coinbase bucket, as by default, deployment uses it's own
   await mocBucketContracts[1].mocQueue.setMocMultiCollateralGuard(mocMultiCollateralGuard.address);
 
@@ -155,8 +165,10 @@ export const fixtureDeployedMulticollateral = async (
       mocCollateralToken: tcToken,
     });
 
-    // add new MoC bucket to the MultiCollateralGuard
-    await mocMultiCollateralGuard.addBucket(mocCARC20.address);
+    // one swapFee param for each existent bucket
+    liqParams.swapFee.push(CONSTANTS.SWAP_FEE),
+      // add new MoC bucket to the MultiCollateralGuard
+      await mocMultiCollateralGuard.addBucket(mocCARC20.address, liqParams);
   }
 
   // initialize vendor with 10% markup
@@ -202,6 +214,10 @@ const bucket2TPsToAddCase1 = [
 ];
 
 export function fixtureCase1() {
+  return fixtureDeployedMulticollateral(3, tpParams, 1, [bucket1TPsToAddCase1, bucket2TPsToAddCase1]);
+}
+
+export function fixtureLiquidation() {
   return fixtureDeployedMulticollateral(3, tpParams, 1, [bucket1TPsToAddCase1, bucket2TPsToAddCase1]);
 }
 

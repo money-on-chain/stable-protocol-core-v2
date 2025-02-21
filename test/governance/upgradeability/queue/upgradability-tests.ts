@@ -66,8 +66,8 @@ timedDescribe("Feature: MocQueue Upgradeability UUPS", () => {
 
         // This method returns the sum of and "old" state variable (protThrld) and the newVariable
         const newAndOldVariable = await mocQueueAsQueueMock.getCustomMockValue();
-        const { tcMintExecFee } = getNetworkDeployParams(hre).queueParams.execFeeParams;
-        expect(newAndOldVariable).to.be.equal(tcMintExecFee.add(42));
+        const { tcMintExecCost } = getNetworkDeployParams(hre).queueParams.execCostParams;
+        expect(newAndOldVariable).to.be.equal(tcMintExecCost.add(42));
       });
     });
   });

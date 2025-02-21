@@ -34,7 +34,7 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
   const {
     mocAddresses: { mocFeeFlowAddress },
     queueParams: {
-      execFeeParams: { mintTCandTPExecFee },
+      execCostParams: { mintTCandTPExecCost },
     },
   } = getNetworkDeployParams(hre);
 
@@ -44,7 +44,7 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
       ({ mocImpl } = mocContracts);
       ({ alice, bob, vendor } = await getNamedAccounts());
       expectEvent = expectEventFor(mocContracts, "TCandTPMinted");
-      assertACResult = mocFunctions.assertACResult(mintTCandTPExecFee);
+      assertACResult = mocFunctions.assertACResult(mintTCandTPExecCost);
       tps = mocContracts.mocPeggedTokens.map((it: any) => it.address);
     }
     describe("GIVEN the protocol is empty", function () {
@@ -154,7 +154,7 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
           tx = await mocFunctions.mintTCandTP({ from: alice, qTP: 2350, qACmax: "59.847198641765704576" });
         });
         it("THEN coverage is still above ctargemaCA", async function () {
-          expect(await mocImpl.getCglb()).to.be.greaterThanOrEqual(await mocImpl.calcCtargemaCA());
+          expect(await mocImpl.getCglb()).to.be.greaterThanOrEqual(await mocImpl.getCtargemaCA());
         });
         it("THEN coverage decrease to 28.68", async function () {
           assertPrec("28.685582480149542967", await mocImpl.getCglb());
@@ -558,7 +558,7 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
         before(async function () {
           await loadFixture(aliceHasTCAndTPSetup);
           // assert coverage is above ctargemaCA before the operation
-          expect(await mocImpl.getCglb()).to.be.greaterThanOrEqual(await mocImpl.calcCtargemaCA());
+          expect(await mocImpl.getCglb()).to.be.greaterThanOrEqual(await mocImpl.getCtargemaCA());
           const qACmax = 300000000000;
           const qTP = 10000000000000;
           tx = await mocFunctions.mintTCandTP({ from: alice, qTP, qACmax });
@@ -566,7 +566,7 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
         it("THEN coverage is still above ctargemaCA", async function () {
           // coverage = 5.541407341472665393
           // ctargemaCA = 5.541407281644972646
-          expect(await mocImpl.getCglb()).to.be.greaterThanOrEqual(await mocImpl.calcCtargemaCA());
+          expect(await mocImpl.getCglb()).to.be.greaterThanOrEqual(await mocImpl.getCtargemaCA());
         });
         it("THEN 193251373687.02 TC are minted", async function () {
           // i: 0
@@ -598,13 +598,13 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
         before(async function () {
           await loadFixture(aliceHasTCAndTPSetup);
           // assert coverage is above ctargemaCA before the operation
-          expect(await mocImpl.getCglb()).to.be.greaterThanOrEqual(await mocImpl.calcCtargemaCA());
+          expect(await mocImpl.getCglb()).to.be.greaterThanOrEqual(await mocImpl.getCtargemaCA());
           tx = await mocFunctions.mintTCandTP({ i: TP_4, from: alice, qTP: 100000 });
         });
         it("THEN coverage is still above ctargemaCA", async function () {
           // coverage = 6.379258890823178313
           // ctargemaCA = 6.246299316815355490
-          expect(await mocImpl.getCglb()).to.be.greaterThanOrEqual(await mocImpl.calcCtargemaCA());
+          expect(await mocImpl.getCglb()).to.be.greaterThanOrEqual(await mocImpl.getCtargemaCA());
         });
         it("THEN 100000 TC are minted", async function () {
           // i: 4
@@ -636,13 +636,13 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
         before(async function () {
           await loadFixture(aliceHasTCAndTPSetup);
           // assert coverage is above ctargemaCA before the operation
-          expect(await mocImpl.getCglb()).to.be.greaterThanOrEqual(await mocImpl.calcCtargemaCA());
+          expect(await mocImpl.getCglb()).to.be.greaterThanOrEqual(await mocImpl.getCtargemaCA());
           tx = await mocFunctions.mintTCandTP({ i: TP_1, from: alice, qTP: 1000000 });
         });
         it("THEN coverage is still above ctargemaCA", async function () {
           // coverage = 4.180746774609996417
           // ctargemaCA = 4.167388026775473153
-          expect(await mocImpl.getCglb()).to.be.greaterThanOrEqual(await mocImpl.calcCtargemaCA());
+          expect(await mocImpl.getCglb()).to.be.greaterThanOrEqual(await mocImpl.getCtargemaCA());
         });
         it("THEN 603174.60 TC are minted", async function () {
           // i: 1

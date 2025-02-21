@@ -7,8 +7,11 @@
         "solidity", "markdown"
     ],
     "cSpell.words": [
+        "basefee",
         "oper",
         "PREC",
+        "Rebalance",
+        "rebalancing",
         "struct",
         "Structs",
         "Thrld"

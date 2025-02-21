@@ -10,7 +10,7 @@ describeConditional("Feature: MocCoinbase gas estimation", function () {
     const { tpAmount } = simParams();
     describe(`AND ${tpAmount} Pegged Tokens`, function () {
       beforeEach(async function () {
-        const fixtureDeploy = fixtureDeployedMocCoinbase(tpAmount, undefined, true);
+        const fixtureDeploy = fixtureDeployedMocCoinbase(tpAmount, undefined, "MocQueueMock");
         this.mocContracts = await fixtureDeploy();
         this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
       });

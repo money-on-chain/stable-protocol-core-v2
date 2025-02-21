@@ -28,34 +28,34 @@ export type DeployParameters = {
     protThrld: BigNumber;
     // liquidation coverage threshold [PREC]
     liqThrld: BigNumber;
-    // amount of blocks to wait for next ema calculation
-    emaCalculationBlockSpan: number;
+    // amount of time to wait for next ema calculation
+    emaCalculationTimeSpan: number;
     // pct of the gain because Pegged Tokens devaluation that is transferred in Collateral Asset to Moc Fee Flow during the settlement [PREC]
     successFee: BigNumber;
     // pct of the gain because Pegged Tokens devaluation that is returned in Pegged Tokens to appreciation beneficiary during the settlement [PREC]
     appreciationFactor: BigNumber;
     // pct interest charged to TC holders on the total collateral in the protocol [PREC]
     tcInterestRate: BigNumber;
-    // amount of blocks to wait for next TC interest payment
-    tcInterestPaymentBlockSpan: number;
-    // number of blocks that have to elapse for the linear decay factor to be 0
-    decayBlockSpan: number;
+    // amount of time to wait for next TC interest payment
+    tcInterestPaymentTimeSpan: number;
+    // amount of time that have to elapse for the linear decay factor to be 0
+    decayTimeSpan: number;
     // max amount of gas forwarded on AC transfer(only for coinbase flavor)
     transferMaxGas?: number;
     // RC20 only. If false, operation's recipient field must be msg.sender or the tx will revert
     allowDifferentRecipient?: boolean;
   };
   settlementParams: {
-    // number of blocks between settlements
-    bes: number;
+    // time between settlements
+    settlementTimeSpan: number;
   };
   feeParams: {
     // pct retain on fees to be re-injected as Collateral, while paying fees with AC [PREC]
     feeRetainer: BigNumber;
     // additional fee pct applied on mint Collateral Tokens operations [PREC]
-    mintFee: BigNumber;
+    tcMintFee: BigNumber;
     // additional fee pct applied on redeem Collateral Tokens operations [PREC]
-    redeemFee: BigNumber;
+    tcRedeemFee: BigNumber;
     // additional fee pct applied on swap a Pegged Token for another Pegged Token [PREC]
     swapTPforTPFee: BigNumber;
     // additional fee pct applied on swap a Pegged Token for Collateral Token [PREC]
@@ -109,19 +109,48 @@ export type DeployParameters = {
   queueParams: {
     // min amount of blocks the Operation should wait in the Queue before execution
     minOperWaitingBlk: number;
+    // max amount of blocks the Operation should wait in the Queue. Even if there is no price update
+    // it can be executed after this amount of blocks
+    maxOperWaitingBlk: number;
     // max amount of Operations that can be executed on a single batch
     maxOperPerBatch: number;
-    execFeeParams: {
-      tpMintExecFee: BigNumber;
-      tpRedeemExecFee: BigNumber;
-      tcMintExecFee: BigNumber;
-      tcRedeemExecFee: BigNumber;
-      swapTPforTPExecFee: BigNumber;
-      swapTPforTCExecFee: BigNumber;
-      swapTCforTPExecFee: BigNumber;
-      redeemTCandTPExecFee: BigNumber;
-      mintTCandTPExecFee: BigNumber;
+    // switches the way that price providers trigger the queue execution using the last publication block
+    // false: use the minimum, so operations enqueued before the oldest price are executed. New operations
+    //  have to wait until all the prices are updated
+    // true: use the maximum, so operations enqueued before the newest price are executed. New operations
+    //  have to wait until only one price is updated
+    useMaxLastPublicationBlock: boolean;
+    execCostParams: {
+      tpMintExecCost: BigNumber;
+      tpRedeemExecCost: BigNumber;
+      tcMintExecCost: BigNumber;
+      tcRedeemExecCost: BigNumber;
+      swapTPforTPExecCost: BigNumber;
+      swapTPforTCExecCost: BigNumber;
+      swapTCforTPExecCost: BigNumber;
+      redeemTCandTPExecCost: BigNumber;
+      mintTCandTPExecCost: BigNumber;
     };
+  };
+  liquidationParams: {
+    // exchange to swap AC tokens on multiCollateral rebalance
+    swapRouterAddress: Address;
+    // coinbase RC20 wrapper. Used to swap coinbase on the exchange on multiCollateral rebalance
+    coinbaseRC20WrapperAddress: Address;
+    // coinbase micro liquidation execution fee. Paid from the micro liquidated bucket to the executor
+    microLiquidationExecCost: BigNumber;
+    // bucket AC to coinbase price provider
+    acCoinbasePriceProviderAddress: Address;
+    // peek the max amount of AC that can be rebalanced on a single operation
+    maxACtoSwapProviderAddress: Address;
+    // target coverage to reach during a micro liquidation [PREC]
+    rtcThrld: BigNumber;
+    // thrld_ to trigger the micro liquidation [PREC]
+    microLiquidationThrld: BigNumber;
+    // additional pct of AC sent to the target bucket during a micro liquidation [PREC]
+    penaltyRate: BigNumber;
+    // coinbase liquidation execution fee. Paid from the liquidated bucket to the executor
+    liquidationExecCost: BigNumber;
   };
   // gas limit applied for each tx during deployment
   // Hardhat gas limit config cannot be used because we are using ethers.js library. https://github.com/NomicFoundation/hardhat/pull/2406

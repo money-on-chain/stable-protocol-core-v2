@@ -27,7 +27,7 @@ timedDescribe("Feature: MocCoinbase gas attack", function () {
     let redeemTCViaFallback: () => Promise<ContractTransaction>;
     before(async () => {
       ({ deployer } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, false);
+      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, "MocQueueBasefeeMock");
       const mocContracts = await fixtureDeploy();
       mocFunctions = await mocFunctionsCoinbase(mocContracts);
       ({ mocImpl, mocQueue, mocCollateralToken, mocMultiCollateralGuard } = mocContracts);
@@ -39,11 +39,11 @@ timedDescribe("Feature: MocCoinbase gas attack", function () {
       // fallback contract sends TC approval to Moc
       const data = mocCollateralToken.interface.encodeFunctionData("approve", [mocImpl.address, pEth(10)]);
       await fallback.forward(mocCollateralToken.address, data);
-      const redeemTCExecFee = await mocQueue.execFee(OperType.redeemTC);
+      const redeemTCExecCost = await mocQueue.execCost(OperType.redeemTC);
       redeemTCViaFallback = () => {
         // fallback contract registers redeemTC operation
         const data = mocImpl.interface.encodeFunctionData("redeemTC", [pEth(1), 0, fallback.address, noVendor]);
-        return fallback.forward(mocImpl.address, data, { value: redeemTCExecFee });
+        return fallback.forward(mocImpl.address, data, { value: redeemTCExecCost });
       };
       // register one redeemTC operation
       await redeemTCViaFallback();

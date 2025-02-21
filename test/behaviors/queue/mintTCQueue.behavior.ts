@@ -29,14 +29,14 @@ const mintTCQueueBehavior = function () {
   let prevACBalance: Balance;
   const TP_0 = 0;
   const {
-    execFeeParams: { tcMintExecFee },
+    execCostParams: { tcMintExecCost },
   } = getNetworkDeployParams(hre).queueParams;
   describe("Feature: mint Collateral Token", function () {
     beforeEach(async function () {
       mocFunctions = this.mocFunctions;
       ({ mocImpl, mocQueue } = this.mocContracts);
       ({ deployer, alice } = await getNamedAccounts());
-      assertACResult = mocFunctions.assertACResult(-tcMintExecFee);
+      assertACResult = mocFunctions.assertACResult(-tcMintExecCost);
     });
     describe("WHEN an user tries to execute a mint TC operation without the queue", function () {
       it("THEN tx reverts only MocQueue can execute operations", async function () {
@@ -92,7 +92,7 @@ const mintTCQueueBehavior = function () {
           const mocQueueBalance = await ethersGetBalance(mocQueue.address);
           expect(mocQueueBalance).to.be.equal(0);
           const executorBalanceAfter = await ethersGetBalance(deployer);
-          expect(executorBalanceAfter).to.be.equal(tcMintExecFee.add(executorBalanceBefore));
+          expect(executorBalanceAfter).to.be.equal(tcMintExecCost.add(executorBalanceBefore));
         });
       });
     });

@@ -21,9 +21,9 @@ import "hardhat-storage-layout-diff";
 dotenvConfig({ path: resolve(__dirname, "./.env") });
 
 const PCT_BASE = BigNumber.from((1e18).toString());
-const DAY_BLOCK_SPAN = 2880;
-const WEEK_BLOCK_SPAN = DAY_BLOCK_SPAN * 7;
-const MONTH_BLOCK_SPAN = DAY_BLOCK_SPAN * 30;
+const DAY_TIME_SPAN = 24 * 60 * 60;
+const WEEK_TIME_SPAN = DAY_TIME_SPAN * 7;
+const MONTH_TIME_SPAN = DAY_TIME_SPAN * 30;
 
 declare module "hardhat/types/config" {
   export interface HardhatNetworkUserConfig {
@@ -81,22 +81,22 @@ const baseDeployParams = {
   coreParams: {
     protThrld: PCT_BASE.mul(2), // 2
     liqThrld: PCT_BASE.mul(104).div(100), // 1.04
-    emaCalculationBlockSpan: DAY_BLOCK_SPAN,
+    emaCalculationTimeSpan: DAY_TIME_SPAN,
     successFee: PCT_BASE.mul(10).div(100), // 10%
     appreciationFactor: PCT_BASE.mul(50).div(100), // 50%
     tcInterestRate: PCT_BASE.mul(5).div(100000), // 0.005% : weekly 0.0025 / 365 * 7
-    tcInterestPaymentBlockSpan: WEEK_BLOCK_SPAN,
-    decayBlockSpan: DAY_BLOCK_SPAN,
+    tcInterestPaymentTimeSpan: WEEK_TIME_SPAN,
+    decayTimeSpan: DAY_TIME_SPAN,
     transferMaxGas: 3000,
     allowDifferentRecipient: true,
   },
   settlementParams: {
-    bes: MONTH_BLOCK_SPAN,
+    settlementTimeSpan: MONTH_TIME_SPAN,
   },
   feeParams: {
     feeRetainer: PCT_BASE.mul(0), // 0%
-    mintFee: PCT_BASE.mul(5).div(100), // 5%
-    redeemFee: PCT_BASE.mul(5).div(100), // 5%
+    tcMintFee: PCT_BASE.mul(5).div(100), // 5%
+    tcRedeemFee: PCT_BASE.mul(5).div(100), // 5%
     swapTPforTPFee: PCT_BASE.mul(1).div(100), // 1%
     swapTPforTCFee: PCT_BASE.mul(1).div(100), // 1%
     swapTCforTPFee: PCT_BASE.mul(1).div(100), // 1%
@@ -123,18 +123,31 @@ const baseDeployParams = {
   },
   queueParams: {
     minOperWaitingBlk: 1,
+    maxOperWaitingBlk: 2,
     maxOperPerBatch: 15,
-    execFeeParams: {
-      tcMintExecFee: BigNumber.from("1000000"),
-      tcRedeemExecFee: BigNumber.from("1000001"),
-      tpMintExecFee: BigNumber.from("1000002"),
-      tpRedeemExecFee: BigNumber.from("1000003"),
-      mintTCandTPExecFee: BigNumber.from("2000000"),
-      redeemTCandTPExecFee: BigNumber.from("2000001"),
-      swapTPforTPExecFee: BigNumber.from("2000002"),
-      swapTPforTCExecFee: BigNumber.from("1000003"),
-      swapTCforTPExecFee: BigNumber.from("1000004"),
+    useMaxLastPublicationBlock: true,
+    execCostParams: {
+      tcMintExecCost: BigNumber.from("1000000"),
+      tcRedeemExecCost: BigNumber.from("1000001"),
+      tpMintExecCost: BigNumber.from("1000002"),
+      tpRedeemExecCost: BigNumber.from("1000003"),
+      mintTCandTPExecCost: BigNumber.from("2000000"),
+      redeemTCandTPExecCost: BigNumber.from("2000001"),
+      swapTPforTPExecCost: BigNumber.from("2000002"),
+      swapTPforTCExecCost: BigNumber.from("1000003"),
+      swapTCforTPExecCost: BigNumber.from("1000004"),
     },
+  },
+  liquidationParams: {
+    swapRouterAddress: "",
+    coinbaseRC20WrapperAddress: "",
+    microLiquidationExecCost: PCT_BASE.div(100), // 0.01 ether
+    liquidationExecCost: PCT_BASE.div(10), // 0.1 ether
+    acCoinbasePriceProviderAddress: "",
+    maxACtoSwapProviderAddress: "",
+    rtcThrld: PCT_BASE.mul(18).div(10), // 1.8
+    microLiquidationThrld: PCT_BASE.mul(13).div(10), // 1.3
+    penaltyRate: PCT_BASE.mul(7).div(1000), // 0.7%
   },
   gasLimit: 30000000, // high value to avoid coverage issue. https://github.com/NomicFoundation/hardhat/issues/3121
 };
@@ -172,6 +185,7 @@ const config: HardhatUserConfig = {
     charlie: 4,
     vendor: 5,
     pauser: 6,
+    executor: 7,
   },
   networks: {
     hardhat: {
@@ -258,13 +272,13 @@ const config: HardhatUserConfig = {
     path: "./docs",
     clear: false,
     runOnCompile: false,
-    except: ["^contracts/echidna/", "^contracts/mocks/"],
+    except: ["^contracts/mocks/"],
   },
   contractSizer: {
     alphaSort: true,
     runOnCompile: true,
     disambiguatePaths: false,
-    except: ["^contracts/echidna/", "^contracts/mocks/"],
+    except: ["^contracts/mocks/"],
   },
   mocha: {
     timeout: 100000,

@@ -6,7 +6,7 @@ import { fixtureDeployedMocCoinbase } from "./fixture";
 timedDescribe("Feature: MocCoinbase Flux capacitor", function () {
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock", function () {
     const setup = async () => {
-      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, true);
+      const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, "MocQueueMock");
       const mocContracts = await fixtureDeploy();
       const mocFunctions = await mocFunctionsCoinbase(mocContracts);
       // on flux capacitor tests all the operations happens in the same block, we need waiting blocks on 0

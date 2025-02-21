@@ -8,7 +8,7 @@ import { assertPrec } from "../helpers/assertHelper";
 import {
   Balance,
   pEth,
-  mineUpTo,
+  time,
   getNetworkDeployParams,
   finalFixturedDescribe,
   BaseSetupFunction,
@@ -20,7 +20,7 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
   let mocFunctions: any;
   let mocImpl: MocCACoinbase | MocCARC20;
   let alice: Address;
-  let nextBlockSettlement: BigNumber;
+  let nextSettlementTime: BigNumber;
   const TP_0 = 0;
   const TP_1 = 1;
   const TP_2 = 2;
@@ -59,8 +59,8 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
         before(async function () {
           await loadFixture(openPositionsSetup);
           await initializeBeforeBalances();
-          nextBlockSettlement = await mocImpl.bns();
-          await mineUpTo(nextBlockSettlement);
+          nextSettlementTime = await mocImpl.nextSettlementTime();
+          await time.increaseTo(nextSettlementTime);
           tx = await mocImpl.execSettlement();
         });
         it("THEN TC price is still 1 because the TP prices had not changed", async function () {
@@ -130,8 +130,8 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
           let tx: ContractTransaction;
           async function settlementExecutedSetup() {
             await loadFixture(TPPricesChangedSetup);
-            nextBlockSettlement = await mocImpl.bns();
-            await mineUpTo(nextBlockSettlement);
+            nextSettlementTime = await mocImpl.nextSettlementTime();
+            await time.increaseTo(nextSettlementTime);
             tx = await mocImpl.execSettlement();
           }
           finalFixturedDescribe(settlementExecutedSetup, "(Assertions)", function () {
@@ -226,8 +226,8 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
             let tx: ContractTransaction;
             before(async function () {
               await loadFixture(TPPricesChangedAgainSetup);
-              nextBlockSettlement = await mocImpl.bns();
-              await mineUpTo(nextBlockSettlement);
+              nextSettlementTime = await mocImpl.nextSettlementTime();
+              await time.increaseTo(nextSettlementTime);
               tx = await mocImpl.execSettlement();
             });
             it("THEN TC price didn't change, it is 1.0213", async function () {
@@ -275,8 +275,8 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
               await mocImpl.setSuccessFee(0);
               await mocImpl.setAppreciationFactor(0);
               await initializeBeforeBalances();
-              nextBlockSettlement = await mocImpl.bns();
-              await mineUpTo(nextBlockSettlement);
+              nextSettlementTime = await mocImpl.nextSettlementTime();
+              await time.increaseTo(nextSettlementTime);
               tx = await mocImpl.execSettlement();
             }
             finalFixturedDescribe(SuccessFeeDisabledSetup, "(Assertions)", function () {

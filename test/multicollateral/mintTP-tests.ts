@@ -30,7 +30,7 @@ timedDescribe("Feature: multicollateral mint Pegged Tokens", function () {
   const {
     mocAddresses: { mocFeeFlowAddress },
     queueParams: {
-      execFeeParams: { tpMintExecFee },
+      execCostParams: { tpMintExecCost },
     },
   } = getNetworkDeployParams(hre);
 
@@ -87,7 +87,7 @@ timedDescribe("Feature: multicollateral mint Pegged Tokens", function () {
                 });
                 describe("AND queue is executed", function () {
                   // execution fee are paid on Coinbase that is configured as Collateral on bucket 1
-                  const executionFeeOnAC1 = tpMintExecFee.mul(3);
+                  const executionFeeOnAC1 = tpMintExecCost.mul(3);
                   before(async function () {
                     executionTx = await mocFunctions[0].executeQueue();
                   });
@@ -336,7 +336,7 @@ timedDescribe("Feature: multicollateral mint Pegged Tokens", function () {
             mocFunctions.map(mocFunction => mocFunction.acBalanceOf(alice)),
           );
           // execution fee are paid on Coinbase that is configured as Collateral on bucket 1
-          const executionFeeOnAC1 = tpMintExecFee.mul(3);
+          const executionFeeOnAC1 = tpMintExecCost.mul(3);
           aliceACPrevBalances[1] = aliceACPrevBalances[1].sub(executionFeeOnAC1);
           expect(aliceACPrevBalances).to.be.deep.equal(aliceACActualBalances);
         });

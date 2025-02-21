@@ -32,7 +32,7 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
   const {
     mocAddresses: { mocFeeFlowAddress },
     queueParams: {
-      execFeeParams: { redeemTCandTPExecFee },
+      execCostParams: { redeemTCandTPExecCost },
     },
   } = getNetworkDeployParams(hre);
 
@@ -109,7 +109,7 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                 });
                 describe("AND queue is executed", function () {
                   // execution fee are paid on Coinbase that is configured as Collateral on bucket 1
-                  const executionFeeOnAC1 = redeemTCandTPExecFee.mul(3);
+                  const executionFeeOnAC1 = redeemTCandTPExecCost.mul(3);
                   before(async function () {
                     cglbRelationBefore = await getCglbRelation();
                     executionTx = await mocFunctions[0].executeQueue();

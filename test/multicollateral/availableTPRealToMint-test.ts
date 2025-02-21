@@ -67,8 +67,8 @@ timedDescribe("Feature: multicollateral real TP available to mint", function () 
         ] = await Promise.all([
           bucket0.mocImpl.getCglb(),
           bucket1.mocImpl.getCglb(),
-          bucket0.mocImpl.calcCtargemaCA(),
-          bucket1.mocImpl.calcCtargemaCA(),
+          bucket0.mocImpl.getCtargemaCA(),
+          bucket1.mocImpl.getCtargemaCA(),
           mocMultiCollateralGuard.getCombinedCglb(),
           mocMultiCollateralGuard.getCombinedCtargemaCA(),
         ]);

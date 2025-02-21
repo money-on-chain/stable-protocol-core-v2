@@ -1,9 +1,16 @@
 import { expect } from "chai";
+import { ethers } from "hardhat";
 import { MocCARC20 } from "../../typechain";
 import { fixtureDeployedMocRC20 } from "../rc20/fixture";
-import { ERRORS, mineUpTo, timedDescribe } from "../helpers/utils";
+import { ERRORS, timedDescribe, time } from "../helpers/utils";
 
-timedDescribe("Feature: Moc Settlement block triggering", () => {
+const getTimeToNextSettlement = async (mocImpl: MocCARC20) => {
+  const now = (await ethers.provider.getBlock("latest")).timestamp;
+  const nextSettlement = await mocImpl.nextSettlementTime();
+  return nextSettlement.lt(now) ? 0 : nextSettlement.sub(now);
+};
+
+timedDescribe("Feature: Moc Settlement time triggering", () => {
   let mocImpl: MocCARC20;
   before(async () => {
     const fixtureDeploy = fixtureDeployedMocRC20(2, undefined);
@@ -11,34 +18,34 @@ timedDescribe("Feature: Moc Settlement block triggering", () => {
   });
 
   describe("GIVEN a MocCARC20 implementation deployed", () => {
-    describe("WHEN settlement is executed before next block to settlement", () => {
-      it("THEN tx reverts because block to settlement has not passed", async () => {
+    describe("WHEN settlement is executed before next time to settlement", () => {
+      it("THEN tx reverts because time to settlement has not passed", async () => {
         await expect(mocImpl.execSettlement()).to.be.revertedWithCustomError(
           mocImpl,
-          ERRORS.MISSING_BLOCKS_TO_SETTLEMENT,
+          ERRORS.MISSING_TIME_TO_SETTLEMENT,
         );
       });
     });
 
-    describe("AND block to next settlement has passed", () => {
+    describe("AND time to next settlement has passed", () => {
       before(async () => {
-        await mineUpTo(await mocImpl.bns());
+        await time.increaseTo(await mocImpl.nextSettlementTime());
       });
-      it("THEN blocks remaining to next settlement is 0", async () => {
-        expect(await mocImpl.getBts()).to.be.equals(0);
+      it("THEN time remaining to next settlement is 0", async () => {
+        expect(await getTimeToNextSettlement(mocImpl)).to.be.equals(0);
       });
       describe("WHEN settlement is executed", () => {
         before(async () => {
           await mocImpl.execSettlement();
         });
-        it("THEN blocks remaining for next settlement is equal to blocks between settlements", async () => {
-          expect(await mocImpl.getBts()).to.be.equals(await mocImpl.bes());
+        it("THEN time remaining for next settlement is equal to time between settlements", async () => {
+          expect(await getTimeToNextSettlement(mocImpl)).to.be.equals(await mocImpl.settlementTimeSpan());
         });
         describe("AND settlement is executed again", () => {
-          it("THEN tx reverts because block to settlement has not passed", async () => {
+          it("THEN tx reverts because time to settlement has not passed", async () => {
             await expect(mocImpl.execSettlement()).to.be.revertedWithCustomError(
               mocImpl,
-              ERRORS.MISSING_BLOCKS_TO_SETTLEMENT,
+              ERRORS.MISSING_TIME_TO_SETTLEMENT,
             );
           });
         });

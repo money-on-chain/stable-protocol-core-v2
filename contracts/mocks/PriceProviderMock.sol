@@ -6,6 +6,7 @@ import { IPriceProvider } from "../interfaces/IPriceProvider.sol";
 contract PriceProviderMock is IPriceProvider {
     bytes32 public mocPrice;
     bool public has;
+    uint256 public lastPublicationBlock = 0;
 
     /**
      * @notice constructor
@@ -26,5 +27,14 @@ contract PriceProviderMock is IPriceProvider {
 
     function deprecatePriceProvider() external {
         has = false;
+    }
+
+    function getLastPublicationBlock() external view returns (uint256) {
+        if (lastPublicationBlock == 0) return block.number;
+        return lastPublicationBlock;
+    }
+
+    function setLastPublicationBlock(uint256 lastPublicationBlock_) external returns (uint256) {
+        lastPublicationBlock = lastPublicationBlock_;
     }
 }

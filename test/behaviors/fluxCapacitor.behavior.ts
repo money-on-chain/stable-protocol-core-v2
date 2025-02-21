@@ -1,9 +1,18 @@
 import { getNamedAccounts, network } from "hardhat";
-import { time, mine, loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
+import { BigNumber } from "ethers";
 import { assertPrec } from "../helpers/assertHelper";
-import { BaseSetupFunction, ERRORS, finalFixturedDescribe, pEth } from "../helpers/utils";
+import {
+  BaseSetupFunction,
+  ERRORS,
+  finalFixturedDescribe,
+  pEth,
+  time,
+  mine,
+  loadFixture,
+  setAutoMine,
+} from "../helpers/utils";
 import { MocCACoinbase, MocCARC20 } from "../../typechain";
 
 const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
@@ -11,18 +20,18 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
   let mocFunctions: any;
   let mocImpl: MocCACoinbase | MocCARC20;
   let alice: Address;
-  let lastOperationBlockNumber: Number;
+  let lastOperationTimeStamp: BigNumber;
   const TP_1 = 1;
   // depending on the flavour the operations could take different amount of blocks
   // to simplify math related to the decay factor we execute them in the same block
   let opOneBlock = async function (op: () => Promise<any>) {
     // stop hardhat auto mine configuration
-    await network.provider.send("evm_setAutomine", [false]);
+    await setAutoMine(false);
     const tx = await op();
     // mine block manually
-    await network.provider.send("evm_mine");
+    await mine();
     // start hardhat auto mine configuration
-    await network.provider.send("evm_setAutomine", [true]);
+    await setAutoMine(true);
     return tx;
   };
   async function baseSetup() {
@@ -34,11 +43,11 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
     // initialize alice with some TP0
     await mocFunctions.mintTP({ from: alice, qTP: 23500000 });
     // reset accumulators
-    await mine(1000);
+    await mine(1000, { interval: 30 });
     // initialize alice with some TP1
     await mocFunctions.mintTP({ i: TP_1, from: alice, qTP: 525000 });
     // reset accumulators
-    await mine(3000);
+    await mine(3000, { interval: 30 });
     await mocContracts.maxAbsoluteOpProvider.poke(pEth(10000));
     await mocContracts.maxOpDiffProvider.poke(pEth(5000));
   }
@@ -163,7 +172,7 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
       async function mintTP0Setup() {
         await loadFixture(baseSetup);
         await opOneBlock(() => mocFunctions.mintTP({ from: alice, qTP: 1410000 }));
-        lastOperationBlockNumber = await time.latestBlock();
+        lastOperationTimeStamp = await mocImpl.lastOperationTimeStamp();
       }
       describe("AND maxAbsoluteOpProviders is set to 2000 AC, below actual accumulators value", function () {
         before(async function () {
@@ -171,14 +180,16 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
           await mocContracts.maxAbsoluteOpProvider.poke(pEth(2000));
         });
         it("THEN there are 0 AC allowed to mint or redeem TP", async function () {
-          assertPrec(await mocImpl.maxQACToMintTP(), 0);
-          assertPrec(await mocImpl.maxQACToRedeemTP(), 0);
+          assertPrec(await mocImpl.maxQACToMintTP(30), 0);
+          assertPrec(await mocImpl.maxQACToRedeemTP(30), 0);
         });
       });
-      describe("AND 288 block are mined, 10% of decay factor", function () {
+      describe("AND 10% of the decay factor time passes by since last Operation", function () {
         async function mine10PercentDecaySetup() {
           await loadFixture(mintTP0Setup);
-          await mine(287);
+          const decayTimeSpan = await mocImpl.decayTimeSpan();
+          const newTimestamp = lastOperationTimeStamp.add(decayTimeSpan.div(10));
+          await time.setNextBlockTimestamp(newTimestamp);
         }
         describe("WHEN 2000 AC are redeemed from TP0", function () {
           async function redeemedTP0Setup() {
@@ -194,8 +205,8 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
               assertPrec(await mocImpl.differentialAccumulator(), 3400);
             });
             it("THEN there are 2602 AC allowed to mint TP and 500 AC allowed to redeem TP", async function () {
-              assertPrec(await mocImpl.maxQACToMintTP(), "2602.569444444444442800");
-              assertPrec(await mocImpl.maxQACToRedeemTP(), "500.694444444444444000");
+              assertPrec(await mocImpl.maxQACToMintTP(30), "2602.569444444444442800");
+              assertPrec(await mocImpl.maxQACToRedeemTP(30), "500.694444444444444000");
             });
           });
           describe("AND maxOpDiffProviders is set to 2000 AC, below actual accumulators value", function () {
@@ -204,21 +215,24 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
               await mocContracts.maxOpDiffProvider.poke(pEth(2000));
             });
             it("THEN there are 0 AC allowed to mint or redeem TP", async function () {
-              assertPrec(await mocImpl.maxQACToMintTP(), 0);
-              assertPrec(await mocImpl.maxQACToRedeemTP(), 0);
+              assertPrec(await mocImpl.maxQACToMintTP(30), 0);
+              assertPrec(await mocImpl.maxQACToRedeemTP(30), 0);
             });
           });
         });
       });
-      describe("AND 2880 block are mined, 100% of decay factor", function () {
+      describe("AND 100% of the decay factor time passes by since last Operation", function () {
         async function mine100PercentDecaySetup() {
           await loadFixture(mintTP0Setup);
-          await mine(2880);
+          await loadFixture(mintTP0Setup);
+          const decayTimeSpan = await mocImpl.decayTimeSpan();
+          const newTimestamp = lastOperationTimeStamp.add(decayTimeSpan);
+          await time.increaseTo(newTimestamp);
         }
         finalFixturedDescribe(mine100PercentDecaySetup, "(Assertions)", async function () {
           it("THEN absolute and differential accumulators were reset", async function () {
-            assertPrec(await mocImpl.maxQACToMintTP(), 10000);
-            assertPrec(await mocImpl.maxQACToRedeemTP(), 10000);
+            assertPrec(await mocImpl.maxQACToMintTP(30), 10000);
+            assertPrec(await mocImpl.maxQACToRedeemTP(30), 10000);
           });
         });
         describe("WHEN 2000 AC are redeemed from TP0", function () {
@@ -232,8 +246,8 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
             assertPrec(await mocImpl.differentialAccumulator(), -2000);
           });
           it("THEN there are 8000 AC allowed to mint or redeem TP", async function () {
-            assertPrec(await mocImpl.maxQACToMintTP(), "8000.694444444444444000");
-            assertPrec(await mocImpl.maxQACToRedeemTP(), "8000.694444444444444000");
+            assertPrec(await mocImpl.maxQACToMintTP(30), "8000.694444444444444000");
+            assertPrec(await mocImpl.maxQACToRedeemTP(30), "8000.694444444444444000");
           });
         });
         describe("WHEN 3000 AC are redeemed from TP1", function () {
@@ -247,8 +261,8 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
             assertPrec(await mocImpl.differentialAccumulator(), -3000);
           });
           it("THEN there are 2500 AC allowed to mint TP and 7000 AC to redeem TP", async function () {
-            assertPrec(await mocImpl.maxQACToMintTP(), 2500);
-            assertPrec(await mocImpl.maxQACToRedeemTP(), "7001.041666666666666000");
+            assertPrec(await mocImpl.maxQACToMintTP(30), 2500);
+            assertPrec(await mocImpl.maxQACToRedeemTP(30), "7001.041666666666666000");
           });
         });
       });
@@ -257,12 +271,12 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
           assertPrec(await mocImpl.absoluteAccumulator(), 6000);
           assertPrec(await mocImpl.differentialAccumulator(), 6000);
         });
-        it("THEN last operation block is update", async function () {
-          expect(await mocImpl.lastOperationBlockNumber()).to.be.equal(lastOperationBlockNumber);
+        it("THEN last operation time is update", async function () {
+          expect(await mocImpl.lastOperationTimeStamp()).to.be.equal(lastOperationTimeStamp);
         });
         it("THEN there are 4002 AC allowed to mint TP and 2500 AC allowed to redeem TP", async function () {
-          assertPrec(await mocImpl.maxQACToMintTP(), "4002.083333333333332000");
-          assertPrec(await mocImpl.maxQACToRedeemTP(), 2500);
+          assertPrec(await mocImpl.maxQACToMintTP(30), "4002.083333333333332000");
+          assertPrec(await mocImpl.maxQACToRedeemTP(30), 2500);
         });
         describe("WHEN 4003 AC are used to mint TP0", function () {
           it("THEN fails because max absolute operation was reached", async function () {

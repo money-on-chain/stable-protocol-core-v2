@@ -35,14 +35,14 @@ const mintTCandTPQueueBehavior = function (setup: BaseSetupFunction) {
   let prevACBalance: Balance;
   const TP_0 = 0;
   const {
-    execFeeParams: { mintTCandTPExecFee },
+    execCostParams: { mintTCandTPExecCost },
   } = getNetworkDeployParams(hre).queueParams;
   describe("Feature: joint Mint TC and TP operation", function () {
     async function mintTCAndTPOperationSetup() {
       ({ mocFunctions, mocContracts } = await loadFixture(setup));
       ({ mocImpl, mocQueue, mocPeggedTokens: tps } = mocContracts);
       ({ alice, bob, deployer } = await getNamedAccounts());
-      assertACResult = mocFunctions.assertACResult(-mintTCandTPExecFee);
+      assertACResult = mocFunctions.assertACResult(-mintTCandTPExecCost);
     }
     describe("WHEN an user tries to execute a mint TC and TP operation without the queue", function () {
       it("THEN tx reverts as only MocQueue can execute operations", async function () {
@@ -119,7 +119,7 @@ const mintTCandTPQueueBehavior = function (setup: BaseSetupFunction) {
           const mocQueueBalance = await ethersGetBalance(mocQueue.address);
           expect(mocQueueBalance).to.be.equal(0);
           const executorBalanceAfter = await ethersGetBalance(deployer);
-          expect(executorBalanceAfter).to.be.equal(mintTCandTPExecFee.add(executorBalanceBefore));
+          expect(executorBalanceAfter).to.be.equal(mintTCandTPExecCost.add(executorBalanceBefore));
         });
       });
     });

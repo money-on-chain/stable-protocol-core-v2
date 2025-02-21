@@ -28,7 +28,7 @@ const redeemTPQueueBehavior = function () {
   let prevTPBalance: Balance;
   const TP_0 = 0;
   const {
-    execFeeParams: { tpRedeemExecFee },
+    execCostParams: { tpRedeemExecCost },
   } = getNetworkDeployParams(hre).queueParams;
   describe("Feature: redeem Pegged Token", function () {
     beforeEach(async function () {
@@ -101,7 +101,7 @@ const redeemTPQueueBehavior = function () {
               assertPrec(prevTPBalance, await mocFunctions.tpBalanceOf(TP_0, alice));
             });
             it("THEN alice spent the execution fees", async function () {
-              assertPrec(await ethersGetBalance(alice), alicePrevBalance.sub(tpRedeemExecFee));
+              assertPrec(await ethersGetBalance(alice), alicePrevBalance.sub(tpRedeemExecCost));
             });
           });
         });
@@ -139,7 +139,7 @@ const redeemTPQueueBehavior = function () {
             const mocQueueBalance = await ethersGetBalance(mocQueue.address);
             expect(mocQueueBalance).to.be.equal(0);
             const executorBalanceAfter = await ethersGetBalance(executor);
-            expect(executorBalanceAfter).to.be.equal(tpRedeemExecFee.add(executorBalanceBefore));
+            expect(executorBalanceAfter).to.be.equal(tpRedeemExecCost.add(executorBalanceBefore));
           });
         });
       });

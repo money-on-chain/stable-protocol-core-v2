@@ -2,7 +2,6 @@
 pragma solidity 0.8.20;
 
 import { MocCore } from "../../core/MocCore.sol";
-import { MocQueue } from "../../queue/MocQueue.sol";
 import { MocOperations } from "../../core/MocOperations.sol";
 import { MocQueueExecFees } from "../../queue/MocQueueExecFees.sol";
 
@@ -38,6 +37,10 @@ contract MocCACoinbase is MocOperations {
      * @param initializeParams_ contract initializer params
      * @dev governorAddress The address that will define when a change contract is authorized
      *      pauserAddress The address that is authorized to pause this contract
+     *      mocCoreExpansion Moc Core Expansion contract address
+     *      mocQueueAddress address for MocQueue contract
+     *      feeTokenAddress Fee Token contract address
+     *      feeTokenPriceProviderAddress Fee Token price provider contract address
      *      tcTokenAddress Collateral Token contract address
      *      mocFeeFlowAddress Moc Fee Flow contract address
      *      mocAppreciationBeneficiaryAddress Moc appreciation beneficiary address
@@ -50,14 +53,14 @@ contract MocCACoinbase is MocOperations {
      *        in Collateral Asset to Moc Fee Flow during the settlement [PREC]
      *      appreciationFactor pct of the gain because Pegged Tokens devaluation that is returned
      *        in Pegged Tokens to appreciation beneficiary during the settlement [PREC]
-     *      bes number of blocks between settlements
+     *      settlementTimeSpan time between settlements
      *      tcInterestCollectorAddress TC interest collector address
      *      tcInterestRate pct interest charged to TC holders on the total collateral in the protocol [PREC]
-     *      tcInterestPaymentBlockSpan amount of blocks to wait for next TC interest payment
+     *      tcInterestPaymentTimeSpan amount of seconds to wait for next TC interest payment
      *      maxAbsoluteOpProviderAddress max absolute operation provider address
      *      maxOpDiffProviderAddress max operation difference provider address
-     *      decayBlockSpan number of blocks that have to elapse for the linear decay factor to be 0
-     *      emaCalculationBlockSpan amount of blocks to wait between Pegged ema calculation
+     *      decayTimeSpan number of seconds that have to elapse for the linear decay factor to be 0
+     *      emaCalculationTimeSpan amount of seconds to wait between Pegged ema calculation
      *      mocVendors address for MocVendors contract
      *      mocQueueAddress address for MocQueue contract
      *      transferMaxGas max amount of gas forwarded on AC transfer
@@ -108,15 +111,31 @@ contract MocCACoinbase is MocOperations {
     }
 
     /**
+     * @inheritdoc MocCore
+     */
+    function acToken() external view override returns (address) {
+        return address(0);
+    }
+
+    /**
+     * @inheritdoc MocCore
+     */
+    function refreshACBalance() external override {}
+
+    /**
      * @inheritdoc MocOperations
      */
     function _getExecFeeSent(
         uint256 qACTotal_,
         MocQueueExecFees.OperType operType_
     ) internal view override returns (uint256 qACmax, uint256 execFee) {
-        execFee = MocQueue(mocQueue).getAndVerifyExecFee(operType_, qACTotal_);
-        unchecked {
-            return (qACTotal_ - execFee, execFee);
+        execFee = MocQueueExecFees(mocQueue).getExecFee(operType_);
+        if (qACTotal_ > execFee) {
+            qACmax = qACTotal_ - execFee;
+        } else {
+            // Will likely revert, as it's less than what's required
+            MocQueueExecFees(mocQueue).verifyExecFee(operType_, qACTotal_);
+            qACmax = 0;
         }
     }
 

@@ -9,8 +9,8 @@ import { assertPrec } from "./assertHelper";
 const gasPrice = 0;
 
 const mintTC =
-  (mocImpl, tcMintExecFee) =>
-  async ({ from, to, qTC, qACmax = qTC * 10, vendor = noVendor, applyPrecision = true, execFee = tcMintExecFee }) => {
+  (mocImpl, tcMintExecCost) =>
+  async ({ from, to, qTC, qACmax = qTC * 10, vendor = noVendor, applyPrecision = true, execFee = tcMintExecCost }) => {
     const signer = await ethers.getSigner(from);
     if (applyPrecision) {
       qTC = pEth(qTC);
@@ -20,7 +20,7 @@ const mintTC =
   };
 
 const mintTP =
-  (mocImpl, mocPeggedTokens, tpMintExecFee) =>
+  (mocImpl, mocPeggedTokens, tpMintExecCost) =>
   async ({
     i = 0,
     tp,
@@ -30,7 +30,7 @@ const mintTP =
     qACmax = qTP * 10,
     vendor = noVendor,
     applyPrecision = true,
-    execFee = tpMintExecFee,
+    execFee = tpMintExecCost,
   }) => {
     const signer = await ethers.getSigner(from);
     if (applyPrecision) {
@@ -42,7 +42,7 @@ const mintTP =
   };
 
 const mintTCandTP =
-  (mocImpl, mocPeggedTokens, mintTCandTPExecFee) =>
+  (mocImpl, mocPeggedTokens, mintTCandTPExecCost) =>
   async ({
     i = 0,
     tp,
@@ -52,7 +52,7 @@ const mintTCandTP =
     qACmax = qTP * 10,
     vendor = noVendor,
     applyPrecision = true,
-    execFee = mintTCandTPExecFee,
+    execFee = mintTCandTPExecCost,
   }) => {
     const signer = await ethers.getSigner(from);
     if (applyPrecision) {
@@ -64,7 +64,7 @@ const mintTCandTP =
   };
 
 const swapTPforTP =
-  (mocImpl, mocPeggedTokens, swapTPforTPExecFee) =>
+  (mocImpl, mocPeggedTokens, swapTPforTPExecCost) =>
   async ({
     iFrom = 0,
     iTo = 1,
@@ -77,7 +77,7 @@ const swapTPforTP =
     qACmax = qTP * 10,
     vendor = noVendor,
     applyPrecision = true,
-    execFee = swapTPforTPExecFee,
+    execFee = swapTPforTPExecCost,
   }) => {
     const signer = await ethers.getSigner(from);
     if (applyPrecision) {
@@ -94,7 +94,7 @@ const swapTPforTP =
   };
 
 const swapTPforTC =
-  (mocImpl, mocPeggedTokens, swapTPforTCExecFee) =>
+  (mocImpl, mocPeggedTokens, swapTPforTCExecCost) =>
   async ({
     i = 0,
     tp,
@@ -105,7 +105,7 @@ const swapTPforTC =
     qACmax = qTP * 10,
     vendor = noVendor,
     applyPrecision = true,
-    execFee = swapTPforTCExecFee,
+    execFee = swapTPforTCExecCost,
   }) => {
     const signer = await ethers.getSigner(from);
     if (applyPrecision) {
@@ -121,7 +121,7 @@ const swapTPforTC =
   };
 
 const swapTCforTP =
-  (mocImpl, mocCollateralToken, mocPeggedTokens, swapTCforTPExecFee) =>
+  (mocImpl, mocCollateralToken, mocPeggedTokens, swapTCforTPExecCost) =>
   async ({
     i = 0,
     tp,
@@ -132,7 +132,7 @@ const swapTCforTP =
     qACmax = qTC * 10,
     vendor = noVendor,
     applyPrecision = true,
-    execFee = swapTCforTPExecFee,
+    execFee = swapTCforTPExecCost,
   }) => {
     const signer = await ethers.getSigner(from);
     if (applyPrecision) {
@@ -162,7 +162,7 @@ export const mocFunctionsCoinbase = async ({
   mocPeggedTokens,
   priceProviders,
 }): Promise<MoCFunctions> => {
-  const { execFeeParams: execFee } = getNetworkDeployParams(hre).queueParams;
+  const { execCostParams: execFee } = getNetworkDeployParams(hre).queueParams;
   const commonFncs = await mocFunctionsCommons({
     mocImpl,
     mocMultiCollateralGuard,
@@ -173,23 +173,23 @@ export const mocFunctionsCoinbase = async ({
   });
   const execWrap = commonFncs.execWrap;
   return {
-    mintTC: execWrap(execFee.tcMintExecFee, mintTC(mocImpl, execFee.tcMintExecFee)),
-    mintTP: execWrap(execFee.tpMintExecFee, mintTP(mocImpl, mocPeggedTokens, execFee.tpMintExecFee)),
+    mintTC: execWrap(execFee.tcMintExecCost, mintTC(mocImpl, execFee.tcMintExecCost)),
+    mintTP: execWrap(execFee.tpMintExecCost, mintTP(mocImpl, mocPeggedTokens, execFee.tpMintExecCost)),
     mintTCandTP: execWrap(
-      execFee.mintTCandTPExecFee,
-      mintTCandTP(mocImpl, mocPeggedTokens, execFee.mintTCandTPExecFee),
+      execFee.mintTCandTPExecCost,
+      mintTCandTP(mocImpl, mocPeggedTokens, execFee.mintTCandTPExecCost),
     ),
     swapTPforTP: execWrap(
-      execFee.swapTPforTPExecFee,
-      swapTPforTP(mocImpl, mocPeggedTokens, execFee.swapTPforTPExecFee),
+      execFee.swapTPforTPExecCost,
+      swapTPforTP(mocImpl, mocPeggedTokens, execFee.swapTPforTPExecCost),
     ),
     swapTPforTC: execWrap(
-      execFee.swapTPforTCExecFee,
-      swapTPforTC(mocImpl, mocPeggedTokens, execFee.swapTPforTCExecFee),
+      execFee.swapTPforTCExecCost,
+      swapTPforTC(mocImpl, mocPeggedTokens, execFee.swapTPforTCExecCost),
     ),
     swapTCforTP: execWrap(
-      execFee.swapTCforTPExecFee,
-      swapTCforTP(mocImpl, mocCollateralToken, mocPeggedTokens, execFee.swapTCforTPExecFee),
+      execFee.swapTCforTPExecCost,
+      swapTCforTP(mocImpl, mocCollateralToken, mocPeggedTokens, execFee.swapTCforTPExecCost),
     ),
     assetBalanceOf: ethersGetBalance,
     acBalanceOf: ethersGetBalance,

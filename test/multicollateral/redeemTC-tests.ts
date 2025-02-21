@@ -31,7 +31,7 @@ timedDescribe("Feature: multicollateral redeem Collateral Tokens", function () {
   const {
     mocAddresses: { mocFeeFlowAddress },
     queueParams: {
-      execFeeParams: { tcRedeemExecFee },
+      execCostParams: { tcRedeemExecCost },
     },
   } = getNetworkDeployParams(hre);
 
@@ -99,7 +99,7 @@ timedDescribe("Feature: multicollateral redeem Collateral Tokens", function () {
                 });
                 describe("AND queue is executed", function () {
                   // execution fee are paid on Coinbase that is configured as Collateral on bucket 1
-                  const executionFeeOnAC1 = tcRedeemExecFee.mul(3);
+                  const executionFeeOnAC1 = tcRedeemExecCost.mul(3);
                   before(async function () {
                     executionTx = await mocFunctions[0].executeQueue();
                   });

@@ -12,13 +12,24 @@ import {
   deployAeropagusGovernor,
   deployBucket,
   deployAndAddPeggedTokens,
+  CONSTANTS,
 } from "../../helpers/utils";
 import { mocFunctionsRC20 } from "../../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
 
 const deployChanger = async (mocMultiCollateralGuard: MocMultiCollateralGuard, newBucketAddress: Address) => {
+  const baseBucket = await mocMultiCollateralGuard.buckets(0);
+  // use same liquidation params for all the buckets
+  const liqParams = {
+    acCoinbasePriceProvider: await mocMultiCollateralGuard.acCoinbasePriceProvider(baseBucket),
+    maxACtoSwapProvider: await mocMultiCollateralGuard.maxACtoSwapProvider(baseBucket),
+    rtcThrld: await mocMultiCollateralGuard.rtcThrld(baseBucket),
+    microLiquidationThrld: await mocMultiCollateralGuard.microLiquidationThrld(baseBucket),
+    penaltyRate: await mocMultiCollateralGuard.penaltyRate(baseBucket),
+    swapFee: Array((await mocMultiCollateralGuard.getBucketAmount()).toNumber()).fill(CONSTANTS.SWAP_FEE),
+  };
   const changerFactory = await ethers.getContractFactory("AddBucketChangerTemplate");
-  return changerFactory.deploy(mocMultiCollateralGuard.address, newBucketAddress);
+  return changerFactory.deploy(mocMultiCollateralGuard.address, newBucketAddress, liqParams);
 };
 
 describe("Feature: Governance protected RC20 Bucket addition", () => {
@@ -110,9 +121,16 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
       });
       it("THEN the new bucket is added", async function () {
         const newBucket = buckets[2];
+        const liqParams = {
+          acCoinbasePriceProvider: await mocMultiCollateralGuard.acCoinbasePriceProvider(newBucket.address),
+          maxACtoSwapProvider: await mocMultiCollateralGuard.maxACtoSwapProvider(newBucket.address),
+          rtcThrld: await mocMultiCollateralGuard.rtcThrld(newBucket.address),
+          microLiquidationThrld: await mocMultiCollateralGuard.microLiquidationThrld(newBucket.address),
+          penaltyRate: await mocMultiCollateralGuard.penaltyRate(newBucket.address),
+        };
         await expect(execTx)
-          .to.emit(mocMultiCollateralGuard, "BucketAdded")
-          .withArgs(prevBucketAmount, newBucket.address);
+          .to.emit(mocMultiCollateralGuard, "BucketChange")
+          .withArgs(prevBucketAmount, newBucket.address, Object.values(liqParams));
       });
       it("THEN getBucketAmount is increased", async function () {
         expect(prevBucketAmount.add(1)).to.be.equal(await mocMultiCollateralGuard.getBucketAmount());
@@ -202,6 +220,43 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
         await expect(deployChanger(mocMultiCollateralGuard, newBucket.address)).to.be.revertedWithCustomError(
           changeContract,
           ERRORS.TP_AMOUNT_UNEQUAL_LENGTH,
+        );
+      });
+    });
+  });
+  describe("AND a bucket with a TP not present on base bucket is ready to be added", () => {
+    let newBucket: MocCARC20;
+    let newBucketQueue: MocQueue;
+    before(async () => {
+      const deployedMocExpansionContract = await deployments.getOrNull("MocCARC20Expansion");
+      if (!deployedMocExpansionContract) throw new Error("No MocCARC20Expansion deployed.");
+
+      const { mocCARC20, mocQueue } = await deployBucket({
+        governorAddress: governorMockAddress, //Deploy with mock, to be able to add TPs
+        mocMultiCollateralGuardAddress: mocMultiCollateralGuard.address,
+        mocCoreExpansionAddress: deployedMocExpansionContract.address,
+        mocVendorsAddress: mocContracts.mocVendors.address,
+        feeTokenAddress: mocContracts.feeToken.address,
+        feeTokenPriceProviderAddress: mocContracts.feeTokenPriceProvider.address,
+      });
+      newBucket = mocCARC20;
+      newBucketQueue = mocQueue;
+      await mocQueue.connect(await ethers.getSigner(pauser)).pause();
+
+      // Role assignment is done on the Changer, as we are not using mocked Governor
+      const assignRoles = false;
+      // add same amount but different TP tokens to the new bucket
+      await deployAndAddPeggedTokens(newBucket, tpParams.length, tpParams, undefined, assignRoles);
+      // Re-assign correct governor
+      await newBucket.changeGovernor(governor.address);
+      await newBucketQueue.changeGovernor(governor.address);
+    });
+    describe("WHEN trying to deploy the changer", () => {
+      it("THEN it fails with tp amount unequal length", async function () {
+        const changeContract = await ethers.getContractFactory("AddBucketChangerTemplate");
+        await expect(deployChanger(mocMultiCollateralGuard, newBucket.address)).to.be.revertedWithCustomError(
+          changeContract,
+          ERRORS.TP_NOT_IN_BASE_BUCKET,
         );
       });
     });
@@ -339,6 +394,33 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
         await expect(deployChanger(mocMultiCollateralGuard, newBucket.address)).to.be.revertedWithCustomError(
           changeContract,
           ERRORS.INCOMPATIBLE_BUCKET,
+        );
+      });
+    });
+  });
+  describe("AND a bucket with an invalid parameter value is ready to be added", () => {
+    let newBucket: MocCARC20;
+    before(async () => {
+      const deployedMocExpansionContract = await deployments.getOrNull("MocCARC20Expansion");
+      if (!deployedMocExpansionContract) throw new Error("No MocCARC20Expansion deployed.");
+
+      const { mocCARC20 } = await deployBucket({
+        governorAddress: governorMockAddress, //Deploy with mock, to be able to change parameters
+        mocMultiCollateralGuardAddress: mocMultiCollateralGuard.address,
+        mocCoreExpansionAddress: deployedMocExpansionContract.address,
+        mocVendorsAddress: mocContracts.mocVendors.address,
+        feeTokenAddress: mocContracts.feeToken.address,
+        feeTokenPriceProviderAddress: mocContracts.feeTokenPriceProvider.address,
+      });
+      newBucket = mocCARC20;
+      await newBucket.setProtThrld(CONSTANTS.ONE);
+    });
+    describe("WHEN trying to deploy the changer", () => {
+      it("THEN it fails with Invalid value error", async function () {
+        const changeContract = await ethers.getContractFactory("AddBucketChangerTemplate");
+        await expect(deployChanger(mocMultiCollateralGuard, newBucket.address)).to.be.revertedWithCustomError(
+          changeContract,
+          ERRORS.INVALID_VALUE,
         );
       });
     });

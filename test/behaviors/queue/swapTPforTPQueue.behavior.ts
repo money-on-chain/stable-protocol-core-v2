@@ -14,7 +14,6 @@ import {
   BaseSetupFunction,
   noVendor,
   ERRORS,
-  pEth,
 } from "../../helpers/utils";
 import { MocCACoinbase, MocCARC20, MocQueue, MocRC20 } from "../../../typechain";
 
@@ -33,7 +32,7 @@ const swapTPforTPQueueBehavior = function (setup: BaseSetupFunction) {
   let prevACBalance: Balance;
   const TP_0 = 0;
   const {
-    execFeeParams: { swapTPforTPExecFee },
+    execCostParams: { swapTPforTPExecCost },
   } = getNetworkDeployParams(hre).queueParams;
   describe("Feature: swap Pegged Token for another Pegged Token", function () {
     async function fixture() {
@@ -41,7 +40,7 @@ const swapTPforTPQueueBehavior = function (setup: BaseSetupFunction) {
       ({ mocFunctions, mocContracts } = await loadFixture(setup));
       ({ mocImpl, mocQueue, mocPeggedTokens: tps } = mocContracts);
       ({ alice, bob, deployer: executor } = await getNamedAccounts());
-      assertACResult = mocFunctions.assertACResult(-swapTPforTPExecFee);
+      assertACResult = mocFunctions.assertACResult(-swapTPforTPExecCost);
     }
     beforeEach(async function () {
       await loadFixture(fixture);
@@ -64,11 +63,10 @@ const swapTPforTPQueueBehavior = function (setup: BaseSetupFunction) {
             recipient: alice,
             vendor: noVendor,
           };
-          const tpAvailableToMint = pEth(100);
-          const ctargemaTPRelation = false;
-          await expect(
-            mocImpl.execSwapTPforTP(swapTPforTPParams, tpAvailableToMint, ctargemaTPRelation),
-          ).to.be.revertedWithCustomError(mocImpl, ERRORS.ONLY_QUEUE);
+          await expect(mocImpl.execSwapTPforTP(swapTPforTPParams)).to.be.revertedWithCustomError(
+            mocImpl,
+            ERRORS.ONLY_QUEUE,
+          );
         });
       });
       describe("WHEN she registers an Operation to swap 12 TP0 for TP1", function () {
@@ -103,7 +101,7 @@ const swapTPforTPQueueBehavior = function (setup: BaseSetupFunction) {
             const mocQueueBalance = await ethersGetBalance(mocQueue.address);
             expect(mocQueueBalance).to.be.equal(0);
             const executorBalanceAfter = await ethersGetBalance(executor);
-            expect(executorBalanceAfter).to.be.equal(swapTPforTPExecFee.add(executorBalanceBefore));
+            expect(executorBalanceAfter).to.be.equal(swapTPforTPExecCost.add(executorBalanceBefore));
           });
         });
       });

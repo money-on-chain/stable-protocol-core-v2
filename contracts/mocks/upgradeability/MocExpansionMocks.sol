@@ -75,7 +75,6 @@ contract MocUpgradeChangerWithExpansionMock is UpgraderUUPSChangerTemplate {
         newMocCoreExpansion = _newMocCoreExpansion;
     }
 
-    // solhint-disable-next-line no-empty-blocks
     function _beforeUpgrade() internal override {}
 
     function _afterUpgrade() internal override {

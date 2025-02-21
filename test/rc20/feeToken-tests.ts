@@ -6,7 +6,7 @@ import { fixtureDeployedMocRC20 } from "./fixture";
 timedDescribe("Feature: MocCARC20 Fee Token", function () {
   describe("GIVEN a MocCARC20 implementation deployed", function () {
     beforeEach(async function () {
-      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, false);
+      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, "MocQueueMock");
       this.mocContracts = await fixtureDeploy();
       this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
     });

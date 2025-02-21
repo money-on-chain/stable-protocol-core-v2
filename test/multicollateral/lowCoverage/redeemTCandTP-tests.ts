@@ -59,7 +59,7 @@ timedDescribe("Feature: multicollateral low coverage joint redeem TC and TP oper
           cglbRelationBefore = await getCglbRelation();
           // verify that coverage is below the bucket0 target and is not operable
           expect(await mocMultiCollateralGuard.getCombinedCglb()).to.be.lessThan(
-            await buckets[0].mocImpl.calcCtargemaCA(),
+            await buckets[0].mocImpl.getCtargemaCA(),
           );
         }
         describe("AND a redeemTCandTP operation is done on bucket 0 for TP0", function () {

@@ -1,17 +1,15 @@
 import hre, { ethers, getNamedAccounts, network } from "hardhat";
 import { anyValue } from "@nomicfoundation/hardhat-chai-matchers/withArgs";
 import { expect } from "chai";
-import { ContractTransaction, BigNumberish } from "ethers";
+import { ContractTransaction, BigNumberish, Signer } from "ethers";
 import { BigNumber } from "@ethersproject/bignumber";
 import { Address } from "hardhat-deploy/types";
-import { loadFixture, mineUpTo } from "@nomicfoundation/hardhat-network-helpers";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import {
   ERC20Mock,
   MocRC20,
   MocRC20__factory,
-  MocTC,
   ERC777Mock,
-  MocTC__factory,
   PriceProviderMock,
   DataProviderMock,
   MocQueue,
@@ -29,6 +27,7 @@ import { MoCRC20Contracts } from "../rc20/fixture";
 import { MoCCoinbaseContracts } from "../coinbase/fixture";
 import { getNetworkDeployParams, getGovernorAddresses } from "./utils";
 
+export * from "@nomicfoundation/hardhat-network-helpers";
 export * from "../../scripts/utils";
 
 export const GAS_LIMIT_PATCH = 30000000;
@@ -77,24 +76,24 @@ export function mocInitialize(
     protThrld = coreParams.protThrld,
     liqThrld = coreParams.liqThrld,
     feeRetainer = feeParams.feeRetainer,
-    tcMintFee = feeParams.mintFee,
-    tcRedeemFee = feeParams.redeemFee,
+    tcMintFee = feeParams.tcMintFee,
+    tcRedeemFee = feeParams.tcRedeemFee,
     swapTPforTPFee = feeParams.swapTPforTPFee,
     swapTPforTCFee = feeParams.swapTPforTCFee,
     swapTCforTPFee = feeParams.swapTCforTPFee,
     redeemTCandTPFee = feeParams.redeemTCandTPFee,
     mintTCandTPFee = feeParams.mintTCandTPFee,
     feeTokenPct = feeParams.feeTokenPct,
-    emaCalculationBlockSpan = coreParams.emaCalculationBlockSpan,
-    bes = settlementParams.bes,
+    emaCalculationTimeSpan = coreParams.emaCalculationTimeSpan,
+    settlementTimeSpan = settlementParams.settlementTimeSpan,
     successFee = coreParams.successFee,
     appreciationFactor = coreParams.appreciationFactor,
     tcInterestCollectorAddress = mocAddresses.tcInterestCollectorAddress,
     tcInterestRate = coreParams.tcInterestRate,
-    tcInterestPaymentBlockSpan = coreParams.tcInterestPaymentBlockSpan,
+    tcInterestPaymentTimeSpan = coreParams.tcInterestPaymentTimeSpan,
     maxAbsoluteOpProviderAddress = mocAddresses.maxAbsoluteOpProviderAddress,
     maxOpDiffProviderAddress = mocAddresses.maxOpDiffProviderAddress,
-    decayBlockSpan = coreParams.decayBlockSpan,
+    decayTimeSpan = coreParams.decayTimeSpan,
     allowDifferentRecipient = coreParams.allowDifferentRecipient,
   }: {
     mocGovernorAddress?: Address;
@@ -118,16 +117,16 @@ export function mocInitialize(
     redeemTCandTPFee?: BigNumberish;
     mintTCandTPFee?: BigNumberish;
     feeTokenPct?: BigNumberish;
-    emaCalculationBlockSpan?: BigNumberish;
-    bes?: BigNumberish;
+    emaCalculationTimeSpan?: BigNumberish;
+    settlementTimeSpan?: BigNumberish;
     successFee?: BigNumberish;
     appreciationFactor?: BigNumberish;
     tcInterestCollectorAddress?: Address;
     tcInterestRate?: BigNumberish;
-    tcInterestPaymentBlockSpan?: BigNumberish;
+    tcInterestPaymentTimeSpan?: BigNumberish;
     maxAbsoluteOpProviderAddress?: Address;
     maxOpDiffProviderAddress?: Address;
-    decayBlockSpan?: BigNumberish;
+    decayTimeSpan?: BigNumberish;
     allowDifferentRecipient?: Boolean;
   } = {}) => {
     return mocCore.initialize({
@@ -141,30 +140,32 @@ export function mocInitialize(
           mocAppreciationBeneficiaryAddress,
           protThrld,
           liqThrld,
-          feeRetainer,
-          tcMintFee,
-          tcRedeemFee,
-          swapTPforTPFee,
-          swapTPforTCFee,
-          swapTCforTPFee,
-          redeemTCandTPFee,
-          mintTCandTPFee,
-          feeTokenPct,
+          operationsFeeParams: {
+            feeRetainer,
+            tcMintFee,
+            tcRedeemFee,
+            swapTPforTPFee,
+            swapTPforTCFee,
+            swapTCforTPFee,
+            redeemTCandTPFee,
+            mintTCandTPFee,
+            feeTokenPct,
+          },
           successFee,
           appreciationFactor,
-          bes,
+          settlementTimeSpan,
           tcInterestCollectorAddress,
           tcInterestRate,
-          tcInterestPaymentBlockSpan,
+          tcInterestPaymentTimeSpan,
           maxAbsoluteOpProviderAddress,
           maxOpDiffProviderAddress,
-          decayBlockSpan,
+          decayTimeSpan,
           allowDifferentRecipient,
         },
         governorAddress: mocGovernorAddress,
         pauserAddress: mocPauserAddress,
         mocCoreExpansion: mocCoreExpansionAddress,
-        emaCalculationBlockSpan,
+        emaCalculationTimeSpan,
         mocVendors: mocVendorsAddress,
       },
       ...extraArgs,
@@ -195,12 +196,12 @@ export async function deployAndInitTC({
 }: {
   adminAddress: Address;
   governorAddress: Address;
-}): Promise<MocTC> {
-  const mocTCFactory = await ethers.getContractFactory("MocTC");
+}): Promise<MocRC20> {
+  const mocTCFactory = await ethers.getContractFactory("MocRC20");
   const newMocTCImpl = await mocTCFactory.deploy();
   const erc1967ProxyFactory = await ethers.getContractFactory("ERC1967Proxy");
   const erc1967Proxy = await erc1967ProxyFactory.deploy(newMocTCImpl.address, "0x");
-  const mocTCProxy = MocTC__factory.connect(erc1967Proxy.address, ethers.provider.getSigner());
+  const mocTCProxy = MocRC20__factory.connect(erc1967Proxy.address, ethers.provider.getSigner());
   await mocTCProxy.initialize("mocCT", "CT", adminAddress, governorAddress);
   return mocTCProxy;
 }
@@ -210,7 +211,7 @@ export const deployMocQueue = async ({
   mocMultiCollateralGuardAddress,
   pauser,
 }: {
-  contractName: "MocQueueMock" | "MocQueue";
+  contractName: "MocQueueMock" | "MocQueue" | "MocQueueBasefeeMock";
   mocMultiCollateralGuardAddress: Address;
   pauser?: Address;
 }): Promise<MocQueue> => {
@@ -226,7 +227,8 @@ export const deployMocQueue = async ({
     pauser || mocAddresses.pauserAddress,
     mocMultiCollateralGuardAddress,
     queueParams.minOperWaitingBlk,
-    queueParams.execFeeParams,
+    queueParams.maxOperWaitingBlk,
+    queueParams.execCostParams,
   );
   return mocQueueProxy;
 };
@@ -245,7 +247,7 @@ export async function deployBucket({
   mocVendorsAddress: Address;
   feeTokenAddress: Address;
   feeTokenPriceProviderAddress: Address;
-}): Promise<{ mocCARC20: MocCARC20; mocQueue: MocQueue; acToken: ERC20Mock; tcToken: MocTC }> {
+}): Promise<{ mocCARC20: MocCARC20; mocQueue: MocQueue; acToken: ERC20Mock; tcToken: MocRC20 }> {
   const { deployer, pauser } = await getNamedAccounts();
   const factory = await ethers.getContractFactory("MocCARC20");
   const mocCARC20Impl = await factory.deploy();
@@ -255,7 +257,11 @@ export async function deployBucket({
   const mocCARC20 = MocCARC20__factory.connect(erc1967Proxy.address, ethers.provider.getSigner());
   const acToken = await deployAsset();
   const tcToken = await deployAndInitTC({ adminAddress: deployer, governorAddress });
-  const mocQueue = await deployMocQueue({ contractName: "MocQueue", mocMultiCollateralGuardAddress, pauser });
+  const mocQueue = await deployMocQueue({
+    contractName: "MocQueueBasefeeMock",
+    mocMultiCollateralGuardAddress,
+    pauser,
+  });
 
   const DataProviderMockFactory = await ethers.getContractFactory("DataProviderMock");
   const maxAbsoluteOpProviderAddress = (await DataProviderMockFactory.deploy(CONSTANTS.MAX_UINT256)).address;
@@ -326,6 +332,14 @@ export const tpParamsDefault = {
   redeemFee: PCT_BASE.mul(5).div(100), // 5%
   initialEma: PCT_BASE, // 1
   smoothingFactor: PCT_BASE.mul(47619048).div(10000000000), // 0,047619048
+};
+
+export const bucketParamsDefault = {
+  acCoinbasePrice: PCT_BASE, // 1
+  maxACtoSwap: PCT_BASE.mul(1000), // 10k
+  rtcThrld: PCT_BASE.mul(15).div(100), // 1.5
+  rebalancingThrld: PCT_BASE.mul(2), // 2
+  penaltyRate: PCT_BASE.mul(7).div(1000), // 0.7%
 };
 
 export const tpParams = [
@@ -501,8 +515,8 @@ export const ERRORS = {
   REENTRACYGUARD: "ReentrancyGuard: reentrant call",
   TRANSFER_FAIL: "TransferFailed",
   UNSTOPPABLE: "Unstoppable",
-  MISSING_BLOCKS_TO_SETTLEMENT: "MissingBlocksToSettlement",
-  MISSING_BLOCKS_TO_TC_INTEREST_PAYMENT: "MissingBlocksToTCInterestPayment",
+  MISSING_TIME_TO_SETTLEMENT: "MissingTimeToSettlement",
+  MISSING_TIME_TO_TC_INTEREST_PAYMENT: "MissingTimeToTCInterestPayment",
   EXEC_FEE_PAYMENT_FAILED: "ExecutionFeePaymentFailed",
   WRONG_EXEC_FEES: "WrongExecutionFee",
   MAX_FLUX_CAPACITOR_REACHED: "MaxFluxCapacitorOperationReached",
@@ -519,6 +533,12 @@ export const ERRORS = {
   UNEQUAL_LENGTH: "UnequalLength",
   BUCKET_DOES_NOT_EXIST: "BucketDoesNotExist",
   BUCKET_PARAM_DUPLICATED: "BucketParamDuplicated",
+  ONLY_MULTICOLLATERALGUARD: "OnlyMultiCollateralGuard",
+  MICRO_LIQUIDATION_NOT_AVAILABLE: "MicroLiquidationNotAvailable",
+  LIQUIDATION_NOT_AVAILABLE: "LiquidationNotAvailable",
+  LIQUIDATION_IN_PROCESS: "LiquidationInProcess",
+  BUCKET_NOT_LIQUIDATED: "BucketNotLiquidated",
+  BUCKET_EMPTY: "BucketEmpty",
 };
 
 const getSelectorFor = (error: string) => ethers.utils.hexDataSlice(ethers.utils.id(error), 0, 4);
@@ -545,6 +565,7 @@ export const ERROR_SELECTOR = {
   TRANSFER_FAILED: getSelectorFor(ERRORS.TRANSFER_FAIL + "()"),
   LIQUIDATED: getSelectorFor(ERRORS.LIQUIDATED + "()"),
   PAUSED: getSelectorFor(ERRORS.NOT_WHEN_PAUSED + "()"),
+  MISSING_PROVIDER_PRICE: getSelectorFor(ERRORS.MISSING_PROVIDER_PRICE + "(address)"),
   ERC20_MINT_TO_ZERO_ADDRESS: getErrorSelectorFor(ERRORS.ERC20_MINT_TO_ZERO_ADDRESS),
 };
 
@@ -554,6 +575,10 @@ export function mineNBlocks(blocks: number, secondsPerBlock: number = 1): Promis
 
 export function getBlock(block: any) {
   return ethers.provider.getBlock(block);
+}
+
+export function getSigner(account: Address): Promise<Signer> {
+  return ethers.getSigner(account);
 }
 
 export async function ensureERC1820(): Promise<void> {
@@ -608,8 +633,6 @@ export const simParams = () => {
   };
 };
 
-export { mineUpTo };
-
 export function timedDescribe(name: string, tests: Function): void {
   describe(name, function () {
     let startTime: number;
@@ -660,6 +683,10 @@ export function describeEspecial(beforeEachComponent: SetupFunction, name: strin
     before(setup);
     tests(setuppedDescribe, setuppedIt);
   });
+}
+
+export function setAutoMine(autoMine: boolean) {
+  return network.provider.send("evm_setAutomine", [autoMine]);
 }
 
 export type BaseSetupFunction = () => Promise<{ mocContracts: MoCContracts; mocFunctions: MoCFunctions }>;

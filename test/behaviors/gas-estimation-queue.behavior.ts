@@ -2,7 +2,7 @@
 import { getNamedAccounts } from "hardhat";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
-import { mineUpTo, simParams } from "../helpers/utils";
+import { time, simParams } from "../helpers/utils";
 
 const gasEstimationBehavior = function () {
   let mocContracts: any;
@@ -59,7 +59,7 @@ const gasEstimationBehavior = function () {
           redeemTCandTP: () => mocFunctions.redeemTCandTP({ ...common }),
           mintTCandTP: () => mocFunctions.mintTCandTP({ ...common }),
           execSettlement: async () => {
-            await mineUpTo(await mocContracts.mocImpl.bns());
+            await time.increaseTo(await mocContracts.mocImpl.nextSettlementTime());
             return mocContracts.mocImpl.execSettlement();
           },
         };

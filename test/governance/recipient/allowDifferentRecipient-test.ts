@@ -1,8 +1,8 @@
 import { expect } from "chai";
-import { ethers, getNamedAccounts } from "hardhat";
+import { ethers, network, getNamedAccounts } from "hardhat";
 import { Address } from "hardhat-deploy/types";
 import { fixtureDeployedMocRC20 } from "../../rc20/fixture";
-import { GovernorMock, MocCACoinbase, GovernorMock__factory } from "../../../typechain";
+import { MocCACoinbase } from "../../../typechain";
 import { ERRORS } from "../../helpers/utils";
 import { mocFunctionsRC20 } from "../../helpers/mocFunctionsRC20";
 
@@ -12,7 +12,6 @@ describe("Feature: Allow Different Recipient", () => {
   let mocContracts: any;
   let mocFunctions: any;
   let mocImpl: MocCACoinbase;
-  let governorMock: GovernorMock;
   let common: { from: Address; to: Address; execute: boolean };
 
   const expectRecipientRevert = async (result: any) =>
@@ -25,12 +24,14 @@ describe("Feature: Allow Different Recipient", () => {
     const { alice, bob } = await getNamedAccounts();
     await mocFunctions.mintTC({ from: alice, qTC: 10 });
     await mocFunctions.mintTP({ from: alice, qTP: 3 });
-    const governorAddress = await mocImpl.governor();
-    governorMock = GovernorMock__factory.connect(governorAddress, ethers.provider.getSigner());
-    await governorMock.setIsAuthorized(true);
-    // Disable flexible recipient
-    await mocImpl.setAllowDifferentRecipient(false);
-    await governorMock.setIsAuthorized(false);
+
+    // disable flexible recipient for these tests
+    await network.provider.send("hardhat_setStorageAt", [
+      mocImpl.address,
+      ethers.utils.hexStripZeros(ethers.utils.hexlify(331)), // Slot allowDifferentRecipient
+      "0x0000000000000000000000000000000000000000000000000000000000000000", // false
+    ]);
+
     common = { from: alice, to: bob, execute: false };
   });
 

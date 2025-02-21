@@ -33,7 +33,11 @@ export type MoCCoinbaseContracts = {
   maxOpDiffProvider: DataProviderMock;
 };
 export const fixtureDeployedMocCoinbase = memoizee(
-  (amountPegTokens: number, tpParams?: any, useMockQueue?: boolean): (() => Promise<MoCCoinbaseContracts>) => {
+  (
+    amountPegTokens: number,
+    tpParams?: any,
+    queueContract?: "MocQueue" | "MocQueueMock" | "MocQueueBasefeeMock",
+  ): (() => Promise<MoCCoinbaseContracts>) => {
     return deployments.createFixture(async ({ ethers }) => {
       await deployments.fixture();
       const signer = ethers.provider.getSigner();
@@ -69,9 +73,10 @@ export const fixtureDeployedMocCoinbase = memoizee(
       const { vendor } = await getNamedAccounts();
 
       let mocQueue: MocQueue;
-      if (useMockQueue) {
+      // MocQueueBasefeeMock is the default Queue for testing environments
+      if (queueContract && queueContract != "MocQueueBasefeeMock") {
         mocQueue = await deployMocQueue({
-          contractName: "MocQueueMock",
+          contractName: queueContract,
           mocMultiCollateralGuardAddress: deployedMocMultiCollateralGuard.address,
         });
         await Promise.all([mocImpl.setMocQueue(mocQueue.address), mocQueue.registerBucket(mocImpl.address)]);

@@ -33,7 +33,7 @@ const swapTPforTCBehavior = function (setup: BaseSetupFunction) {
   const {
     mocAddresses: { mocFeeFlowAddress },
     queueParams: {
-      execFeeParams: { swapTPforTCExecFee },
+      execCostParams: { swapTPforTCExecCost },
     },
   } = getNetworkDeployParams(hre);
 
@@ -51,7 +51,7 @@ const swapTPforTCBehavior = function (setup: BaseSetupFunction) {
       // add collateral
       await mocFunctions.mintTC({ from: deployer, qTC: 3000 });
       expectEvent = expectEventFor(mocContracts, "TPSwappedForTC");
-      assertACResult = mocFunctions.assertACResult(swapTPforTCExecFee);
+      assertACResult = mocFunctions.assertACResult(swapTPforTCExecCost);
       tp0 = mocContracts.mocPeggedTokens[0].address;
     }
     describe("GIVEN alice has 23500 TP 0", function () {

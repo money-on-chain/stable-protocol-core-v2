@@ -9,7 +9,7 @@ import {
   CONSTANTS,
   ERRORS,
   expectEventFor,
-  mineUpTo,
+  time,
   pEth,
   getNetworkDeployParams,
   finalFixturedDescribe,
@@ -36,7 +36,7 @@ const mintTPBehavior = function (setup: BaseSetupFunction) {
   const {
     mocAddresses: { mocFeeFlowAddress },
     queueParams: {
-      execFeeParams: { tpMintExecFee },
+      execCostParams: { tpMintExecCost },
     },
   } = getNetworkDeployParams(hre);
 
@@ -51,7 +51,7 @@ const mintTPBehavior = function (setup: BaseSetupFunction) {
       ({ mocImpl } = mocContracts);
       ({ deployer, alice, bob, vendor } = await getNamedAccounts());
       expectEvent = expectEventFor(mocContracts, "TPMinted");
-      assertACResult = mocFunctions.assertACResult(tpMintExecFee);
+      assertACResult = mocFunctions.assertACResult(tpMintExecCost);
       tp0 = mocContracts.mocPeggedTokens[TP_0].address;
     }
     finalFixturedDescribe(mintPeggedBaseSetup, "WHEN alice trie to mint 0 TP", function () {
@@ -229,7 +229,7 @@ const mintTPBehavior = function (setup: BaseSetupFunction) {
         finalFixturedDescribe(maxTPMintedSetup, "AND max amount of TP 0 available are minted", async function () {
           it("THEN coverage is still above ctargemaCA", async function () {
             const actualCoverage = await mocImpl.getCglb();
-            const actualCtargemaCA = await mocImpl.calcCtargemaCA();
+            const actualCtargemaCA = await mocImpl.getCtargemaCA();
             expect(actualCoverage).to.be.greaterThanOrEqual(actualCtargemaCA);
           });
           it("THEN there are 0 TP 0 and TP 1 available to mint", async function () {
@@ -478,7 +478,7 @@ const mintTPBehavior = function (setup: BaseSetupFunction) {
             */
             before(async function () {
               await loadFixture(pokePriceSetup);
-              await mineUpTo(await mocImpl.nextEmaCalculation());
+              await time.increaseTo(await mocImpl.nextEmaCalculation());
               await mocImpl.updateEmas();
             });
             it("THEN there are 125449.0669 TP available to mint", async function () {
@@ -547,7 +547,7 @@ const mintTPBehavior = function (setup: BaseSetupFunction) {
                 */
                 before(async function () {
                   await loadFixture(devaluatedTPSetup);
-                  await mineUpTo(await mocImpl.nextEmaCalculation());
+                  await time.increaseTo(await mocImpl.nextEmaCalculation());
                   await mocImpl.updateEmas();
                 });
                 it("THEN there are 92369.57 TP available to mint", async function () {
@@ -590,7 +590,7 @@ const mintTPBehavior = function (setup: BaseSetupFunction) {
                 */
                 before(async function () {
                   await loadFixture(revaluatedTPSetup);
-                  await mineUpTo(await mocImpl.nextEmaCalculation());
+                  await time.increaseTo(await mocImpl.nextEmaCalculation());
                   await mocImpl.updateEmas();
                 });
                 it("THEN there are 127951.22 TP available to mint", async function () {
@@ -636,7 +636,7 @@ const mintTPBehavior = function (setup: BaseSetupFunction) {
               */
             before(async function () {
               await loadFixture(revaluatedTo100TPSetup);
-              await mineUpTo(await mocImpl.nextEmaCalculation());
+              await time.increaseTo(await mocImpl.nextEmaCalculation());
               await mocImpl.updateEmas();
             });
             it("THEN there are 48125 TP available to mint", async function () {
@@ -704,7 +704,7 @@ const mintTPBehavior = function (setup: BaseSetupFunction) {
                 */
                 before(async function () {
                   await loadFixture(devaluatedTPTo1000Setup);
-                  await mineUpTo(await mocImpl.nextEmaCalculation());
+                  await time.increaseTo(await mocImpl.nextEmaCalculation());
                   await mocImpl.updateEmas();
                 });
                 it("THEN there are 93411.93 TP available to mint", async function () {
@@ -761,7 +761,7 @@ const mintTPBehavior = function (setup: BaseSetupFunction) {
             });
             it("THEN coverage is still above ctargemaCA", async function () {
               const actualCoverage = await mocImpl.getCglb();
-              const actualCtargemaCA = await mocImpl.calcCtargemaCA();
+              const actualCtargemaCA = await mocImpl.getCtargemaCA();
               expect(actualCoverage).to.be.greaterThanOrEqual(actualCtargemaCA);
             });
             it("THEN there are 0 TP 0 and TP 1 available to mint", async function () {
@@ -872,7 +872,7 @@ const mintTPBehavior = function (setup: BaseSetupFunction) {
             });
             it("THEN coverage is still above ctargemaCA", async function () {
               const actualCoverage = await mocImpl.getCglb();
-              const actualCtargemaCA = await mocImpl.calcCtargemaCA();
+              const actualCtargemaCA = await mocImpl.getCtargemaCA();
               expect(actualCoverage).to.be.greaterThanOrEqual(actualCtargemaCA);
             });
             it("THEN there are 0 TP 0 and TP 4 available to mint", async function () {

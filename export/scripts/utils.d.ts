@@ -13,8 +13,6 @@ export declare const CONSTANTS: {
 export declare const DEFAULT_ADMIN_ROLE = "0x0000000000000000000000000000000000000000000000000000000000000000";
 export declare const MINTER_ROLE: string;
 export declare const BURNER_ROLE: string;
-export declare const PAUSER_ROLE: string;
-export declare const ENQUEUER_ROLE: string;
 export declare const noVendor: string;
 export declare const waitForTxConfirmation: (tx: Promise<ContractTransaction>, confirmations?: number) => Promise<ContractReceipt>;
 export declare const deployUUPSArtifact: ({ hre, artifactBaseName, contract, initializeArgs, }: {

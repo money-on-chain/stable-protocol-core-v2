@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.20;
 
-import { MocUpgradable } from "../governance/MocUpgradable.sol";
-import { MocOperations } from "../core/MocOperations.sol";
+import { MocRebalancer, MocOperations } from "./MocRebalancer.sol";
 import { MocQueue } from "../queue/MocQueue.sol";
-
-/* solhint-disable-next-line max-line-length */
-import { ReentrancyGuardUpgradeable } from "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol";
+import { IPriceProvider } from "../interfaces/IPriceProvider.sol";
 import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
 
 /**
@@ -14,33 +11,21 @@ import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
  * @notice this contract serves as a reference source for all buckets to determine the overall state
  * of the multi-collateral system, allowing only operations that maintain it in a healthy state
  */
-contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
+contract MocMultiCollateralGuard is MocRebalancer {
     // ------- Custom Errors -------
-    error BucketAlreadyExists();
-    // Failure on Executor payment address coinbase transfer
-    error ExecutionFeePaymentFailed();
-
-    // ------- Events -------
-    event BucketAdded(uint256 newBucketIndex_, address indexed newBucket_);
-
-    // ------- Structs -------
-    struct BucketIndex {
-        // bucket index
-        uint256 index;
-        // true if bucket exists
-        bool exists;
-    }
+    error BucketEmpty();
 
     // ------- Storage -------
-
-    // bucket index 0 is considered the base bucket and used to calculate the normalization factor
-    MocOperations[] public buckets;
-    // bucket indexes
-    mapping(address => BucketIndex) public bucketIndex;
 
     // max amount of Operations that can be executed on a single batch,
     // gas restricted batch size to guarantee no gas limit failure
     uint256 public maxOperPerBatch;
+    // switches the way that price providers trigger the queue execution using the last publication block
+    // false: use the minimum, so operations enqueued before the oldest price are executed. New operations
+    //  have to wait until all the prices are updated
+    // true: use the maximum, so operations enqueued before the newest price are executed. New operations
+    //  have to wait until only one price is updated
+    bool public useMaxLastPublicationBlock;
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -49,10 +34,34 @@ contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
 
     // ------- Initializer -------
 
-    function initialize(address governor_, address pauser_, uint256 maxOperPerBatch_) external initializer {
-        __MocUpgradable_init(governor_, pauser_);
+    /**
+     * @notice contract initializer
+     * @param governor_ governor address
+     * @param pauser_ pauser address
+     * @param swapRouter_ exchange to swap AC from the bucket that is gonna be
+     *  rebalanced to the target one with more coverage
+     * @param coinbaseRC20Wrapper_ coinbase RC20 wrapper. Used to swap coinbase on the exchange
+     * @param microLiquidationExecCost_ coinbase micro liquidation execution fee. Paid from the
+     *  rebalanced bucket to the executor
+     * @param liquidationExecCost_ coinbase liquidation execution fee. Paid from the liquidated bucket to the executor
+     * @param maxOperPerBatch_ max amount of Operations that can be executed on a single batch
+     * @param useMaxLastPublicationBlock_ use max last publication block to trigger the queue execution
+     */
+    function initialize(
+        address governor_,
+        address pauser_,
+        address swapRouter_,
+        address coinbaseRC20Wrapper_,
+        uint256 microLiquidationExecCost_,
+        uint256 liquidationExecCost_,
+        uint256 maxOperPerBatch_,
+        bool useMaxLastPublicationBlock_
+    ) external initializer {
         __ReentrancyGuard_init();
+        __MocUpgradable_init(governor_, pauser_);
+        __MocRebalancer_init(swapRouter_, coinbaseRC20Wrapper_, microLiquidationExecCost_, liquidationExecCost_);
         maxOperPerBatch = maxOperPerBatch_;
+        useMaxLastPublicationBlock = useMaxLastPublicationBlock_;
     }
 
     // ------- Internal Functions -------
@@ -66,7 +75,7 @@ contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
      * @param bucketTo_ target bucket to calculate the price ratio of, in relation to the base bucket
      * @return nf normalization factor [PREC]
      */
-    function _calcNormalizationFactor(
+    function _calcBucketNormalizationFactor(
         uint256[] memory pACtpsBaseBucket_,
         uint256[] memory pACtpsTo_,
         MocOperations baseBucket_,
@@ -85,53 +94,78 @@ contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
         return nf;
     }
 
-    // ------- External Functions -------
-
     /**
-     * @notice evaluates whether or not the combined coverage is over the combined ctargemaCA
-     * @return coverageOk true if combined coverage is above combined ctargemaCA
+     * @notice transfer coinbase execution fee to the recipient
+     * @dev reverts if coinbase transfer fails
+     * @param executionFee_ amount to transfer
+     * @param executionFeeRecipient_ recipient address
      */
-    function evalCoverage(uint256[] memory normalizationFactors_) external returns (bool coverageOk) {
-        return (calcCombinedCglb(normalizationFactors_) >= calcCombinedCtargemaCA(normalizationFactors_));
+    function _payExecutionFee(uint256 executionFee_, address executionFeeRecipient_) internal {
+        if (executionFee_ > 0) {
+            // if execution fees were increased before the execution, the balance could not be enough
+            // to pay the required, so, the recipient will receive everything that the contract has
+            if (executionFee_ > address(this).balance) executionFee_ = address(this).balance;
+            // solhint-disable-next-line avoid-low-level-calls
+            (bool success, ) = executionFeeRecipient_.call{ value: executionFee_ }("");
+            if (!success) revert ExecutionFeePaymentFailed();
+        }
     }
 
     /**
-     * @notice return current amount of buckets
+     * @notice gets all TP prices for each bucket
+     * @param buckets_ buckets array
+     * @return bucketsPACtps All tps prices [PREC]
      */
-    function getBucketAmount() external view returns (uint256) {
-        return buckets.length;
+    function _getBucketsPACtps(
+        MocOperations[] memory buckets_
+    ) internal view returns (uint256[][] memory bucketsPACtps) {
+        bucketsPACtps = new uint256[][](buckets_.length);
+        for (uint256 j = 0; j < buckets_.length; j = unchecked_inc(j)) {
+            bucketsPACtps[j] = buckets_[j].getPACtps();
+        }
     }
 
     /**
-     * @notice gets all bucket normalization factors
+     * @notice calc all bucket normalization factors
+     * @param buckets_ buckets array
+     * @param bucketsPACtps_ all tps prices for each bucket [PREC]
      * @return normalizationFactors array of normalization factors [PREC]
      */
-    function getNormalizationFactors() public view returns (uint256[] memory normalizationFactors) {
-        MocOperations[] memory bucketsArray = buckets;
-        normalizationFactors = new uint256[](bucketsArray.length);
+    function _calcNormalizationFactors(
+        MocOperations[] memory buckets_,
+        uint256[][] memory bucketsPACtps_
+    ) internal view returns (uint256[] memory normalizationFactors) {
+        normalizationFactors = new uint256[](buckets_.length);
         normalizationFactors[0] = PRECISION;
-        uint256[] memory pACtpsBaseBucket = bucketsArray[0].getPACtps();
-        for (uint256 j = 1; j < bucketsArray.length; j = unchecked_inc(j)) {
-            MocOperations bucket = bucketsArray[j];
-            uint256[] memory pACtps = bucket.getPACtps();
-            normalizationFactors[j] = _calcNormalizationFactor(pACtpsBaseBucket, pACtps, bucketsArray[0], bucket);
+        for (uint256 j = 1; j < buckets_.length; j = unchecked_inc(j)) {
+            normalizationFactors[j] = _calcBucketNormalizationFactor(
+                bucketsPACtps_[0],
+                bucketsPACtps_[j],
+                buckets_[0],
+                buckets_[j]
+            );
         }
     }
 
     /**
      * @notice gets all buckets combined coverage
      *  combinedCglb = (Σ cglb(i) * lckACNormalized(i)) / Σ lckACNormalized(i)
+     * @param buckets_ buckets array
+     * @param bucketsPACtps_ all tps prices for each bucket [PREC]
      * @param normalizationFactors_ array of normalization factors [PREC]
      * @return combinedCglb combined coverage [PREC]
      */
-    function calcCombinedCglb(uint256[] memory normalizationFactors_) public view returns (uint256 combinedCglb) {
-        MocOperations[] memory bucketsArray = buckets;
+    function _calcCombinedCglb(
+        MocOperations[] memory buckets_,
+        uint256[][] memory bucketsPACtps_,
+        uint256[] memory normalizationFactors_
+    ) internal view returns (uint256 combinedCglb) {
         uint256 num;
         uint256 den;
         // TODO: in an bulk execution scenario, only one bucket at a time would change. Optimize caching values
-        for (uint256 j = 0; j < bucketsArray.length; j = unchecked_inc(j)) {
-            MocOperations bucket = bucketsArray[j];
-            (uint256 bucketCglb, uint256 bucketLckAC) = bucket.getCglbAndLckAC();
+        for (uint256 j = 0; j < buckets_.length; j = unchecked_inc(j)) {
+            MocOperations bucket = buckets_[j];
+            (uint256 bucketCglb, uint256 bucketLckAC) = bucket.calcCglbAndLckAC(bucketsPACtps_[j]);
             // empty buckets are not considered to calculate combined coverage
             if (bucketCglb != UINT256_MAX) {
                 // [PREC] = [N] * [PREC]
@@ -150,41 +184,24 @@ contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
     }
 
     /**
-     * @notice gets all buckets combined coverage
-     *  combinedCglb = (Σ cglb(i) * lckACNormalized(i)) / Σ lckACNormalized(i)
-     * @return combinedCglb combined coverage [PREC]
-     */
-    function getCombinedCglb() external view returns (uint256 combinedCglb) {
-        return calcCombinedCglb(getNormalizationFactors());
-    }
-
-    /**
-     * @notice If time, updates the EMA for all the Pegged Token prices for all the buckets.
-     * @param buckets_ buckets array
-     */
-    function _updatesCtargemaCA(MocOperations[] memory buckets_) internal {
-        for (uint256 j = 0; j < buckets_.length; j = unchecked_inc(j)) {
-            buckets_[j].updateEmas();
-        }
-    }
-
-    /**
      * @notice gets all buckets target coverage adjusted by Ema
      *  combinedCtargemaCA = (Σ ctargemaCA(i) * lckACNormalized(i)) / Σ lckACNormalized(i)
      * @param buckets_ buckets array
+     * @param bucketsPACtps_ all tps prices for each bucket [PREC]
      * @param normalizationFactors_ normalization factors array
      * @return combinedCtargemaCA combined ctargemaCA [PREC]
      */
     function _calcCombinedCtargemaCA(
         MocOperations[] memory buckets_,
+        uint256[][] memory bucketsPACtps_,
         uint256[] memory normalizationFactors_
     ) internal view returns (uint256 combinedCtargemaCA) {
         uint256 num;
         uint256 den;
         for (uint256 j = 0; j < buckets_.length; j = unchecked_inc(j)) {
             MocOperations bucket = buckets_[j];
-            uint256 bucketLckAC = bucket.getLckAC();
-            uint256 ctargemaCA = bucket.calcCtargemaCA();
+            uint256 bucketLckAC = bucket.calcLckAC(bucketsPACtps_[j]);
+            uint256 ctargemaCA = bucket.calcCtargemaCA(bucketsPACtps_[j]);
             // [PREC] = [N] * [PREC]
             uint256 lckACNormalized = bucketLckAC * normalizationFactors_[j];
             // [PREC]² = [PREC] + [PREC] * [PREC]
@@ -203,17 +220,279 @@ contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
     }
 
     /**
-     * @notice If time, updates the EMAs and calcs all buckets target coverage adjusted by Ema
-     *  combinedCtargemaCA = (Σ ctargemaCA(i) * lckACNormalized(i)) / Σ lckACNormalized(i)
-     * @param normalizationFactors_ normalization factors array
-     * @return combinedCtargemaCA combined ctargemaCA [PREC]
+     * @notice gets the real TC available to redeem considering all buckets status
+     * @dev this function only is valid when it is called by a bucket
+     * @param bucket_ bucket that is intended to operate
+     * @param buckets_ buckets array
+     * @param bucketsPACtps_ all tps prices for each bucket [PREC]
+     * @param normalizationFactors_ array of normalization factors [PREC]
+     * @return realTCAvailableToRedeem real TC available to redeem [N]
      */
-    function calcCombinedCtargemaCA(
+    function _calcRealTCAvailableToRedeem(
+        MocOperations bucket_,
+        MocOperations[] memory buckets_,
+        uint256[][] memory bucketsPACtps_,
         uint256[] memory normalizationFactors_
-    ) public returns (uint256 combinedCtargemaCA) {
+    ) internal view returns (uint256 realTCAvailableToRedeem) {
+        uint256 localTCAvailableToRedeem;
+        int256 lckACemaAdjustedSigned;
+        uint256 pTCacNormalized;
+        // TODO: in an bulk execution scenario, only one bucket at a time would change. Optimize caching values
+        for (uint256 j = 0; j < buckets_.length; j = unchecked_inc(j)) {
+            MocOperations currBucket = buckets_[j];
+            // [PREC]² = [PREC] * [PREC]
+            lckACemaAdjustedSigned +=
+                currBucket.calcLckACemaAdjusted(bucketsPACtps_[j]) *
+                int256(normalizationFactors_[j]);
+            if (currBucket == bucket_) {
+                localTCAvailableToRedeem = currBucket.calcTCAvailableToRedeem(bucketsPACtps_[j]);
+                if (localTCAvailableToRedeem == 0) return 0;
+                // [PREC]² = [PREC] * [PREC]
+                pTCacNormalized = currBucket.calcPTCac(bucketsPACtps_[j]) * normalizationFactors_[j];
+            }
+        }
+        if (lckACemaAdjustedSigned <= 0 || pTCacNormalized == 0) return 0;
+        // [N] = [PREC]² / [PREC]²
+        realTCAvailableToRedeem = uint256(lckACemaAdjustedSigned) / pTCacNormalized;
+        // [N]
+        return Math.min(realTCAvailableToRedeem, localTCAvailableToRedeem);
+    }
+
+    /**
+     * @notice gets the real TP available to mint considering all buckets status
+     * @dev this function only is valid when it is called by a bucket
+     * @param bucket_ bucket that is intended to operate
+     * @param tp_ Pegged Token address
+     * @param buckets_ buckets array
+     * @param bucketsPACtps_ all tps prices for each bucket [PREC]
+     * @return realTPAvailableToMint real TP available to mint [N]
+     */
+    function _calcRealTPAvailableToMint(
+        MocOperations bucket_,
+        address tp_,
+        MocOperations[] memory buckets_,
+        uint256[][] memory bucketsPACtps_
+    ) internal view returns (uint256 realTPAvailableToMint) {
+        int256 localTPAvailableToMintSigned;
+        int256 realTPAvailableToMintSigned;
+        // TODO: in an bulk execution scenario, only one bucket at a time would change. Optimize caching values
+        for (uint256 j = 0; j < buckets_.length; j = unchecked_inc(j)) {
+            MocOperations currBucket = buckets_[j];
+            if (currBucket != bucket_) {
+                // if TP doesn't exist in the others bucket is not taking on account
+                (, bool exists) = currBucket.peggedTokenIndex(tp_);
+                // [N] = [N] + [N]
+                if (exists) realTPAvailableToMintSigned += currBucket.calcTPAvailableToMint(tp_, bucketsPACtps_[j]);
+            } else {
+                localTPAvailableToMintSigned = currBucket.calcTPAvailableToMint(tp_, bucketsPACtps_[j]);
+                // [N] = [N] + [N]
+                realTPAvailableToMintSigned += localTPAvailableToMintSigned;
+            }
+        }
+        if (realTPAvailableToMintSigned <= 0 || localTPAvailableToMintSigned <= 0) return 0;
+        // [N]
+        return Math.min(uint256(realTPAvailableToMintSigned), uint256(localTPAvailableToMintSigned));
+    }
+
+    /**
+     * @notice get the min or max last TP price publication block among all the buckets
+     * @param buckets_ buckets array
+     * @param useMaxLastPublicationBlock_ use the max last publication block to trigger the queue execution
+     * @return lastPublicationBlock the min or max last block where there was a price publication
+     */
+    function _getLastPublicationBlock(
+        MocOperations[] memory buckets_,
+        bool useMaxLastPublicationBlock_
+    ) internal view returns (uint256 lastPublicationBlock) {
+        lastPublicationBlock = buckets_[0].getLastPublicationBlock(useMaxLastPublicationBlock_);
+        for (uint256 j = 1; j < buckets_.length; j = unchecked_inc(j)) {
+            uint256 bucketLastPublicationBlock = buckets_[j].getLastPublicationBlock(useMaxLastPublicationBlock_);
+            lastPublicationBlock = useMaxLastPublicationBlock_
+                ? Math.max(lastPublicationBlock, bucketLastPublicationBlock)
+                : Math.min(lastPublicationBlock, bucketLastPublicationBlock);
+        }
+    }
+
+    // ------- External Functions -------
+
+    /**
+     * @notice get combined coverage and combined ctargemaCA
+     * @param bucket_ bucket that is intended to operate
+     * @return combinedCglb combined coverage [PREC]
+     * @return combinedCtargemaCA combined ctargemaCA [PREC]
+     * @return bucketPACtps all tps prices for the given bucket [PREC]
+     */
+    function getCombinedValues(
+        MocOperations bucket_
+    ) external returns (uint256 combinedCglb, uint256 combinedCtargemaCA, uint256[] memory bucketPACtps) {
         MocOperations[] memory bucketsArray = buckets;
+        uint256[][] memory bucketsPACtps = _getBucketsPACtps(bucketsArray);
+        uint256[] memory normalizationFactors = _calcNormalizationFactors(bucketsArray, bucketsPACtps);
         _updatesCtargemaCA(bucketsArray);
-        return _calcCombinedCtargemaCA(bucketsArray, normalizationFactors_);
+        return (
+            _calcCombinedCglb(bucketsArray, bucketsPACtps, normalizationFactors),
+            _calcCombinedCtargemaCA(bucketsArray, bucketsPACtps, normalizationFactors),
+            bucketsPACtps[bucketIndex[bucket_].index]
+        );
+    }
+
+    /**
+     * @notice get combined values and TC available to redeem
+     * @param bucket_ bucket that is intended to operate
+     * @return combinedCglb combined coverage [PREC]
+     * @return combinedCtargemaCA combined ctargemaCA [PREC]
+     * @return realTCAvailableToRedeem real TC available to redeem [N]
+     * @return bucketPACtps all tps prices for the given bucket [PREC]
+     */
+    function getCombinedAndTC(
+        MocOperations bucket_
+    )
+        external
+        returns (
+            uint256 combinedCglb,
+            uint256 combinedCtargemaCA,
+            uint256 realTCAvailableToRedeem,
+            uint256[] memory bucketPACtps
+        )
+    {
+        MocOperations[] memory bucketsArray = buckets;
+        uint256[][] memory bucketsPACtps = _getBucketsPACtps(bucketsArray);
+        uint256[] memory normalizationFactors = _calcNormalizationFactors(bucketsArray, bucketsPACtps);
+        _updatesCtargemaCA(bucketsArray);
+        return (
+            _calcCombinedCglb(bucketsArray, bucketsPACtps, normalizationFactors),
+            _calcCombinedCtargemaCA(bucketsArray, bucketsPACtps, normalizationFactors),
+            _calcRealTCAvailableToRedeem(bucket_, bucketsArray, bucketsPACtps, normalizationFactors),
+            bucketsPACtps[bucketIndex[bucket_].index]
+        );
+    }
+
+    /**
+     * @notice get combined values and TP available to mint
+     * @param bucket_ bucket that is intended to operate
+     * @param tp_ Pegged Token that is intended to operate
+     * @return combinedCglb combined coverage [PREC]
+     * @return combinedCtargemaCA combined ctargemaCA [PREC]
+     * @return realTPAvailableToMint real TP available to mint [N]
+     * @return bucketPACtps all tps prices for the given bucket [PREC]
+     */
+    function getCombinedAndTP(
+        MocOperations bucket_,
+        address tp_
+    )
+        external
+        returns (
+            uint256 combinedCglb,
+            uint256 combinedCtargemaCA,
+            uint256 realTPAvailableToMint,
+            uint256[] memory bucketPACtps
+        )
+    {
+        MocOperations[] memory bucketsArray = buckets;
+        uint256[][] memory bucketsPACtps = _getBucketsPACtps(bucketsArray);
+        uint256[] memory normalizationFactors = _calcNormalizationFactors(bucketsArray, bucketsPACtps);
+        _updatesCtargemaCA(bucketsArray);
+        return (
+            _calcCombinedCglb(bucketsArray, bucketsPACtps, normalizationFactors),
+            _calcCombinedCtargemaCA(bucketsArray, bucketsPACtps, normalizationFactors),
+            _calcRealTPAvailableToMint(bucket_, tp_, bucketsArray, bucketsPACtps),
+            bucketsPACtps[bucketIndex[bucket_].index]
+        );
+    }
+
+    /**
+     * @notice get combined values, TC available to redeem and TP available to mint
+     * @param bucket_ bucket that is intended to operate
+     * @param tp_ Pegged Token that is intended to operate
+     * @return combinedCglb combined coverage [PREC]
+     * @return combinedCtargemaCA combined ctargemaCA [PREC]
+     * @return realTCAvailableToRedeem real TC available to redeem [N]
+     * @return realTPAvailableToMint real TP available to mint [N]
+     * @return bucketPACtps all tps prices for the given bucket [PREC]
+     */
+    function getCombinedAndTCAndTP(
+        MocOperations bucket_,
+        address tp_
+    )
+        external
+        returns (
+            uint256 combinedCglb,
+            uint256 combinedCtargemaCA,
+            uint256 realTCAvailableToRedeem,
+            uint256 realTPAvailableToMint,
+            uint256[] memory bucketPACtps
+        )
+    {
+        MocOperations[] memory bucketsArray = buckets;
+        uint256[][] memory bucketsPACtps = _getBucketsPACtps(bucketsArray);
+        uint256[] memory normalizationFactors = _calcNormalizationFactors(bucketsArray, bucketsPACtps);
+        _updatesCtargemaCA(bucketsArray);
+        return (
+            _calcCombinedCglb(bucketsArray, bucketsPACtps, normalizationFactors),
+            _calcCombinedCtargemaCA(bucketsArray, bucketsPACtps, normalizationFactors),
+            _calcRealTCAvailableToRedeem(bucket_, bucketsArray, bucketsPACtps, normalizationFactors),
+            _calcRealTPAvailableToMint(bucket_, tp_, bucketsArray, bucketsPACtps),
+            bucketsPACtps[bucketIndex[bucket_].index]
+        );
+    }
+
+    /**
+     * @notice return current amount of buckets
+     */
+    function getBucketAmount() external view returns (uint256) {
+        return buckets.length;
+    }
+
+    /**
+     * @notice gets all TP prices for each bucket
+     * @return bucketsPACtps All tps prices [PREC]
+     */
+    function getBucketsPACtps() external view returns (uint256[][] memory bucketsPACtps) {
+        return _getBucketsPACtps(buckets);
+    }
+
+    /**
+     * @notice gets all bucket normalization factors
+     * @return normalizationFactors array of normalization factors [PREC]
+     */
+    function getNormalizationFactors() external view returns (uint256[] memory normalizationFactors) {
+        MocOperations[] memory bucketsArray = buckets;
+        return _calcNormalizationFactors(bucketsArray, _getBucketsPACtps(bucketsArray));
+    }
+
+    /**
+     * @notice calc all bucket normalization factors
+     * @param bucketsPACtps_ all tps prices for each bucket [PREC]
+     * @return normalizationFactors array of normalization factors [PREC]
+     */
+    function calcNormalizationFactorsWithPrices(
+        uint256[][] calldata bucketsPACtps_
+    ) external view returns (uint256[] memory normalizationFactors) {
+        return _calcNormalizationFactors(buckets, bucketsPACtps_);
+    }
+
+    /**
+     * @notice gets all buckets combined coverage
+     *  combinedCglb = (Σ cglb(i) * lckACNormalized(i)) / Σ lckACNormalized(i)
+     * @return combinedCglb combined coverage [PREC]
+     */
+    function getCombinedCglb() external view returns (uint256 combinedCglb) {
+        MocOperations[] memory bucketsArray = buckets;
+        uint256[][] memory bucketsPACtps = _getBucketsPACtps(bucketsArray);
+        return _calcCombinedCglb(bucketsArray, bucketsPACtps, _calcNormalizationFactors(bucketsArray, bucketsPACtps));
+    }
+
+    /**
+     * @notice gets all buckets combined coverage
+     *  combinedCglb = (Σ cglb(i) * lckACNormalized(i)) / Σ lckACNormalized(i)
+     * @param bucketsPACtps_ all tps prices for each bucket [PREC]
+     * @return combinedCglb combined coverage [PREC]
+     */
+    function calcCombinedCglbWithPrices(
+        uint256[][] calldata bucketsPACtps_
+    ) external view returns (uint256 combinedCglb) {
+        MocOperations[] memory bucketsArray = buckets;
+        return _calcCombinedCglb(bucketsArray, bucketsPACtps_, _calcNormalizationFactors(bucketsArray, bucketsPACtps_));
     }
 
     /**
@@ -223,41 +502,32 @@ contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
      */
 
     function getCombinedCtargemaCA() public view returns (uint256 combinedCtargemaCA) {
-        return _calcCombinedCtargemaCA(buckets, getNormalizationFactors());
-    }
-
-    /**
-     * @notice gets the real TC available to redeem considering all buckets status
-     * @dev this function only is valid when it is called by a bucket
-     * @param bucket_ bucket that is intended to operate
-     * @param normalizationFactors_ array of normalization factors [PREC]
-     * @return realTCAvailableToRedeem real TC available to redeem [N]
-     */
-    function calcRealTCAvailableToRedeem(
-        MocOperations bucket_,
-        uint256[] memory normalizationFactors_
-    ) public view returns (uint256 realTCAvailableToRedeem) {
         MocOperations[] memory bucketsArray = buckets;
-        uint256 localTCAvailableToRedeem;
-        int256 lckACemaAdjustedSigned;
-        uint256 pTCacNormalized;
-        // TODO: in an bulk execution scenario, only one bucket at a time would change. Optimize caching values
-        for (uint256 j = 0; j < bucketsArray.length; j = unchecked_inc(j)) {
-            MocOperations bucket = bucketsArray[j];
-            // [PREC]² = [PREC] * [PREC]
-            lckACemaAdjustedSigned += bucket.getLckACemaAdjusted() * int256(normalizationFactors_[j]);
-            if (bucket == bucket_) {
-                localTCAvailableToRedeem = bucket.getTCAvailableToRedeem();
-                if (localTCAvailableToRedeem == 0) return 0;
-                // [PREC]² = [PREC] * [PREC]
-                pTCacNormalized = bucket.getPTCac() * normalizationFactors_[j];
-            }
-        }
-        if (lckACemaAdjustedSigned <= 0) return 0;
-        // [N] = [PREC]² / [PREC]²
-        realTCAvailableToRedeem = uint256(lckACemaAdjustedSigned) / pTCacNormalized;
-        // [N]
-        return Math.min(realTCAvailableToRedeem, localTCAvailableToRedeem);
+        uint256[][] memory bucketsPACtps = _getBucketsPACtps(bucketsArray);
+        return
+            _calcCombinedCtargemaCA(
+                bucketsArray,
+                bucketsPACtps,
+                _calcNormalizationFactors(bucketsArray, bucketsPACtps)
+            );
+    }
+
+    /**
+     * @notice gets all buckets target coverage adjusted by Ema
+     *  combinedCtargemaCA = (Σ ctargemaCA(i) * lckACNormalized(i)) / Σ lckACNormalized(i)
+     * @param bucketsPACtps_ all tps prices for each bucket [PREC]
+     * @return combinedCtargemaCA combined ctargemaCA [PREC]
+     */
+    function calcCombinedCtargemaCAWithPrices(
+        uint256[][] calldata bucketsPACtps_
+    ) external view returns (uint256 combinedCtargemaCA) {
+        MocOperations[] memory bucketsArray = buckets;
+        return
+            _calcCombinedCtargemaCA(
+                bucketsArray,
+                bucketsPACtps_,
+                _calcNormalizationFactors(bucketsArray, bucketsPACtps_)
+            );
     }
 
     /**
@@ -266,8 +536,37 @@ contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
      * @param bucket_ bucket that is intended to operate
      * @return realTCAvailableToRedeem real TC available to redeem [N]
      */
-    function getRealTCAvailableToRedeem(MocOperations bucket_) public view returns (uint256 realTCAvailableToRedeem) {
-        return calcRealTCAvailableToRedeem(bucket_, getNormalizationFactors());
+    function getRealTCAvailableToRedeem(MocOperations bucket_) external view returns (uint256 realTCAvailableToRedeem) {
+        MocOperations[] memory bucketsArray = buckets;
+        uint256[][] memory bucketsPACtps = _getBucketsPACtps(bucketsArray);
+        return
+            _calcRealTCAvailableToRedeem(
+                bucket_,
+                bucketsArray,
+                bucketsPACtps,
+                _calcNormalizationFactors(bucketsArray, bucketsPACtps)
+            );
+    }
+
+    /**
+     * @notice gets the real TC available to redeem considering all buckets status
+     * @dev this function only is valid when it is called by a bucket
+     * @param bucket_ bucket that is intended to operate
+     * @param bucketsPACtps_ all tps prices for each bucket [PREC]
+     * @return realTCAvailableToRedeem real TC available to redeem [N]
+     */
+    function calcRealTCAvailableToRedeemWithPrices(
+        MocOperations bucket_,
+        uint256[][] calldata bucketsPACtps_
+    ) external view returns (uint256 realTCAvailableToRedeem) {
+        MocOperations[] memory bucketsArray = buckets;
+        return
+            _calcRealTCAvailableToRedeem(
+                bucket_,
+                bucketsArray,
+                bucketsPACtps_,
+                _calcNormalizationFactors(bucketsArray, bucketsPACtps_)
+            );
     }
 
     /**
@@ -281,25 +580,35 @@ contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
         MocOperations bucket_,
         address tp_
     ) external view returns (uint256 realTPAvailableToMint) {
-        int256 localTPAvailableToMintSigned;
-        int256 realTPAvailableToMintSigned;
         MocOperations[] memory bucketsArray = buckets;
-        // TODO: in an bulk execution scenario, only one bucket at a time would change. Optimize caching values
-        for (uint256 j = 0; j < bucketsArray.length; j = unchecked_inc(j)) {
-            if (bucketsArray[j] != bucket_) {
-                // if TP doesn't exist in the others bucket is not taking on account
-                (, bool exists) = bucketsArray[j].peggedTokenIndex(tp_);
-                // [N] = [N] + [N]
-                if (exists) realTPAvailableToMintSigned += bucketsArray[j].getTPAvailableToMint(tp_);
-            } else {
-                localTPAvailableToMintSigned = bucketsArray[j].getTPAvailableToMint(tp_);
-                // [N] = [N] + [N]
-                realTPAvailableToMintSigned += localTPAvailableToMintSigned;
-            }
-        }
-        if (realTPAvailableToMintSigned <= 0 || localTPAvailableToMintSigned <= 0) return 0;
-        // [N]
-        return Math.min(uint256(realTPAvailableToMintSigned), uint256(localTPAvailableToMintSigned));
+        return _calcRealTPAvailableToMint(bucket_, tp_, bucketsArray, _getBucketsPACtps(bucketsArray));
+    }
+
+    /**
+     * @notice gets the real TP available to mint considering all buckets status
+     * @dev this function only is valid when it is called by a bucket
+     * @param bucket_ bucket that is intended to operate
+     * @param tp_ Pegged Token address
+     * @param bucketsPACtps_ all tps prices for each bucket [PREC]
+     * @return realTPAvailableToMint real TP available to mint [N]
+     */
+    function calcRealTPAvailableToMintWithPrices(
+        MocOperations bucket_,
+        address tp_,
+        uint256[][] calldata bucketsPACtps_
+    ) external view returns (uint256 realTPAvailableToMint) {
+        return _calcRealTPAvailableToMint(bucket_, tp_, buckets, bucketsPACtps_);
+    }
+
+    /**
+     * @notice get the min or max last TP price publication block among all the buckets
+     * @param useMaxLastPublicationBlock_ use the max last publication block to trigger the queue execution
+     * @return lastPublicationBlock the min or max last block where there was a price publication.
+     */
+    function getLastPublicationBlock(
+        bool useMaxLastPublicationBlock_
+    ) external view returns (uint256 lastPublicationBlock) {
+        return _getLastPublicationBlock(buckets, useMaxLastPublicationBlock_);
     }
 
     /**
@@ -309,18 +618,20 @@ contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
      * @param executionFeeRecipient_ address who receives all the execution fee
      */
     function execute(address payable executionFeeRecipient_) external notPaused nonReentrant {
-        uint256[] memory normalizationFactors = getNormalizationFactors();
+        MocOperations[] memory bucketsArray = buckets;
         uint256 bucketsCounter;
         uint256 totalExecutionFee;
         uint256 remainingOperToExecute = maxOperPerBatch;
-        uint256 bucketsLength = buckets.length;
-        while (bucketsCounter < bucketsLength && remainingOperToExecute > 0) {
+        uint256 blocksSinceLastPublication = block.number -
+            _getLastPublicationBlock(bucketsArray, useMaxLastPublicationBlock);
+
+        while (bucketsCounter < bucketsArray.length && remainingOperToExecute > 0) {
             // use block.number as bucket index seed not to start always with the same bucket
-            uint256 iBucket = (block.number + bucketsCounter) % bucketsLength;
-            (uint256 executionFee, uint256 operExecuted) = MocQueue(buckets[iBucket].mocQueue()).execute(
+            uint256 iBucket = (block.number + bucketsCounter) % bucketsArray.length;
+            (uint256 executionFee, uint256 operExecuted) = MocQueue(bucketsArray[iBucket].mocQueue()).execute(
                 msg.sender,
-                normalizationFactors,
-                remainingOperToExecute
+                remainingOperToExecute,
+                blocksSinceLastPublication
             );
             unchecked {
                 totalExecutionFee += executionFee;
@@ -328,43 +639,39 @@ contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
                 bucketsCounter += 1;
             }
         }
-        if (totalExecutionFee > 0) {
-            // if execution fees were increased before the execution, the balance could not be enough
-            // to pay the required, so, the recipient will receive everything that the contract has
-            if (totalExecutionFee > address(this).balance) totalExecutionFee = address(this).balance;
-            // solhint-disable-next-line avoid-low-level-calls
-            (bool success, ) = executionFeeRecipient_.call{ value: totalExecutionFee }("");
-            if (!success) revert ExecutionFeePaymentFailed();
-        }
+        _payExecutionFee(totalExecutionFee, executionFeeRecipient_);
     }
 
     /**
-     * @notice true if the some queue has at least one Operation ready to be executed
+     * @notice Processes Operations on a liquidated bucket
+     * @dev does not revert on Operation failure, throws events according to
+     * the Oper type and result
+     * @param executionFeeRecipient_ address who receives all the execution fee
+     */
+    function executeLiquidatedBucket(
+        MocOperations liquidatedBucket_,
+        address payable executionFeeRecipient_
+    ) external notPaused nonReentrant {
+        if (!bucketIndex[liquidatedBucket_].liquidated) revert BucketNotLiquidated();
+        if (MocQueue(liquidatedBucket_.mocQueue()).isEmpty()) revert BucketEmpty();
+
+        (uint256 totalExecutionFee, ) = MocQueue(liquidatedBucket_.mocQueue()).execute(
+            msg.sender,
+            maxOperPerBatch,
+            0 /*blocksSinceLastPublication; allow to execute everything*/
+        );
+
+        _payExecutionFee(totalExecutionFee, executionFeeRecipient_);
+    }
+
+    /**
+     * @notice true if some queue has at least one Operation ready to be executed
      */
     function readyToExecute() public view returns (bool) {
         for (uint256 j = 0; j < buckets.length; j = unchecked_inc(j)) {
             if (MocQueue(buckets[j].mocQueue()).readyToExecute()) return true;
         }
         return false;
-    }
-
-    // ------- Only Authorized Functions -------
-
-    /**
-     * @notice adds a new bucket
-     * @param bucket_ address of the mocOperations implementation to interact with
-     * @dev buckets should be added using the corresponding changer template, which
-     *      should guarantee bucket is not already part of the solution and all its
-     *      TPs exists on base bucket (normalization precondition)
-     */
-    function addBucket(MocOperations bucket_) external onlyAuthorizedChanger {
-        if (bucketIndex[address(bucket_)].exists) revert BucketAlreadyExists();
-        uint256 newBucketIndex = uint256(buckets.length);
-        bucketIndex[address(bucket_)] = BucketIndex({ index: newBucketIndex, exists: true });
-
-        buckets.push(bucket_);
-
-        emit BucketAdded(newBucketIndex, address(bucket_));
     }
 
     /**
@@ -376,8 +683,19 @@ contract MocMultiCollateralGuard is MocUpgradable, ReentrancyGuardUpgradeable {
         maxOperPerBatch = maxOperPerBatch_;
     }
 
+    /**
+     * @notice switches the way that price providers trigger the queue execution using the last publication block
+     * false: use the minimum, so operations enqueued before the oldest price are executed. New operations
+     *  have to wait until all the prices are updated
+     * true: use the maximum, so operations enqueued before the newest price are executed. New operations
+     *  have to wait until only one price is updated
+     * @param useMaxLastPublicationBlock_ new way to trigger the queue execution using the last publication block
+     */
+    function setUseMaxLastPublicationBlock(bool useMaxLastPublicationBlock_) external onlyAuthorizedChanger {
+        useMaxLastPublicationBlock = useMaxLastPublicationBlock_;
+    }
+
     // @notice used to receive executions fee payment
-    /* solhint-disable-next-line no-empty-blocks */
     receive() external payable {}
 
     /**

@@ -19,11 +19,12 @@ timedDescribe("Feature: MocQueue Operation min waiting Blk", function () {
     let bob: Address;
     beforeEach(async function () {
       ({ deployer, alice, bob } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, false);
+      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, "MocQueueBasefeeMock");
       const mocContracts = await fixtureDeploy();
 
       ({ mocQueue } = mocContracts);
       mocFunctions = await mocFunctionsRC20(mocContracts);
+      await mocQueue.setMaxOperWaitingBlk(11);
       await mocQueue.setMinOperWaitingBlk(10);
     });
     describe("WHEN both Alice and Bob register a valid operation", function () {

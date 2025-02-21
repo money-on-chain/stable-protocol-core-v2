@@ -28,7 +28,7 @@ const redeemTCandTPQueueBehavior = function () {
   let prevTPBalance: Balance;
   const TP_0 = 0;
   const {
-    execFeeParams: { redeemTCandTPExecFee },
+    execCostParams: { redeemTCandTPExecCost },
   } = getNetworkDeployParams(hre).queueParams;
   describe("Feature: joint Redeem TC and TP operation", function () {
     beforeEach(async function () {
@@ -52,11 +52,10 @@ const redeemTCandTPQueueBehavior = function () {
             recipient: alice,
             vendor: noVendor,
           };
-          const combinedCglb = 10;
-          const combinedCtargemaCA_ = 10;
-          await expect(
-            mocImpl.execRedeemTCandTP(redeemTCandTPParams, combinedCglb, combinedCtargemaCA_),
-          ).to.be.revertedWithCustomError(mocImpl, ERRORS.ONLY_QUEUE);
+          await expect(mocImpl.execRedeemTCandTP(redeemTCandTPParams)).to.be.revertedWithCustomError(
+            mocImpl,
+            ERRORS.ONLY_QUEUE,
+          );
         });
       });
       describe("WHEN she registers a joint redeem Operation of 100 TC and max 800 TP", function () {
@@ -100,7 +99,7 @@ const redeemTCandTPQueueBehavior = function () {
             const mocQueueBalance = await ethersGetBalance(mocQueue.address);
             expect(mocQueueBalance).to.be.equal(0);
             const executorBalanceAfter = await ethersGetBalance(executor);
-            expect(executorBalanceAfter).to.be.equal(redeemTCandTPExecFee.add(executorBalanceBefore));
+            expect(executorBalanceAfter).to.be.equal(redeemTCandTPExecCost.add(executorBalanceBefore));
           });
         });
         describe("AND Pegged Token has been revaluated leaving the protocol below coverage", function () {
@@ -147,7 +146,7 @@ const redeemTCandTPQueueBehavior = function () {
             assertPrec(prevTPBalance, await mocFunctions.tpBalanceOf(TP_0, alice));
           });
           it("THEN alice spent the execution fees", async function () {
-            assertPrec(await ethersGetBalance(alice), alicePrevBalance.sub(redeemTCandTPExecFee));
+            assertPrec(await ethersGetBalance(alice), alicePrevBalance.sub(redeemTCandTPExecCost));
           });
         });
       });

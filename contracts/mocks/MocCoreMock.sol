@@ -19,7 +19,7 @@ contract MocCoreMock is MocCore {
 
     // ------- Storage -------
     // Collateral Asset token
-    IERC20 public acToken;
+    IERC20 public _acToken;
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -45,19 +45,19 @@ contract MocCoreMock is MocCore {
      *        in Collateral Asset to Moc Fee Flow during the settlement [PREC]
      *      appreciationFactor pct of the gain because Pegged Tokens devaluation that is returned
      *        in Pegged Tokens to appreciation beneficiary during the settlement [PREC]
-     *      bes number of blocks between settlements
+     *      settlementTimeSpan time between settlements
      *      tcInterestCollectorAddress TC interest collector address
      *      tcInterestRate pct interest charged to TC holders on the total collateral in the protocol [PREC]
-     *      tcInterestPaymentBlockSpan amount of blocks to wait for next TC interest payment
+     *      tcInterestPaymentTimeSpan amount of seconds to wait for next TC interest payment
      *      maxAbsoluteOpProviderAddress max absolute operation provider address
      *      maxOpDiffProviderAddress max operation difference provider address
-     *      decayBlockSpan number of blocks that have to elapse for the linear decay factor to be 0
-     *      emaCalculationBlockSpan amount of blocks to wait between Pegged ema calculation
+     *      decayTimeSpan number of seconds that have to elapse for the linear decay factor to be 0
+     *      emaCalculationTimeSpan amount of seconds to wait between Pegged ema calculation
      *      mocVendors address for MocVendors contract
      *      mocQueueAddress address for MocQueue contract
      */
     function initialize(InitializeParams calldata initializeParams_) external initializer {
-        acToken = IERC20(initializeParams_.acTokenAddress);
+        _acToken = IERC20(initializeParams_.acTokenAddress);
         __MocCore_init(initializeParams_.initializeCoreParams);
     }
 
@@ -70,7 +70,7 @@ contract MocCoreMock is MocCore {
      */
     function acTransfer(address to_, uint256 amount_) internal override {
         if (amount_ > 0) {
-            SafeERC20.safeTransfer(acToken, to_, amount_);
+            SafeERC20.safeTransfer(_acToken, to_, amount_);
         }
     }
 
@@ -78,7 +78,14 @@ contract MocCoreMock is MocCore {
      * @inheritdoc MocCore
      */
     function acBalanceOf(address account) internal view override returns (uint256 balance) {
-        return acToken.balanceOf(account);
+        return _acToken.balanceOf(account);
+    }
+
+    /**
+     * @inheritdoc MocCore
+     */
+    function acToken() external view override returns (address) {
+        return address(_acToken);
     }
 
     /**
@@ -96,7 +103,7 @@ contract MocCoreMock is MocCore {
         address recipient_,
         address vendor_
     ) public payable returns (uint256 qACtotalNeeded, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs) {
-        SafeERC20.safeTransferFrom(acToken, msg.sender, address(this), qACmax_);
+        SafeERC20.safeTransferFrom(_acToken, msg.sender, address(this), qACmax_);
         qACLockedInPending += qACmax_;
         MintTCParams memory params = MintTCParams({
             qTC: qTC_,
@@ -132,7 +139,7 @@ contract MocCoreMock is MocCore {
         // because operation is used with the queue, funds are locked and burned from this address
         // we need to mint the same amount before
         tcToken.mint(address(this), qTC_);
-        (qACtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCto(params, uint256(this.getTCAvailableToRedeem()));
+        (qACtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCto(params);
         tcToken.burn(msg.sender, qTC_);
         return (qACtoRedeem, qFeeTokenTotalNeeded, feeCalcs);
     }
@@ -154,7 +161,7 @@ contract MocCoreMock is MocCore {
         address recipient_,
         address vendor_
     ) public payable returns (uint256 qACtotalNeeded, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs) {
-        SafeERC20.safeTransferFrom(acToken, msg.sender, address(this), qACmax_);
+        SafeERC20.safeTransferFrom(_acToken, msg.sender, address(this), qACmax_);
         qACLockedInPending += qACmax_;
         MintTPParams memory params = MintTPParams({
             tp: tp_,
@@ -164,7 +171,7 @@ contract MocCoreMock is MocCore {
             recipient: recipient_,
             vendor: vendor_
         });
-        return _mintTPto(params, uint256(this.getTPAvailableToMint(params.tp)));
+        return _mintTPto(params);
     }
 
     /**
@@ -224,7 +231,7 @@ contract MocCoreMock is MocCore {
         payable
         returns (uint256 qACtotalNeeded, uint256 qTCtoMint, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        SafeERC20.safeTransferFrom(acToken, msg.sender, address(this), qACmax_);
+        SafeERC20.safeTransferFrom(_acToken, msg.sender, address(this), qACmax_);
         qACLockedInPending += qACmax_;
         MintTCandTPParams memory params = MintTCandTPParams({
             tp: tp_,
@@ -276,11 +283,7 @@ contract MocCoreMock is MocCore {
         // we need to mint the same amount before
         IMocRC20(tp_).mint(address(this), qTP_);
         tcToken.mint(address(this), qTC_);
-        (qACtoRedeem, qTPtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCandTPto(
-            params,
-            this.getCglb(),
-            this.calcCtargemaCA()
-        );
+        (qACtoRedeem, qTPtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCandTPto(params);
         IMocRC20(tp_).burn(address(this), qTP_ - qTPtoRedeem);
         IMocRC20(tp_).burn(msg.sender, qTPtoRedeem);
         tcToken.burn(msg.sender, qTC_);
@@ -311,7 +314,7 @@ contract MocCoreMock is MocCore {
         payable
         returns (uint256 qACSurcharges, uint256 qTPMinted, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        SafeERC20.safeTransferFrom(acToken, msg.sender, address(this), qACmax_);
+        SafeERC20.safeTransferFrom(_acToken, msg.sender, address(this), qACmax_);
         qACLockedInPending += qACmax_;
         SwapTPforTPParams memory params = SwapTPforTPParams({
             tpFrom: tpFrom_,
@@ -326,11 +329,7 @@ contract MocCoreMock is MocCore {
         // because operation is used with the queue, funds are locked and burned from this address
         // we need to mint the same amount before
         IMocRC20(tpFrom_).mint(address(this), qTP_);
-        (qACSurcharges, qTPMinted, qFeeTokenTotalNeeded, feeCalcs) = _swapTPforTPto(
-            params,
-            uint256(this.getTPAvailableToMint(params.tpTo)),
-            this.calcCtargemaTP(params.tpTo) > this.calcCtargemaTP(params.tpFrom)
-        );
+        (qACSurcharges, qTPMinted, qFeeTokenTotalNeeded, feeCalcs) = _swapTPforTPto(params);
         IMocRC20(tpFrom_).burn(msg.sender, qTP_);
         return (qACSurcharges, qTPMinted, qFeeTokenTotalNeeded, feeCalcs);
     }
@@ -357,7 +356,7 @@ contract MocCoreMock is MocCore {
         payable
         returns (uint256 qACSurcharges, uint256 qTCMinted, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        SafeERC20.safeTransferFrom(acToken, msg.sender, address(this), qACmax_);
+        SafeERC20.safeTransferFrom(_acToken, msg.sender, address(this), qACmax_);
         qACLockedInPending += qACmax_;
         SwapTPforTCParams memory params = SwapTPforTCParams({
             tp: tp_,
@@ -398,7 +397,7 @@ contract MocCoreMock is MocCore {
         payable
         returns (uint256 qACSurcharges, uint256 qTPtoMint, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        SafeERC20.safeTransferFrom(acToken, msg.sender, address(this), qACmax_);
+        SafeERC20.safeTransferFrom(_acToken, msg.sender, address(this), qACmax_);
         qACLockedInPending += qACmax_;
         SwapTCforTPParams memory params = SwapTCforTPParams({
             tp: tp_,
@@ -412,11 +411,7 @@ contract MocCoreMock is MocCore {
         // because operation is used with the queue, funds are locked and burned from this address
         // we need to mint the same amount before
         tcToken.mint(address(this), qTC_);
-        (qACSurcharges, qTPtoMint, qFeeTokenTotalNeeded, feeCalcs) = _swapTCforTPto(
-            params,
-            uint256(this.getTCAvailableToRedeem()),
-            uint256(this.getTPAvailableToMint(params.tp))
-        );
+        (qACSurcharges, qTPtoMint, qFeeTokenTotalNeeded, feeCalcs) = _swapTCforTPto(params);
         tcToken.burn(msg.sender, qTC_);
         return (qACSurcharges, qTPtoMint, qFeeTokenTotalNeeded, feeCalcs);
     }
@@ -427,7 +422,7 @@ contract MocCoreMock is MocCore {
      * @notice Refreshes the AC holdings for the Bucket
      * @dev Intended to be use as notification after an RC20 AC transfer to this contract
      */
-    function refreshACBalance() external {
+    function refreshACBalance() external override {
         uint256 unaccountedAcBalance = acBalanceOf(address(this)) - nACcb;
         // On this implementation, AC token balance is nACcb plus AC locked on pending operations
         if (unaccountedAcBalance > 0) _depositAC(unaccountedAcBalance);

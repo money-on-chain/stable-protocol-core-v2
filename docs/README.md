@@ -119,9 +119,7 @@ There are two possible outcomes for each Operation, that will yield the correspo
 
 #### Settlement
 
-Settlements are a time[^1] based recurrent process which relies on block number to allow/reject execution. Currently, in contrast to previous models, settlement only executes success fee payments.
-
-[^1]: based on a given number of blocks dependent on the network's mining rate.
+Settlements are a time based recurrent process which relies on block timestamp to allow/reject execution. Currently, in contrast to previous models, settlement only executes success fee payments.
 
 #### Update Emas
 
@@ -131,9 +129,9 @@ The system relies on price moving averages to smooth out any price spike for cov
 
 If the TP/Collateral price drops drastically, an none of the incentive mechanisms along the coverage dropping prevents it to cross the liquidation threshold (currently: coverage < 1.04) the system will enter the liquidation state and, if liquidation enabled, the liquidation function will be available to be executed.
 
-Although there is an specific method to evaluate liquidation (`evalLiquidation`), to guarantee this process is executed, the same logic is evaluated and, if needed, executed in every MoC state changing method.
+Although there is an specific method to evaluate liquidation (`isLiquidationAvailable`) and another to execute it(`liquidate`) to guarantee this process is executed, the same logic is evaluated and, if needed, executed in every MoC state changing method.
 
-Liquidation process will invalidate the TC Token (it cannot be transfer any more) as a precaution measure as it has no more Assets backing it, it has no value. Users can redeem all of their TPs at once, valued at the liquidation price.
+Liquidation process will make the TC Token lose its value, it has no more Assets backing it and users can redeem all of their TPs at once, valued at the liquidation price.
 
 #### Collateral injection
 

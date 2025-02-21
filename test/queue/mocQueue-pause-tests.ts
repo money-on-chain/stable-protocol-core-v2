@@ -18,7 +18,7 @@ timedDescribe("Feature: MocQueue Pausing", function () {
 
     before(async function () {
       ({ deployer: pauser, alice } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, false);
+      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, "MocQueueBasefeeMock");
       const mocContracts = await fixtureDeploy();
       mocFunctions = await mocFunctionsRC20(mocContracts);
 

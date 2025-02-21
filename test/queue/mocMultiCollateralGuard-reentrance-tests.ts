@@ -17,7 +17,7 @@ timedDescribe("Feature: mocMultiCollateralGuard reentrance tests", () => {
   describe("GIVEN a mocMultiCollateralGuard implementation with queued operations", function () {
     before(async function () {
       ({ deployer } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, false);
+      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, "MocQueueBasefeeMock");
       mocContracts = await fixtureDeploy();
       mocFunctions = await mocFunctionsRC20(mocContracts);
       await mocFunctions.mintTC({ from: deployer, qTC: 1000, execute: false });

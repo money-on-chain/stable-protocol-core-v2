@@ -32,7 +32,7 @@ const redeemTPBehavior = function (setup: BaseSetupFunction) {
   const {
     mocAddresses: { mocFeeFlowAddress },
     queueParams: {
-      execFeeParams: { tpRedeemExecFee },
+      execCostParams: { tpRedeemExecCost },
     },
   } = getNetworkDeployParams(hre);
 
@@ -42,7 +42,7 @@ const redeemTPBehavior = function (setup: BaseSetupFunction) {
       ({ mocImpl } = mocContracts);
       ({ alice, bob, vendor } = await getNamedAccounts());
       expectEvent = expectEventFor(mocContracts, "TPRedeemed");
-      assertACResult = mocFunctions.assertACResult(-tpRedeemExecFee);
+      assertACResult = mocFunctions.assertACResult(-tpRedeemExecCost);
       tp0 = mocContracts.mocPeggedTokens[TP_0].address;
     }
 

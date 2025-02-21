@@ -13,8 +13,9 @@ import {
 
 const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
   const { deployments, getNamedAccounts } = hre;
-  const { pauser } = await getNamedAccounts();
-  const { coreParams, settlementParams, feeParams, tpParams, mocAddresses, gasLimit } = getNetworkDeployParams(hre);
+  const { deployer, pauser } = await getNamedAccounts();
+  const { coreParams, settlementParams, feeParams, tpParams, mocAddresses, liquidationParams, gasLimit } =
+    getNetworkDeployParams(hre);
   const signer = ethers.provider.getSigner();
 
   const deployedMocExpansionContract = await deployments.getOrNull("MocCACoinbaseExpansion");
@@ -22,7 +23,7 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
 
   const deployedTCContract = await deployments.getOrNull("CollateralTokenCoinbaseProxy");
   if (!deployedTCContract) throw new Error("No CollateralTokenCoinbaseProxy deployed.");
-  const CollateralToken = await ethers.getContractAt("MocTC", deployedTCContract.address, signer);
+  const CollateralToken = await ethers.getContractAt("MocRC20", deployedTCContract.address, signer);
 
   const deployedMocVendors = await deployments.getOrNull("MocVendorsCACoinbaseProxy");
   if (!deployedMocVendors) throw new Error("No MocVendors deployed.");
@@ -77,30 +78,32 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
             mocAppreciationBeneficiaryAddress,
             protThrld: coreParams.protThrld,
             liqThrld: coreParams.liqThrld,
-            feeRetainer: feeParams.feeRetainer,
-            tcMintFee: feeParams.mintFee,
-            tcRedeemFee: feeParams.redeemFee,
-            swapTPforTPFee: feeParams.swapTPforTPFee,
-            swapTPforTCFee: feeParams.swapTPforTCFee,
-            swapTCforTPFee: feeParams.swapTCforTPFee,
-            redeemTCandTPFee: feeParams.redeemTCandTPFee,
-            mintTCandTPFee: feeParams.mintTCandTPFee,
-            feeTokenPct: feeParams.feeTokenPct,
+            operationsFeeParams: {
+              feeRetainer: feeParams.feeRetainer,
+              tcMintFee: feeParams.tcMintFee,
+              tcRedeemFee: feeParams.tcRedeemFee,
+              swapTPforTPFee: feeParams.swapTPforTPFee,
+              swapTPforTCFee: feeParams.swapTPforTCFee,
+              swapTCforTPFee: feeParams.swapTCforTPFee,
+              redeemTCandTPFee: feeParams.redeemTCandTPFee,
+              mintTCandTPFee: feeParams.mintTCandTPFee,
+              feeTokenPct: feeParams.feeTokenPct,
+            },
             successFee: coreParams.successFee,
             appreciationFactor: coreParams.appreciationFactor,
-            bes: settlementParams.bes,
+            settlementTimeSpan: settlementParams.settlementTimeSpan,
             tcInterestCollectorAddress,
             tcInterestRate: coreParams.tcInterestRate,
-            tcInterestPaymentBlockSpan: coreParams.tcInterestPaymentBlockSpan,
+            tcInterestPaymentTimeSpan: coreParams.tcInterestPaymentTimeSpan,
             maxAbsoluteOpProviderAddress,
             maxOpDiffProviderAddress,
-            decayBlockSpan: coreParams.decayBlockSpan,
+            decayTimeSpan: coreParams.decayTimeSpan,
             allowDifferentRecipient: coreParams.allowDifferentRecipient,
           },
           governorAddress: tpParams ? interimGovernor : governorAddress, // use interimGovernor to add TPs
           pauserAddress,
           mocCoreExpansion: deployedMocExpansionContract.address,
-          emaCalculationBlockSpan: coreParams.emaCalculationBlockSpan,
+          emaCalculationTimeSpan: coreParams.emaCalculationTimeSpan,
           mocVendors: deployedMocVendors.address,
         },
         transferMaxGas: coreParams.transferMaxGas,
@@ -137,7 +140,38 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
     signer,
   );
 
-  await mocMultiCollateralGuard.addBucket(mocCACoinbase.address);
+  let acCoinbasePriceProviderAddress = liquidationParams.acCoinbasePriceProviderAddress;
+  let maxACtoSwapProviderAddress = liquidationParams.maxACtoSwapProviderAddress;
+  // for tests we deploy a AC coinbase and max AC to swap mocked providers
+  if (hre.network.tags.testing) {
+    const deploy = async (artifact: string, contract: string, args?: any[]) => {
+      const deployedArtifact = await deployments.deploy(artifact, {
+        contract,
+        from: deployer,
+        gasLimit,
+        args,
+      });
+      console.log(`[ONLY TESTING] ${artifact} deployed to: ${deployedArtifact.address}`);
+      return deployedArtifact.address;
+    };
+    acCoinbasePriceProviderAddress = await deploy("ACCoinbasePriceProviderMock", "PriceProviderMock", [
+      ethers.utils.parseEther("1"),
+    ]);
+    maxACtoSwapProviderAddress = await deploy("MaxACtoSwapProviderMock", "DataProviderMock", [
+      ethers.utils.parseEther("10000"), // 10k
+    ]);
+  }
+
+  await waitForTxConfirmation(
+    mocMultiCollateralGuard.addBucket(mocCACoinbase.address, {
+      acCoinbasePriceProvider: acCoinbasePriceProviderAddress,
+      maxACtoSwapProvider: maxACtoSwapProviderAddress,
+      rtcThrld: liquidationParams.rtcThrld,
+      microLiquidationThrld: liquidationParams.microLiquidationThrld,
+      penaltyRate: liquidationParams.penaltyRate,
+      swapFee: [], // empty because is the first bucket
+    }),
+  );
 
   console.log(
     `[ATTENTION] Changing governor for MocQueue and MocMultiCollateralGuard. Governor address: ${governorAddress}`,

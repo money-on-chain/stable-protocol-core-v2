@@ -49,7 +49,7 @@ timedDescribe("Feature: multicollateral mint redeem TC and TP operation", functi
           await buckets[0].priceProviders[tps[1].address].poke(pEth(4));
           // verify that coverage is below the bucket0 target and is not operable
           expect(await mocMultiCollateralGuard.getCombinedCglb()).to.be.lessThan(
-            await buckets[0].mocImpl.calcCtargemaCA(),
+            await buckets[0].mocImpl.getCtargemaCA(),
           );
         }
         describe("AND a mintTCandTP operation is done on bucket 0 for 1000000000 TP0", function () {

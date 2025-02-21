@@ -145,9 +145,9 @@ timedDescribe("Feature: Verify pausing mechanism and restrictions", () => {
       after(async () => {
         await mocContracts.priceProviders[0].poke(pEth(1));
       });
-      describe(`WHEN someone tries to evalLiquidation()`, () => {
+      describe(`WHEN someone tries to liquidate()`, () => {
         it("THEN it fails, as the system is paused", async function () {
-          await expectPauseRevert(mocImpl.evalLiquidation());
+          await expectPauseRevert(mocImpl.liquidate());
         });
       });
     });

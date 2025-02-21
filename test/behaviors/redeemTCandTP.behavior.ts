@@ -33,7 +33,7 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
   const {
     mocAddresses: { mocFeeFlowAddress },
     queueParams: {
-      execFeeParams: { redeemTCandTPExecFee },
+      execCostParams: { redeemTCandTPExecCost },
     },
   } = getNetworkDeployParams(hre);
 
@@ -50,19 +50,25 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
 
   let getCglbRelation: () => Promise<Balance>;
 
+  let getLeverageTC = async (mocImpl: MocCACoinbase | MocCARC20) => {
+    const totalAC = await mocImpl.getTotalACavailable();
+    const lckAC = await mocImpl.getLckAC();
+    return totalAC.mul(CONSTANTS.PRECISION).div(totalAC.sub(lckAC));
+  };
+
   describe("Feature: joint Redeem TC and TP operation", function () {
     async function baseSetup() {
       ({ mocContracts, mocFunctions } = await loadFixture(setup));
       ({ mocImpl } = mocContracts);
       ({ alice, bob, vendor } = await getNamedAccounts());
       expectEvent = expectEventFor(mocContracts, "TCandTPRedeemed");
-      assertACResult = mocFunctions.assertACResult(-redeemTCandTPExecFee);
+      assertACResult = mocFunctions.assertACResult(-redeemTCandTPExecCost);
       tps = mocContracts.mocPeggedTokens.map((it: any) => it.address);
     }
 
     getCglbRelation = async () => {
       const cglb = (await mocImpl.getCglb()).sub(pEth(1));
-      const ctargema = (await mocImpl.calcCtargemaCA()).sub(pEth(1));
+      const ctargema = (await mocImpl.getCtargemaCA()).sub(pEth(1));
       return cglb.mul(pEth(1)).div(ctargema);
     };
     describe("GIVEN alice has 3000 TC, 23500 TP 0", function () {
@@ -159,7 +165,7 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
           ] = await Promise.all([
             mocImpl.getCglb(),
             mocImpl.getPTCac(),
-            mocImpl.getLeverageTC(),
+            getLeverageTC(mocImpl),
             mocFunctions.tcBalanceOf(alice),
             mocFunctions.tpBalanceOf(TP_0, alice),
             mocFunctions.assetBalanceOf(alice),
@@ -176,7 +182,7 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
           assertPrec(tcPriceBefore, await mocImpl.getPTCac());
         });
         it("THEN TC leverage did not change", async function () {
-          assertPrec(tcLeverageBefore, await mocImpl.getLeverageTC());
+          assertPrec(tcLeverageBefore, await getLeverageTC(mocImpl));
         });
         it("THEN nACcb, nTCcb and nTP matches with AC balance and total supplies", async function () {
           assertPrec(await mocImpl.nACcb(), await mocFunctions.acBalanceOf(mocImpl.address));
@@ -387,14 +393,14 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
           */
           before(async function () {
             await loadFixture(TP0RevaluesSetup);
-            [coverageBefore, tcLeverageBefore] = await Promise.all([mocImpl.getCglb(), mocImpl.getLeverageTC()]);
+            [coverageBefore, tcLeverageBefore] = await Promise.all([mocImpl.getCglb(), getLeverageTC(mocImpl)]);
             tx = await mocFunctions.redeemTCandTP({ from: alice, qTC: 100, qTP: 23500 });
           });
           it("THEN coverage did not change", async function () {
             assertPrec(await mocImpl.getCglb(), coverageBefore);
           });
           it("THEN TC leverage did not change", async function () {
-            assertPrec(await mocImpl.getLeverageTC(), tcLeverageBefore);
+            assertPrec(await getLeverageTC(mocImpl), tcLeverageBefore);
           });
           it("THEN a TCandTPRedeemed event is emitted", async function () {
             // i: 0
@@ -440,14 +446,14 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
           */
           before(async function () {
             await loadFixture(TP0DevaluatesSetup);
-            [coverageBefore, tcLeverageBefore] = await Promise.all([mocImpl.getCglb(), mocImpl.getLeverageTC()]);
+            [coverageBefore, tcLeverageBefore] = await Promise.all([mocImpl.getCglb(), getLeverageTC(mocImpl)]);
             tx = await mocFunctions.redeemTCandTP({ from: alice, qTC: 100, qTP: 23500 });
           });
           it("THEN coverage did not change", async function () {
             assertPrec(await mocImpl.getCglb(), coverageBefore, undefined, 1);
           });
           it("THEN TC leverage did not change", async function () {
-            assertPrec(await mocImpl.getLeverageTC(), tcLeverageBefore);
+            assertPrec(await getLeverageTC(mocImpl), tcLeverageBefore);
           });
           it("THEN a TCandTPRedeemed event is emitted", async function () {
             // i: 0
@@ -606,7 +612,7 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
           assertPrec(await mocImpl.getCglb(), CONSTANTS.MAX_UINT256);
         });
         it("THEN ctargemaCA is 4", async function () {
-          assertPrec(await mocImpl.calcCtargemaCA(), 4);
+          assertPrec(await mocImpl.getCtargemaCA(), 4);
         });
       });
       describe("AND alice has TP 1 and TP 4", function () {
@@ -625,7 +631,7 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
           before(async function () {
             await loadFixture(aliceHasTP1AndTP4Setup);
             // assert coverage is above ctargemaCA before the operation
-            expect(await mocImpl.getCglb()).to.be.gte(await mocImpl.calcCtargemaCA());
+            expect(await mocImpl.getCglb()).to.be.gte(await mocImpl.getCtargemaCA());
             cglbRelationBefore = await getCglbRelation();
             // coverage = 4.913043478260869565
             // ctargemaCA = 4.863579003610006783
@@ -711,7 +717,7 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
             await mocFunctions.pokePrice(TP_0, 10);
             cglbRelationBefore = await getCglbRelation();
             // assert coverage is below ctargemaCA before the operation
-            expect(await mocImpl.getCglb()).to.be.lt(await mocImpl.calcCtargemaCA());
+            expect(await mocImpl.getCglb()).to.be.lt(await mocImpl.getCtargemaCA());
           }
           describe("WHEN alice redeems max amount of TP0", function () {
             before(async function () {

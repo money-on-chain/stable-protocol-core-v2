@@ -180,7 +180,6 @@ contract CommissionSplitter is Governed, UUPSUpgradeable {
      * changes within the system
      * @param newImplementation new implementation contract address(not used)
      */
-    /* solhint-disable-next-line no-empty-blocks */
     function _authorizeUpgrade(address newImplementation) internal override onlyAuthorizedChanger {}
 
     /**

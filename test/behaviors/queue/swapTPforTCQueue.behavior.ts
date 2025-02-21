@@ -33,14 +33,14 @@ const swapTPforTCQueueBehavior = function (setup: BaseSetupFunction) {
   let prevACBalance: Balance;
   const TP_0 = 0;
   const {
-    execFeeParams: { swapTPforTCExecFee },
+    execCostParams: { swapTPforTCExecCost },
   } = getNetworkDeployParams(hre).queueParams;
   describe("Feature: swap Pegged Token for Collateral Token", function () {
     async function baseSetup() {
       ({ mocFunctions, mocContracts } = await loadFixture(setup));
       ({ mocImpl, mocQueue, mocPeggedTokens: tps } = mocContracts);
       ({ alice, deployer: executor } = await getNamedAccounts());
-      assertACResult = mocFunctions.assertACResult(-swapTPforTCExecFee);
+      assertACResult = mocFunctions.assertACResult(-swapTPforTCExecCost);
     }
     describe("GIVEN Alice has 20 TP", function () {
       let queueTx: ContractTransaction;
@@ -105,7 +105,7 @@ const swapTPforTCQueueBehavior = function (setup: BaseSetupFunction) {
             const mocQueueBalance = await ethersGetBalance(mocQueue.address);
             expect(mocQueueBalance).to.be.equal(0);
             const executorBalanceAfter = await ethersGetBalance(executor);
-            expect(executorBalanceAfter).to.be.equal(swapTPforTCExecFee.add(executorBalanceBefore));
+            expect(executorBalanceAfter).to.be.equal(swapTPforTCExecCost.add(executorBalanceBefore));
           });
         });
         describe("AND Pegged Token has been revaluated leaving the protocol below coverage", function () {

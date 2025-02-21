@@ -8,7 +8,7 @@
     "constructor-syntax": "error",
     "func-visibility": ["error", { "ignoreConstructors": true }],
     "max-line-length": ["error", 120],
-    "not-rely-on-time": "warn",
+    "not-rely-on-time": "off",
     "prettier/prettier": [
       "error",
       {
@@ -21,6 +21,7 @@
     "avoid-low-level-calls": "warn",
     "avoid-call-value": "warn",
     "func-name-mixedcase": "off",
-    "max-states-count": ["warn", 40]
+    "max-states-count": ["warn", 40],
+    "no-empty-blocks": "off"
   }
 }

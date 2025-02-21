@@ -14,7 +14,7 @@ timedDescribe("Feature: MocCARC20 Flux capacitor", function () {
   describe("GIVEN a MocCARC20 implementation deployed with mocQueueMock", function () {
     let mocQueue: MocQueue;
     const setup = async () => {
-      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, true);
+      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, "MocQueueMock");
       const mocContracts = await fixtureDeploy();
       const mocFunctions = await mocFunctionsRC20(mocContracts);
       ({ mocQueue } = mocContracts);
@@ -38,7 +38,7 @@ timedDescribe("Feature: MocCARC20 Flux capacitor", function () {
     const TP_0 = 0;
     async function setup() {
       ({ alice } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, false);
+      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, "MocQueueBasefeeMock");
       const mocContracts = await fixtureDeploy();
       mocFunctions = await mocFunctionsRC20(mocContracts);
       ({ mocImpl, mocQueue } = mocContracts);

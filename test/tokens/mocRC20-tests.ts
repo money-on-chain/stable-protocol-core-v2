@@ -2,11 +2,11 @@ import { ethers, getNamedAccounts } from "hardhat";
 import { expect } from "chai";
 import { SignerWithAddress } from "@nomiclabs/hardhat-ethers/signers";
 import { Address } from "hardhat-deploy/types";
-import { GovernorMock__factory, MocTC } from "../../typechain";
-import { BURNER_ROLE, ERRORS, MINTER_ROLE, PAUSER_ROLE, deployAndInitTC, timedDescribe } from "../helpers/utils";
+import { GovernorMock__factory, MocRC20 } from "../../typechain";
+import { BURNER_ROLE, ERRORS, MINTER_ROLE, deployAndInitTC, timedDescribe } from "../helpers/utils";
 
 timedDescribe("Feature: Moc Tokens Role Access restrictions", () => {
-  let token: MocTC;
+  let token: MocRC20;
   let deployer: Address, alice: Address, roleAdmin: Address;
   let aliceSigner: SignerWithAddress;
   describe("GIVEN there is a MocTC", () => {
@@ -37,15 +37,6 @@ timedDescribe("Feature: Moc Tokens Role Access restrictions", () => {
         await token.grantRole(MINTER_ROLE, alice);
         await expect(token.connect(aliceSigner).burn(alice, 10)).to.be.revertedWith(
           `AccessControl: account ${aliceSigner.address.toLowerCase()} is missing role ${BURNER_ROLE}`,
-        );
-      });
-    });
-    describe("WHEN a MINTER Role address invokes pause", () => {
-      it("THEN it fails with the corresponding error", async () => {
-        await token.revokeRole(PAUSER_ROLE, alice);
-        await token.grantRole(MINTER_ROLE, alice);
-        await expect(token.connect(aliceSigner).pause()).to.be.revertedWith(
-          `AccessControl: account ${aliceSigner.address.toLowerCase()} is missing role ${PAUSER_ROLE}`,
         );
       });
     });
