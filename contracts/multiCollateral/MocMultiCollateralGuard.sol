@@ -667,9 +667,12 @@ contract MocMultiCollateralGuard is MocRebalancer {
     /**
      * @notice true if some queue has at least one Operation ready to be executed
      */
-    function readyToExecute() public view returns (bool) {
-        for (uint256 j = 0; j < buckets.length; j = unchecked_inc(j)) {
-            if (MocQueue(buckets[j].mocQueue()).readyToExecute()) return true;
+    function readyToExecute() external view returns (bool) {
+        MocOperations[] memory bucketsArray = buckets;
+        uint256 blocksSinceLastPublication = block.number -
+            _getLastPublicationBlock(bucketsArray, useMaxLastPublicationBlock);
+        for (uint256 j = 0; j < bucketsArray.length; j = unchecked_inc(j)) {
+            if (MocQueue(bucketsArray[j].mocQueue()).readyToExecute(blocksSinceLastPublication)) return true;
         }
         return false;
     }

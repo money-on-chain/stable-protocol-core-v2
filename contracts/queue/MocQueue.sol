@@ -810,6 +810,31 @@ contract MocQueue is MocQueueExecFees {
         }
     }
 
+    /**
+     * @notice gets the last block in which the queued operations can be executed.
+     *  Only operations enqueued before `blocksSinceLastPublication_` can be executed,
+     *  but they must have been queued for at least `minOperWaitingBlk_` and at most `maxOperWaitingBlk_`
+     * @param blocksSinceLastPublication_ amount of blocks since last price publication
+     * @param minOperWaitingBlk_ min amount of blocks the operation should wait in the Queue before execution
+     * @param maxOperWaitingBlk_ max amount of blocks the operation should wait in the Queue before execution
+     * @return lastBlockToExecute last block to execute operations
+     */
+    function _getLastBlockToExecute(
+        uint256 blocksSinceLastPublication_,
+        uint256 minOperWaitingBlk_,
+        uint256 maxOperWaitingBlk_
+    ) internal view returns (uint256 lastBlockToExecute) {
+        uint256 qBlocksToExecute;
+        if (blocksSinceLastPublication_ >= maxOperWaitingBlk_) {
+            qBlocksToExecute = maxOperWaitingBlk_;
+        } else {
+            // when maxOperWaitingBlk_ < blocksSinceLastPublication_, this max is not necessary to calculate
+            // because maxOperWaitingBlk_ is always > minOperWaitingBlk_ by parameter
+            qBlocksToExecute = Math.max(minOperWaitingBlk_, blocksSinceLastPublication_);
+        }
+        return block.number - qBlocksToExecute;
+    }
+
     // ------- External Functions -------
 
     /**
@@ -830,17 +855,9 @@ contract MocQueue is MocQueueExecFees {
         uint256 operId = firstOperId;
         uint256 lastOperId;
         uint256 limitBlk;
-        uint256 blockToExecute;
         unchecked {
             lastOperId = Math.min(operIdCount, operId + maxOperPerBatch_);
-            if (blocksSinceLastPublication_ >= maxOperWaitingBlk) {
-                blockToExecute = maxOperWaitingBlk;
-            } else {
-                // when maxOperWaitingBlk < blocksSinceLastPublication_, this max is not necessary to calculate
-                // because maxOperWaitingBlk is always > minOperWaitingBlk by parameter
-                blockToExecute = Math.max(minOperWaitingBlk, blocksSinceLastPublication_);
-            }
-            limitBlk = block.number - blockToExecute;
+            limitBlk = _getLastBlockToExecute(blocksSinceLastPublication_, minOperWaitingBlk, maxOperWaitingBlk);
         }
         MocOperations bucket = mocOperations;
         // loop through all pending Operations
@@ -1000,11 +1017,13 @@ contract MocQueue is MocQueueExecFees {
 
     /**
      * @notice true if the queue has at least one Operation ready to be executed
+     * @param blocksSinceLastPublication_ amount of blocks since last price publication
      */
-    function readyToExecute() public view returns (bool) {
+    function readyToExecute(uint256 blocksSinceLastPublication_) external view returns (bool) {
         if (isEmpty()) return false;
         OperInfo memory operInfo = opersInfo[firstOperId];
-        return (operInfo.queuedBlk <= block.number - minOperWaitingBlk);
+        return (operInfo.queuedBlk <=
+            _getLastBlockToExecute(blocksSinceLastPublication_, minOperWaitingBlk, maxOperWaitingBlk));
     }
 
     // ------- Only Authorized Changer Functions -------

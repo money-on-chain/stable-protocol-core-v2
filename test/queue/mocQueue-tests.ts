@@ -87,7 +87,7 @@ timedDescribe("Feature: MocQueue with a MocCARC20 bucket", function () {
         expect(await mocQueue.isEmpty()).to.be.true;
       });
       it("THEN readyToExecute return false", async function () {
-        expect(await mocQueue.readyToExecute()).to.be.false;
+        expect(await mocMultiCollateralGuard.readyToExecute()).to.be.false;
       });
       it("THEN executing it has no effect", async function () {
         await mocMultiCollateralGuard.execute(executor, { from: executor });
@@ -154,7 +154,7 @@ timedDescribe("Feature: MocQueue with a MocCARC20 bucket", function () {
         queueTxBob = await mocImpl.connect(bobSigner).mintTC(qTC, qACmax, bob, noVendor, netParams);
       });
       it("THEN readyToExecute return true", async function () {
-        expect(await mocQueue.readyToExecute()).to.be.true;
+        expect(await mocMultiCollateralGuard.readyToExecute()).to.be.true;
       });
       it("THEN two operation queued event are emitted", async function () {
         await expect(queueTxAlice)
@@ -198,7 +198,7 @@ timedDescribe("Feature: MocQueue with a MocCARC20 bucket", function () {
           expect(executorBalanceAfter).to.be.equal(expectedBalance);
         });
         it("THEN readyToExecute return false", async function () {
-          expect(await mocQueue.readyToExecute()).to.be.false;
+          expect(await mocMultiCollateralGuard.readyToExecute()).to.be.false;
         });
       });
       describe("WHEN updateExecutionCosts is invoked increasing the fee", () => {

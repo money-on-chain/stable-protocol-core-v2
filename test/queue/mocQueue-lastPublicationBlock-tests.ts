@@ -111,6 +111,9 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
             );
             expect(initialBlockNumber).to.be.eq(lastPublicationBlock);
           });
+          it("THEN readyToExecute return true, op1 and 2 can be executed", async function () {
+            expect(await mocMultiCollateralGuard.readyToExecute()).to.be.true;
+          });
           describe("WHEN queue is executed", () => {
             before(async () => {
               await waitTx(await mocMultiCollateralGuard.execute(alice));
@@ -125,6 +128,9 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
               });
               it("THEN op 3 was executed, op4 is still pending", async () => {
                 assertPrec(await mocFunctions[0].tcBalanceOf(alice), 3);
+              });
+              it("THEN readyToExecute return false, op4 cannot be executed", async function () {
+                expect(await mocMultiCollateralGuard.readyToExecute()).to.be.false;
               });
               describe("AND queue is executed after maxOperWaitingBlk", () => {
                 before(async () => {
@@ -165,6 +171,9 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
             buckets[1].priceProviders[tp0].setLastPublicationBlock(op3BlockNumber),
           ]);
         });
+        it("THEN readyToExecute return false, no operations can be executed", async function () {
+          expect(await mocMultiCollateralGuard.readyToExecute()).to.be.false;
+        });
         describe("WHEN queue is executed", () => {
           before(async () => {
             await waitTx(await mocMultiCollateralGuard.execute(alice));
@@ -190,6 +199,9 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
             expect(op3BlockNumber).to.be.eq(lastPublicationBlock);
             expect(op4BlockNumber).to.be.gt(lastPublicationBlock);
           });
+          it("THEN readyToExecute return true, op1 and 2 can be executed", async function () {
+            expect(await mocMultiCollateralGuard.readyToExecute()).to.be.true;
+          });
           describe("WHEN queue is executed", () => {
             before(async () => {
               await waitTx(await mocMultiCollateralGuard.execute(alice));
@@ -204,6 +216,9 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
               });
               it("THEN op 3 was executed, op4 is still pending", async () => {
                 assertPrec(await mocFunctions[1].tcBalanceOf(alice), 3);
+              });
+              it("THEN readyToExecute return false, op4 can not be executed", async function () {
+                expect(await mocMultiCollateralGuard.readyToExecute()).to.be.false;
               });
               describe("AND queue is executed after maxOperWaitingBlk", () => {
                 before(async () => {
