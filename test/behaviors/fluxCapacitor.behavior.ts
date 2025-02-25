@@ -35,7 +35,6 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
     finalFixturedDescribe(baseSetup, "WHEN 10001 AC are used to mint TC and TP", function () {
       describe("WHEN 10001 AC are used to mint TP0", function () {
         it("THEN fails because max absolute operation was reached", async function () {
-          console.log("IN THE TEST");
           await expect(mocFunctions.mintTP({ from: alice, qTP: 2350235 })).to.be.revertedWithCustomError(
             mocImpl,
             ERRORS.INVALID_FLUX_CAPACITOR_OPERATION,

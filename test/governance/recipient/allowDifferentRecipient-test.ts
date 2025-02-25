@@ -27,9 +27,9 @@ describe("Feature: Allow Different Recipient", () => {
 
     // disable flexible recipient for these tests
     await network.provider.send("hardhat_setStorageAt", [
-      mocImpl.address,
-      ethers.utils.hexStripZeros(ethers.utils.hexlify(331)), // Slot allowDifferentRecipient
-      "0x0000000000000000000000000000000000000000000000000000000000000000", // false
+      mocImpl.target.toString(),
+      ethers.toQuantity(331), // Slot allowDifferentRecipient
+      ethers.ZeroHash, // false
     ]);
 
     common = { from: alice, to: bob, execute: false };

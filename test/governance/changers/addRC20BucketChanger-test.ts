@@ -414,14 +414,13 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
     before(async () => {
       const deployedMocExpansionContract = await deployments.getOrNull("MocCARC20Expansion");
       if (!deployedMocExpansionContract) throw new Error("No MocCARC20Expansion deployed.");
-
       const { mocCARC20 } = await deployBucket({
         governorAddress: governorMockAddress, //Deploy with mock, to be able to change parameters
-        mocMultiCollateralGuardAddress: mocMultiCollateralGuard.address,
+        mocMultiCollateralGuardAddress: mocMultiCollateralGuard.target.toString(),
         mocCoreExpansionAddress: deployedMocExpansionContract.address,
-        mocVendorsAddress: mocContracts.mocVendors.address,
-        feeTokenAddress: mocContracts.feeToken.address,
-        feeTokenPriceProviderAddress: mocContracts.feeTokenPriceProvider.address,
+        mocVendorsAddress: mocContracts.mocVendors.target.toString(),
+        feeTokenAddress: mocContracts.feeToken.target.toString(),
+        feeTokenPriceProviderAddress: mocContracts.feeTokenPriceProvider.target.toString(),
       });
       newBucket = mocCARC20;
       await newBucket.setProtThrld(CONSTANTS.ONE);
@@ -429,7 +428,7 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
     describe("WHEN trying to deploy the changer", () => {
       it("THEN it fails with Invalid value error", async function () {
         const changeContract = await ethers.getContractFactory("AddBucketChangerTemplate");
-        await expect(deployChanger(mocMultiCollateralGuard, newBucket.address)).to.be.revertedWithCustomError(
+        await expect(deployChanger(mocMultiCollateralGuard, newBucket.target.toString())).to.be.revertedWithCustomError(
           changeContract,
           ERRORS.INVALID_VALUE,
         );

@@ -1,13 +1,12 @@
 import { expect } from "chai";
-import { ethers } from "hardhat";
 import { MocCARC20 } from "../../typechain";
 import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 import { ERRORS, timedDescribe, time } from "../helpers/utils";
 
 const getTimeToNextSettlement = async (mocImpl: MocCARC20) => {
-  const now = (await ethers.provider.getBlock("latest")).timestamp;
+  const now = BigInt(await time.latest());
   const nextSettlement = await mocImpl.nextSettlementTime();
-  return nextSettlement.lt(now) ? 0 : nextSettlement.sub(now);
+  return nextSettlement < now ? 0 : nextSettlement - now;
 };
 
 timedDescribe("Feature: Moc Settlement time triggering", () => {

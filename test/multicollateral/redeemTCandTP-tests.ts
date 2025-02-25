@@ -53,20 +53,21 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
         return (cglb * pEth(1)) / ctargema;
       };
 
+      const execute = false;
       // add TCs to alice and charlie
       await Promise.all([
-        ...mocFunctions.map(fncs => fncs.mintTC({ from: alice, qTC: 100000, execute: false })),
-        ...mocFunctions.map(fncs => fncs.mintTC({ from: charlie, qTC: 100000, execute: false })),
+        ...mocFunctions.map(fncs => fncs.mintTC({ from: alice, qTC: 100000, execute })),
+        ...mocFunctions.map(fncs => fncs.mintTC({ from: charlie, qTC: 100000, execute })),
       ]);
 
       // add TPs to alice and charlie
       await Promise.all([
-        mocFunctions[0].mintTP({ tp: tps[0].target.toString(), from: alice, qTP: 23500, execute: false }), // 100 AC0
-        mocFunctions[1].mintTP({ tp: tps[1].target.toString(), from: alice, qTP: 525, execute: false }), // 200 AC1
-        mocFunctions[2].mintTP({ tp: tps[2].target.toString(), from: alice, qTP: 93458, execute: false }), // 300 AC2
-        mocFunctions[0].mintTP({ tp: tps[1].target.toString(), from: charlie, qTP: 525, execute: false }), // 100 AC0
-        mocFunctions[1].mintTP({ tp: tps[0].target.toString(), from: charlie, qTP: 23500, execute: false }), // 200 AC1
-        mocFunctions[2].mintTP({ tp: tps[0].target.toString(), from: charlie, qTP: 23500, execute: false }), // 300 AC2
+        mocFunctions[0].mintTP({ tp: tps[0].target.toString(), from: alice, qTP: 23500, execute }), // 100 AC0
+        mocFunctions[1].mintTP({ tp: tps[1].target.toString(), from: alice, qTP: 525, execute }), // 200 AC1
+        mocFunctions[2].mintTP({ tp: tps[2].target.toString(), from: alice, qTP: 93458, execute }), // 300 AC2
+        mocFunctions[0].mintTP({ tp: tps[1].target.toString(), from: charlie, qTP: 525, execute }), // 100 AC0
+        mocFunctions[1].mintTP({ tp: tps[0].target.toString(), from: charlie, qTP: 23500, execute }), // 200 AC1
+        mocFunctions[2].mintTP({ tp: tps[0].target.toString(), from: charlie, qTP: 23500, execute }), // 300 AC2
       ]);
       // the startFromBucket padding is not inherent for this tests, it's just that the numbers where crafted with that configuration
       await mocFunctions[0].executeQueue({ startFromBucket: 1 });
@@ -90,14 +91,13 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
       bobPrevAC1Balance = await mocFunctions[1].acBalanceOf(bob);
 
       enqueueOperations = async () => {
-        await Promise.all([
-          mocFunctions[0].redeemTCandTP({ tp: tps[0], from: alice, qTC: 100, qTP: 23500, execute: false }), // 100 AC0
-          mocFunctions[1].redeemTCandTP({ tp: tps[1], from: alice, to: bob, qTC: 200, qTP: 525, execute: false }), // 200 AC1
-          mocFunctions[2].redeemTCandTP({ tp: tps[2], from: alice, qTC: 300, qTP: 93458, vendor, execute: false }), // 300 AC2
-          mocFunctions[0].redeemTCandTP({ tp: tps[1], from: charlie, qTC: 100, qTP: 525, execute: false }), // 100 AC0
-          mocFunctions[1].redeemTCandTP({ tp: tps[0], from: charlie, to: bob, qTP: 23500, qTC: 200, execute: false }), // 200 AC1
-          mocFunctions[2].redeemTCandTP({ tp: tps[0], from: charlie, qTC: 300, qTP: 23500, vendor, execute: false }), // 300 AC2
-        ]);
+        // Operations are streamlined because different order affects rounding errors
+        await mocFunctions[0].redeemTCandTP({ tp: tps[0], from: alice, qTC: 100, qTP: 23500, execute }); // 100 AC0
+        await mocFunctions[1].redeemTCandTP({ tp: tps[1], from: alice, to: bob, qTC: 200, qTP: 525, execute }); // 200 AC1
+        await mocFunctions[2].redeemTCandTP({ tp: tps[2], from: alice, qTC: 300, qTP: 93458, vendor, execute }); // 300 AC2
+        await mocFunctions[0].redeemTCandTP({ tp: tps[1], from: charlie, qTC: 100, qTP: 525, execute }); // 100 AC0
+        await mocFunctions[1].redeemTCandTP({ tp: tps[0], from: charlie, to: bob, qTP: 23500, qTC: 200, execute }); // 200 AC1
+        await mocFunctions[2].redeemTCandTP({ tp: tps[0], from: charlie, qTC: 300, qTP: 23500, vendor, execute }); // 300 AC2
       };
     });
     describe("AND alice enqueue: a redeemTCandTP 100 TC0 (100 AC0) operation on bucket 0", function () {

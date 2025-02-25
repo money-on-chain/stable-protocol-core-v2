@@ -53,7 +53,7 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
   let getLeverageTC = async (mocImpl: MocCACoinbase | MocCARC20) => {
     const totalAC = await mocImpl.getTotalACavailable();
     const lckAC = await mocImpl.getLckAC();
-    return totalAC.mul(CONSTANTS.PRECISION).div(totalAC.sub(lckAC));
+    return (totalAC * CONSTANTS.PRECISION) / (totalAC - lckAC);
   };
 
   describe("Feature: joint Redeem TC and TP operation", function () {
