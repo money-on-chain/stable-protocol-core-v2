@@ -57,15 +57,20 @@ abstract contract MocMultiCollateralBase is MocUpgradable, ReentrancyGuardUpgrad
     /**
      * @notice set rebalance params. Used when a bucket is added or edited
      * @param bucket_ address of the mocOperations implementation to interact with
-     *  params_ params of bucket to add or edit:
+     * @param params_ params of bucket to add or edit:
      *      acCoinbasePriceProvider bucket AC to coinbase price provider
      *      maxACtoSwapProvider peek the max amount of AC that can be rebalanced on a single operation
      *      rtcThrld target coverage to reach during a micro liquidation [PREC]
      *      microLiquidationThrld threshold to trigger the micro liquidation [PREC]
      *      penaltyRate additional pct of AC sent to the target bucket during a micro liquidation [PREC]
      *      swapFee swap fees for each tokenIn/tokenOut pool
+     *  @param bucketsAmount cached buckets.length
      */
-    function _setRebalanceParams(MocOperations bucket_, BucketParams calldata params_) internal virtual;
+    function _setRebalanceParams(
+        MocOperations bucket_,
+        BucketParams calldata params_,
+        uint256 bucketsAmount
+    ) internal virtual;
 
     /**
      * @notice If time, updates the EMA for all the Pegged Token prices for all the buckets.
@@ -96,12 +101,13 @@ abstract contract MocMultiCollateralBase is MocUpgradable, ReentrancyGuardUpgrad
      */
     function addBucket(MocOperations bucket_, BucketParams calldata params_) external onlyAuthorizedChanger {
         if (bucketIndex[bucket_].exists) revert BucketAlreadyExists();
-        if (params_.swapFee.length != buckets.length) revert InvalidParams();
+        uint256 bucketsAmount = buckets.length;
+        if (params_.swapFee.length != bucketsAmount) revert InvalidParams();
 
-        uint240 newBucketIndex = uint240(buckets.length);
+        uint240 newBucketIndex = uint240(bucketsAmount);
         bucketIndex[bucket_] = BucketIndex({ index: newBucketIndex, exists: true, liquidated: false });
 
-        _setRebalanceParams(bucket_, params_);
+        _setRebalanceParams(bucket_, params_, bucketsAmount);
 
         buckets.push(bucket_);
 
@@ -121,9 +127,10 @@ abstract contract MocMultiCollateralBase is MocUpgradable, ReentrancyGuardUpgrad
     function editBucket(MocOperations bucket_, BucketParams calldata params_) external onlyAuthorizedChanger {
         BucketIndex memory iBucket = bucketIndex[bucket_];
         if (!iBucket.exists) revert BucketDoesNotExist();
-        if (params_.swapFee.length != buckets.length) revert InvalidParams();
+        uint256 bucketsAmount = buckets.length;
+        if (params_.swapFee.length != bucketsAmount) revert InvalidParams();
 
-        _setRebalanceParams(bucket_, params_);
+        _setRebalanceParams(bucket_, params_, bucketsAmount);
 
         emit BucketChange(iBucket.index, address(bucket_), params_);
     }

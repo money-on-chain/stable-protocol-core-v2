@@ -15,7 +15,6 @@ import { BucketParams } from "../../multiCollateral/MocMultiCollateralBase.sol";
 contract AddBucketChangerTemplate is IChangeContract, MocHelper {
     bytes32 private constant MINTER_ROLE = keccak256("MINTER_ROLE");
     bytes32 private constant BURNER_ROLE = keccak256("BURNER_ROLE");
-    bytes32 private constant DEFAULT_ADMIN_ROLE = 0x00;
 
     error TpAmountUnequalLength();
     error TpNotInBaseBucket(address tp_);
@@ -83,7 +82,7 @@ contract AddBucketChangerTemplate is IChangeContract, MocHelper {
      *  peggedToken_ Pegged Token to add
      * @param bucket_ Address of the bucket to be added
      */
-    function validateChanger(MocMultiCollateralGuard mocMultiCollateralGuard_, MocOperations bucket_) public {
+    function validateChanger(MocMultiCollateralGuard mocMultiCollateralGuard_, MocOperations bucket_) public view {
         // New bucket must be empty, no TC minted
         if (bucket_.nTCcb() != 0) revert IncompatibleBucket();
         // New bucket needs to share same governor
@@ -108,7 +107,7 @@ contract AddBucketChangerTemplate is IChangeContract, MocHelper {
         }
     }
 
-    function validateParameters(MocOperations bucket_) public {
+    function validateParameters(MocOperations bucket_) public view {
         if (bucket_.protThrld() <= ONE) revert InvalidValue();
         _checkLessThanOne(bucket_.feeRetainer());
         _checkLessThanOne(bucket_.tcMintFee());

@@ -131,20 +131,6 @@ abstract contract MocEma is MocBaseBucket {
     }
 
     /**
-     * @notice make sure Ema is up to date, and calculates target coverage adjusted by all Pegged Token's
-     * to Collateral Asset rate moving average
-     * @dev qAC = nTP / pACtp
-     *      ctargemaCA = ∑(ctargemaTP * qAC) / ∑(qAC)
-     * @param pACtps_ All tps prices [PREC]
-     * @return ctargemaCA [PREC]
-     */
-    function _updateEmasAndCalcCtargemaCA(uint256[] memory pACtps_) internal returns (uint256 ctargemaCA) {
-        // Make sure EMAs are up to date for all the pegs, in the, unlikely, scenario they hadn't been updated already
-        _updateEmas(pACtps_);
-        return _calcCtargemaCA(pACtps_);
-    }
-
-    /**
      * @notice If time, calculates the EMA for all the Pegged Token prices.
      * @dev All price provider prices must be available, fails if not
      * @param pACtps_ All tps prices [PREC]

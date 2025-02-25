@@ -111,7 +111,11 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
     /**
      * @inheritdoc MocMultiCollateralBase
      */
-    function _setRebalanceParams(MocOperations bucket_, BucketParams calldata params_) internal override {
+    function _setRebalanceParams(
+        MocOperations bucket_,
+        BucketParams calldata params_,
+        uint256 bucketsAmount
+    ) internal override {
         // bucket AC to coinbase price provider
         acCoinbasePriceProvider[bucket_] = IPriceProvider(params_.acCoinbasePriceProvider);
         // peek the max amount of AC that can be rebalanced on a single operation
@@ -123,7 +127,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         // additional pct of AC sent to the target bucket during a micro liquidation [PREC]
         penaltyRate[bucket_] = params_.penaltyRate;
         // fill the map with the swap fee for each bucket
-        for (uint256 j = 0; j < buckets.length; j = unchecked_inc(j)) {
+        for (uint256 j = 0; j < bucketsAmount; j = unchecked_inc(j)) {
             swapFee[buckets[j]][bucket_] = params_.swapFee[j];
         }
     }

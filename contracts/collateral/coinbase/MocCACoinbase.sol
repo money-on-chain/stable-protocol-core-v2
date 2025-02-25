@@ -113,7 +113,7 @@ contract MocCACoinbase is MocOperations {
     /**
      * @inheritdoc MocCore
      */
-    function acToken() external view override returns (address) {
+    function acToken() external pure override returns (address) {
         return address(0);
     }
 

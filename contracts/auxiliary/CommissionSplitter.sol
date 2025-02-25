@@ -53,6 +53,7 @@ contract CommissionSplitter is Governed, UUPSUpgradeable {
      * @param feeTokenAddressRecipient2_ address who receives (100% - feeTokenPctToRecipient1)
      * @param feeTokenPctToRecipient1_ percentage of the feeToken balance to send to acTokenAddressRecipient1 [PREC]
      */
+    // slither-disable missing-zero-check
     function initialize(
         address governorAddress_,
         IERC20 acToken_,

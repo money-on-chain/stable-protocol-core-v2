@@ -529,33 +529,6 @@ abstract contract MocBaseBucket is MocUpgradable {
     }
 
     /**
-     * @notice get amount of Pegged Token available to mint
-     * @param ctargemaCA_ target coverage adjusted by the moving average of the value of the Collateral Asset
-     * @param ctargemaTP_ target coverage adjusted by the moving average of the value of a Pegged Token
-     * @param pACtp_ Collateral Asset price in amount of Pegged Token [PREC]
-     * @param lckAC_ amount of Collateral Asset locked by Pegged Token [N]
-     * @param nACgain_ amount of collateral asset to be distributed during settlement [N]
-     * @return tpAvailableToMint [N]
-     */
-    function _getTPAvailableToMint(
-        uint256 ctargemaCA_,
-        uint256 ctargemaTP_,
-        uint256 pACtp_,
-        uint256 lckAC_,
-        uint256 nACgain_
-    ) internal view virtual returns (uint256 tpAvailableToMint) {
-        int256 tpAvailableToMintSigned = _getTPAvailableToMintSigned(
-            ctargemaCA_,
-            ctargemaTP_,
-            pACtp_,
-            lckAC_,
-            nACgain_
-        );
-        if (tpAvailableToMintSigned < 0) return 0;
-        return uint256(tpAvailableToMintSigned);
-    }
-
-    /**
      * @notice evaluates whether or not the coverage is over the cThrld_, reverts if below
      * @param cThrld_ coverage threshold to check for [PREC]
      * @param pACtps_ array of all AC prices for each TP, with [PREC]
