@@ -589,6 +589,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
      * @param originBucket_ origin bucket to rebalance
      * @param executionFeeRecipient_ address who receives all the execution fee
      */
+    // slither-disable-next-line reentrancy-no-eth
     function execMicroLiquidation(
         MocOperations originBucket_,
         address executionFeeRecipient_
@@ -639,6 +640,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
      * @param originBucket_ origin bucket to evaluate liquidation
      * @param executionFeeRecipient_ address who receives all the execution fee
      */
+    // slither-disable-next-line reentrancy-no-eth
     function execLiquidation(
         MocOperations originBucket_,
         address executionFeeRecipient_
