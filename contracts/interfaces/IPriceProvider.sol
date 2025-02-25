@@ -3,8 +3,8 @@ pragma solidity 0.8.20;
 
 /**
  * @title IPriceProvider
- * @notice Amphiraos-Oracle Interface for peeking the price of a given asset
- * @dev https://github.com/money-on-chain/Amphiraos-Oracle
+ * @notice Interface for peeking the price and last publication block of a given asset
+ * @dev https://github.com/money-on-chain/OMoC-Decentralized-Oracle
  */
 interface IPriceProvider {
     /**
@@ -16,7 +16,7 @@ interface IPriceProvider {
 
     /**
      * @notice returns the last publication block of an asset price
-     * @dev only valid for decentralized oracles: https://github.com/money-on-chain/OMoC-Decentralized-Oracle
+     * @dev only valid for decentralized oracles
      * @return lastPublicationBlock
      */
     function getLastPublicationBlock() external view returns (uint256 lastPublicationBlock);
