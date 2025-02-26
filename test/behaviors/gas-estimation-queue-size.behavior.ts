@@ -22,13 +22,15 @@ const gasEstimationExecSizeBehavior = function (tpAmount: number, queueSize: num
 
   const setStats = async (operationsInBatch: number, tx: ContractTransactionResponse) => {
     const txReceipt = await tx.wait();
-    const failed = txReceipt.events?.some(it => it.event === "OperationError" || it.event === "UnhandledError");
+    const topicOpError = mocContracts.mocQueue.interface.getEvent("OperationError").topicHash;
+    const topicUnhandledError = mocContracts.mocQueue.interface.getEvent("UnhandledError").topicHash;
+    const failed = txReceipt.logs.some(it => it.topics[0] === topicOpError || it.topics[0] === topicUnhandledError);
     // Failed operations shouldn't be accounted
     if (failed) {
       console.log("FAILED OPERATION !!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
       return;
     }
-    const execGasUsed = txReceipt.gasUsed.toNumber();
+    const execGasUsed = Number(txReceipt.gasUsed);
     gasSummaries = gasData(operationsInBatch, gasSummaries, execGasUsed);
   };
 

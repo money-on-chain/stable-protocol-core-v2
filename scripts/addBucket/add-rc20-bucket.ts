@@ -61,7 +61,7 @@ async function main() {
   const mocCore = await ethers.getContractAt("MocCARC20", mocCARC20.target.toString(), signer);
 
   const { tpParams, gasLimit } = addBucketConfig;
-  for (let i = 0; i < baseBucketTPAmount.toNumber(); i++) {
+  for (let i = 0; i < Number(baseBucketTPAmount); i++) {
     const tpAddress = await bucket0.tpTokens(i);
     if (!tpParams || !tpParams.tpParams[i]) throw new Error(`No params for the given TP ${i}, ${tpAddress}.`);
 

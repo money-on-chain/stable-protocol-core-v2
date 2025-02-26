@@ -27,7 +27,7 @@ const gasEstimationBehavior = function () {
   };
 
   const setGasUsed = async (op, tx) => {
-    const gasUsed = (await tx.wait()).gasUsed.toNumber();
+    const gasUsed = Number((await tx.wait())?.gasUsed);
     Object.assign(gasSummaries, { [op]: gasData(gasUsed) });
   };
 
