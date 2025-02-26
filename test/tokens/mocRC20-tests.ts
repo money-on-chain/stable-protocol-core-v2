@@ -9,7 +9,7 @@ timedDescribe("Feature: Moc Tokens Role Access restrictions", () => {
   let token: MocRC20;
   let deployer: Address, alice: Address, roleAdmin: Address;
   let aliceSigner: ContractRunner;
-  describe("GIVEN there is a MocTC", () => {
+  describe("GIVEN there is a MocRC20", () => {
     before(async () => {
       ({ alice, deployer, otherUser: roleAdmin } = await getNamedAccounts());
       const governorMockFactory = await ethers.getContractFactory("GovernorMock");

@@ -120,7 +120,7 @@ for more information [here](https://github.com/crytic/slither)
 
 #### Mythril
 
-Mythril is a security analysis tool for EVM bytecode. It detects security vulnerabilities in smart contracts built for Ethereum, Hedera, Quorum, Vechain, Roostock, Tron and other EVM-compatible blockchains. It uses symbolic execution, SMT solving and taint analysis to detect a variety of security vulnerabilities
+Mythril is a security analysis tool for EVM bytecode. It detects security vulnerabilities in smart contracts built for any EVM-compatible blockchains. It uses symbolic execution, SMT solving and taint analysis to detect a variety of security vulnerabilities
 
 First, install from Pypi (Python 3.6-3.9)
 
@@ -130,9 +130,9 @@ compile contracts
 
 `npm run compile`
 
-then, for example, execute this command to analyze MocCACoinbase contracts
+then, for example, execute this command to analyze MocCACoinbase contract
 
-`npm run mythril:MocCACoinbase`
+`npm run mythril -- ./contracts/collateral/coinbase/MocCACoinbase.sol`
 
 for more information [here](https://github.com/ConsenSys/mythril)
 
