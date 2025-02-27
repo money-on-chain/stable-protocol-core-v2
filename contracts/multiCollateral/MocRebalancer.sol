@@ -697,6 +697,42 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         }
     }
 
+    // ------- Only Authorized Functions -------
+
+    /**
+     * @notice sets new swap router contract address
+     * @param swapRouter_ exchange to swap AC from the bucket that is gonna be
+     *  rebalanced to the target one with more coverage
+     */
+    function setSwapRouter(address swapRouter_) external onlyAuthorizedChanger {
+        swapRouter = ISwapRouter(swapRouter_);
+    }
+
+    /**
+     * @notice sets new coinbase RC20 wrapper contract address
+     * @param coinbaseRC20Wrapper_ coinbase RC20 wrapper. Used to swap coinbase on the exchange
+     */
+    function setCoinbaseRC20Wrapper(address coinbaseRC20Wrapper_) external onlyAuthorizedChanger {
+        coinbaseRC20Wrapper = coinbaseRC20Wrapper_;
+    }
+
+    /**
+     * @notice sets micro liquidation execution cost
+     * @param microLiquidationExecCost_ coinbase micro liquidation execution fee. Paid from the
+     *  rebalanced bucket to the executor
+     */
+    function setMicroLiquidationExecCost(uint256 microLiquidationExecCost_) external onlyAuthorizedChanger {
+        microLiquidationExecCost = microLiquidationExecCost_;
+    }
+
+    /**
+     * @notice sets liquidation execution cost
+     * @param liquidationExecCost_ coinbase liquidation execution fee. Paid from the liquidated bucket to the executor
+     */
+    function setLiquidationExecCost(uint256 liquidationExecCost_) external onlyAuthorizedChanger {
+        liquidationExecCost = liquidationExecCost_;
+    }
+
     /**
      * @dev This empty reserved space is put in place to allow future versions to add new
      * variables without shifting down storage in the inheritance chain.

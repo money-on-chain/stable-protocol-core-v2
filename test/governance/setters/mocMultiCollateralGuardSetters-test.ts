@@ -46,6 +46,30 @@ describe("Feature: Verify all MocMultiCollateralGuard config settings are protec
         expect(await mocMultiCollateralGuard.maxOperPerBatch()).to.be.equal(20);
       });
     });
+    describe(`WHEN setSwapRouter is invoked`, () => {
+      it("THEN the new value is assigned", async function () {
+        await mocMultiCollateralGuard.setSwapRouter(governorMock.target.toString());
+        expect(await mocMultiCollateralGuard.swapRouter()).to.be.equal(governorMock.target.toString());
+      });
+    });
+    describe(`WHEN setCoinbaseRC20Wrapper is invoked`, () => {
+      it("THEN the new value is assigned", async function () {
+        await mocMultiCollateralGuard.setCoinbaseRC20Wrapper(governorMock.target.toString());
+        expect(await mocMultiCollateralGuard.coinbaseRC20Wrapper()).to.be.equal(governorMock.target.toString());
+      });
+    });
+    describe(`WHEN setMicroLiquidationExecCost is invoked`, () => {
+      it("THEN the new value is assigned", async function () {
+        await mocMultiCollateralGuard.setMicroLiquidationExecCost(21);
+        expect(await mocMultiCollateralGuard.microLiquidationExecCost()).to.be.equal(21);
+      });
+    });
+    describe(`WHEN setLiquidationExecCost is invoked`, () => {
+      it("THEN the new value is assigned", async function () {
+        await mocMultiCollateralGuard.setLiquidationExecCost(21);
+        expect(await mocMultiCollateralGuard.liquidationExecCost()).to.be.equal(21);
+      });
+    });
   });
   describe("GIVEN the Governor has not authorized the change", () => {
     let expectRevertNotAuthorized: (it: any) => any;
@@ -62,6 +86,26 @@ describe("Feature: Verify all MocMultiCollateralGuard config settings are protec
     describe("WHEN registerBucket is invoked", () => {
       it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
         await expectRevertNotAuthorized(mocMultiCollateralGuard.addBucket(governorMock.target.toString(), liqParams));
+      });
+    });
+    describe("WHEN setSwapRouter is invoked", () => {
+      it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
+        await expectRevertNotAuthorized(mocMultiCollateralGuard.setSwapRouter(governorMock.target.toString()));
+      });
+    });
+    describe("WHEN setCoinbaseRC20Wrapper is invoked", () => {
+      it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
+        await expectRevertNotAuthorized(mocMultiCollateralGuard.setCoinbaseRC20Wrapper(governorMock.target.toString()));
+      });
+    });
+    describe("WHEN setMicroLiquidationExecCost is invoked", () => {
+      it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
+        await expectRevertNotAuthorized(mocMultiCollateralGuard.setMicroLiquidationExecCost(21));
+      });
+    });
+    describe("WHEN setLiquidationExecCost is invoked", () => {
+      it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
+        await expectRevertNotAuthorized(mocMultiCollateralGuard.setLiquidationExecCost(22));
       });
     });
   });

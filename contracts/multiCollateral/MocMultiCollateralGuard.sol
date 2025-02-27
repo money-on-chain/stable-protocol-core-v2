@@ -677,6 +677,8 @@ contract MocMultiCollateralGuard is MocRebalancer {
         return false;
     }
 
+    // ------- Only Authorized Functions -------
+
     /**
      * @notice sets maximum amount of operations per execution batch
      * @param maxOperPerBatch_ maximum amount of operations allowed on a batch to avoid going over
