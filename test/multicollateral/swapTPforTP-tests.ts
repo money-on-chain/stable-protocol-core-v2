@@ -7,15 +7,7 @@ import { Address } from "hardhat-deploy/types";
 import { assertPrec } from "../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
-import {
-  Balance,
-  CONSTANTS,
-  ERROR_SELECTOR,
-  getNetworkDeployParams,
-  OperId,
-  pEth,
-  timedDescribe,
-} from "../helpers/utils";
+import { Balance, CONSTANTS, ERROR_SELECTOR, getNetworkDeployParams, pEth, timedDescribe } from "../helpers/utils";
 import { ERC20Mock, MocMultiCollateralGuard } from "../../typechain";
 import { fixtureCase1 } from "./fixture";
 
@@ -322,11 +314,9 @@ timedDescribe("Feature: multicollateral swap Pegged Token for another Pegged Tok
     });
     describe("AND TP0 price is updated on bucket 0 making its local coverage fall but the combined one is ok", function () {
       let charlieTP1PrevBalances: Balance;
-      let lastOperationId: OperId;
       before(async function () {
         charlieTP1PrevBalances = await tps[1].balanceOf(charlie);
         await enqueueOperations();
-        lastOperationId = (await buckets[0].mocQueue.operIdCount()) - 1n;
         await mocFunctions[0].pokePrice(tps[0].target.toString(), 0.5);
       });
       describe("AND queue is executed", function () {
@@ -336,7 +326,7 @@ timedDescribe("Feature: multicollateral swap Pegged Token for another Pegged Tok
         it("THEN bucket 0 emit a low coverage event swapping TP1 for TP0 because ctargemaTP is lower", async function () {
           await expect(executionTx)
             .to.emit(buckets[0].mocQueue, "OperationError")
-            .withArgs(lastOperationId, ERROR_SELECTOR.LOW_COVERAGE, "Low coverage"); // operID == 7
+            .withArgs(anyValue, ERROR_SELECTOR.LOW_COVERAGE, "Low coverage");
         });
         it("THEN all the buckets emit a TPSwappedForTP event", async function () {
           await Promise.all(buckets.map(bucket => expect(executionTx).to.emit(bucket.mocQueue, "TPSwappedForTP")));

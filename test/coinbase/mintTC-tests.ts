@@ -5,6 +5,7 @@ import { Address } from "hardhat-deploy/types";
 import { MocCACoinbase, MocMultiCollateralGuard, MocQueue, NonPayableMock } from "../../typechain";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { mintTCBehavior } from "../behaviors/mintTC.behavior";
+import { mintTCBehavior as mintTCNoSuccessFeeBehavior } from "../behaviors/mintTC-noSuccessFee.behavior";
 import { mintTCQueueBehavior } from "../behaviors/queue/mintTCQueue.behavior";
 import {
   Balance,
@@ -27,7 +28,16 @@ timedDescribe("Feature: MocCoinbase mint TC", function () {
       this.mocContracts = await fixtureDeploy();
       this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
     });
-    mintTCBehavior();
+    describe("AND success fee is enabled", function () {
+      mintTCBehavior();
+    });
+    describe("AND successFee and appreciationFactor are disabled", function () {
+      beforeEach(async function () {
+        await this.mocContracts.mocImpl.setSuccessFee(0n);
+        await this.mocContracts.mocImpl.setAppreciationFactor(0n);
+      });
+      mintTCNoSuccessFeeBehavior();
+    });
   });
 
   describe("GIVEN a MocCoinbase implementation deployed behind MocQueue", function () {

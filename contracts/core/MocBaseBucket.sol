@@ -555,13 +555,24 @@ abstract contract MocBaseBucket is MocUpgradable {
     }
 
     /**
+     * @notice indicates whether or not PnL should be tracked
+     * @dev if both successFee and appreciationFactor are zero, there is no point
+     * to track and store PnL, so these features are considered disabled.
+     */
+    function _isPnLTrackingEnabled() internal view returns (bool) {
+        return (successFee != 0 || appreciationFactor != 0);
+    }
+
+    /**
      * @notice updates Pegged Token P&L and last operation price
      * @param i_ Pegged Token index
      * @param pACtp_ Pegged Token price [PREC]
      */
     function _updateTPtracking(uint256 i_, uint256 pACtp_) internal {
-        tpiou[i_] += _calcOtfPnLTP(i_, pACtp_);
-        pACtpLstop[i_] = pACtp_;
+        if (_isPnLTrackingEnabled()) {
+            tpiou[i_] += _calcOtfPnLTP(i_, pACtp_);
+            pACtpLstop[i_] = pACtp_;
+        }
     }
 
     /**
@@ -585,14 +596,15 @@ abstract contract MocBaseBucket is MocUpgradable {
      * @return adjPnLtpi total amount of P&L in Collateral Asset [N]
      */
     function _getPnLTP(uint256 i_, uint256 pACtp_) internal view returns (uint256 tpGain, uint256 adjPnLtpi) {
-        // [N] = [N] + [N]
-        int256 adjPnLtpiAux = tpiou[i_] + _calcOtfPnLTP(i_, pACtp_);
-        if (adjPnLtpiAux > 0) {
-            adjPnLtpi = uint256(adjPnLtpiAux);
-            // [N] = (([PREC] * [PREC] / [PREC]) * [N]) / [PREC]
-            tpGain = _mulPrec(_mulPrec(appreciationFactor, pACtp_), adjPnLtpi);
+        if (_isPnLTrackingEnabled()) {
+            // [N] = [N] + [N]
+            int256 adjPnLtpiAux = tpiou[i_] + _calcOtfPnLTP(i_, pACtp_);
+            if (adjPnLtpiAux > 0) {
+                adjPnLtpi = uint256(adjPnLtpiAux);
+                // [N] = (([PREC] * [PREC] / [PREC]) * [N]) / [PREC]
+                tpGain = _mulPrec(_mulPrec(appreciationFactor, pACtp_), adjPnLtpi);
+            }
         }
-        return (tpGain, adjPnLtpi);
     }
 
     /**

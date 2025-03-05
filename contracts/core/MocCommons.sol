@@ -318,6 +318,15 @@ abstract contract MocCommons is MocEma {
     }
 
     /**
+     * @notice indicates whether or not Flux Capacitor is enabled
+     * @dev decayTimeSpan zero, is used as an indicator that the FC tracking and
+     * validations will not apply.
+     */
+    function _isFluxCapacitorEnabled() internal view returns (bool) {
+        return decayTimeSpan != 0;
+    }
+
+    /**
      * @notice common function used to update accumulators during a TP operation
      *  reverts if not allowed
      * @dev the only difference between a redeem and a mint operation is that in the first one,
@@ -326,6 +335,8 @@ abstract contract MocCommons is MocEma {
      * @param redeemFlag_ true if it is a redeem TP operation
      */
     function _updateAccumulators(uint256 qAC_, bool redeemFlag_) internal {
+        if (!_isFluxCapacitorEnabled()) return;
+
         (uint256 maxAbsoluteOperation, uint256 maxOperationalDifference) = _peekFluxCapacitorSettings();
         (uint256 newAbsoluteAccumulator, int256 newDifferentialAccumulator) = _calcAccWithDecayFactor(0);
         unchecked {
@@ -395,6 +406,10 @@ abstract contract MocCommons is MocEma {
      * @return maxQAC minimum regarding maxAbsoluteOperation and maxOperationalDifference
      */
     function maxQACToMintTP(uint256 timeSpan_) external view returns (uint256 maxQAC) {
+        // If FC is disabled, there is no protocol limit to the amount to be operated
+        if (!_isFluxCapacitorEnabled()) {
+            return UINT256_MAX;
+        }
         (uint256 newAbsoluteAccumulator, int256 newDifferentialAccumulator) = _calcAccWithDecayFactor(timeSpan_);
         // X = mint amount
         // (AA + X) - |DA + X| <= MODA && X >= 0
@@ -413,6 +428,10 @@ abstract contract MocCommons is MocEma {
      * @return maxQAC minimum regarding maxAbsoluteOperation and maxOperationalDifference
      */
     function maxQACToRedeemTP(uint256 timeSpan_) external view returns (uint256 maxQAC) {
+        // If FC is disabled, there is no protocol limit to the amount to be operated
+        if (!_isFluxCapacitorEnabled()) {
+            return UINT256_MAX;
+        }
         (uint256 newAbsoluteAccumulator, int256 newDifferentialAccumulator) = _calcAccWithDecayFactor(timeSpan_);
         // X = redeem amount
         // (AA + X) - |DA - X| <= MODA && X >= 0

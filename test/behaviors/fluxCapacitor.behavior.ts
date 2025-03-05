@@ -2,7 +2,16 @@ import { getNamedAccounts } from "hardhat";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
 import { assertPrec } from "../helpers/assertHelper";
-import { BaseSetupFunction, ERRORS, finalFixturedDescribe, pEth, time, mine, loadFixture } from "../helpers/utils";
+import {
+  BaseSetupFunction,
+  ERRORS,
+  finalFixturedDescribe,
+  pEth,
+  time,
+  mine,
+  loadFixture,
+  CONSTANTS,
+} from "../helpers/utils";
 import { MocCACoinbase, MocCARC20 } from "../../typechain";
 
 const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
@@ -299,6 +308,49 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
               mocImpl,
               ERRORS.MAX_FLUX_CAPACITOR_REACHED,
             );
+          });
+        });
+      });
+    });
+
+    describe("WHEN decayTimeSpan is set to zero", function () {
+      let prevAbsoluteAccumulator: bigint;
+      let prevDifferentialAccumulator: bigint;
+      before(async function () {
+        await loadFixture(baseSetup);
+        prevAbsoluteAccumulator = await mocImpl.absoluteAccumulator();
+        prevDifferentialAccumulator = await mocImpl.differentialAccumulator();
+        await mocImpl.setDecayTimeSpan(0);
+        await mine(10, { interval: 30 });
+      });
+      it("THEN absolute accumulator and differential accumulator are not affected", async function () {
+        assertPrec(await mocImpl.absoluteAccumulator(), prevAbsoluteAccumulator);
+        assertPrec(await mocImpl.differentialAccumulator(), prevDifferentialAccumulator);
+      });
+      it("THEN AC allowed to mint TP and redeem TP are not restricted", async function () {
+        assertPrec(await mocImpl.maxQACToMintTP(30), CONSTANTS.MAX_UINT256);
+        assertPrec(await mocImpl.maxQACToRedeemTP(30), CONSTANTS.MAX_UINT256);
+      });
+      describe("WHEN after a long time decayTimeSpan is set to 1 day again", function () {
+        before(async function () {
+          await mine(1000, { interval: 30 });
+          await mocImpl.setDecayTimeSpan(time.duration.days(1));
+        });
+        it("THEN absolute accumulator and differential accumulator are not affected until an Operation", async function () {
+          assertPrec(await mocImpl.absoluteAccumulator(), prevAbsoluteAccumulator);
+          assertPrec(await mocImpl.differentialAccumulator(), prevDifferentialAccumulator);
+        });
+        it("THEN AC allowed to mint TP and redeem TP are reset", async function () {
+          assertPrec(await mocImpl.maxQACToMintTP(30), 10000);
+          assertPrec(await mocImpl.maxQACToRedeemTP(30), 10000);
+        });
+        describe("THEN a user mints TP", function () {
+          before(async function () {
+            await mocFunctions.mintTP({ from: alice, qTP: 1410000 });
+          });
+          it("THEN absolute accumulator and differential accumulator are affected accordingly", async function () {
+            assertPrec(await mocImpl.absoluteAccumulator(), 6000);
+            assertPrec(await mocImpl.differentialAccumulator(), 6000);
           });
         });
       });
