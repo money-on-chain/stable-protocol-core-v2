@@ -135,15 +135,10 @@ timedDescribe("Feature: Verify all MocCore config settings are protected by gove
         expect(await mocProxy.liqEnabled()).to.be.equal(true);
       });
     });
-    describe(`WHEN setSuccessFee is invoked`, () => {
+    describe(`WHEN setSuccessFeeParams is invoked`, () => {
       it("THEN the new value is assigned", async function () {
-        await mocProxy.setSuccessFee(47);
+        await mocProxy.setSuccessFeeParams(47, 48);
         expect(await mocProxy.successFee()).to.be.equal(47);
-      });
-    });
-    describe(`WHEN setAppreciationFactor is invoked`, () => {
-      it("THEN the new value is assigned", async function () {
-        await mocProxy.setAppreciationFactor(48);
         expect(await mocProxy.appreciationFactor()).to.be.equal(48);
       });
     });
@@ -253,14 +248,9 @@ timedDescribe("Feature: Verify all MocCore config settings are protected by gove
         await expectRevertNotAuthorized(mocProxy.setLiqThrld(42));
       });
     });
-    describe("WHEN setSuccessFee is invoked", () => {
+    describe("WHEN setSuccessFeeParams is invoked", () => {
       it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
-        await expectRevertNotAuthorized(mocProxy.setSuccessFee(42));
-      });
-    });
-    describe("WHEN setAppreciationFactor is invoked", () => {
-      it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
-        await expectRevertNotAuthorized(mocProxy.setAppreciationFactor(42));
+        await expectRevertNotAuthorized(mocProxy.setSuccessFeeParams(42, 42));
       });
     });
     describe("WHEN makeUnstoppable is invoked", () => {

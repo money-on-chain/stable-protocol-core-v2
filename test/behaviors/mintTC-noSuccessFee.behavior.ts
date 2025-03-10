@@ -28,10 +28,10 @@ const mintTCBehavior = function () {
         beforeEach(async function () {
           await mocFunctions.pokePrice(TP_0, 500);
         });
-        it("THEN TC price is 1.00003", async function () {
+        it("THEN TC price is 1.00007", async function () {
           assertPrec("1.000075177304964539", await mocImpl.getPTCac());
         });
-        it("THEN coverage is 9593.12", async function () {
+        it("THEN coverage is 15002.12", async function () {
           assertPrec("15002.127659574468085105", await mocImpl.getCglb());
         });
         describe("WHEN alice mints 100 TC", function () {
@@ -40,7 +40,7 @@ const mintTCBehavior = function () {
             alicePrevACBalance = await mocFunctions.assetBalanceOf(alice);
             await mocFunctions.mintTC({ from: alice, qTC: 100 });
           });
-          it("THEN alice spends 105.003 assets instead of 105", async function () {
+          it("THEN alice spends 105.007 assets instead of 105", async function () {
             const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
             const diff = alicePrevACBalance - aliceActualACBalance;
             assertPrec("105.007893617022276595", diff);

@@ -25,7 +25,7 @@ const mintTCBehavior = function () {
     },
   } = getNetworkDeployParams(hre);
 
-  describe("Feature: mint Collateral Token with", function () {
+  describe("Feature: mint Collateral Token", function () {
     beforeEach(async function () {
       mocContracts = this.mocContracts;
       mocFunctions = this.mocFunctions;

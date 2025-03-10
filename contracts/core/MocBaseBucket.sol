@@ -827,20 +827,23 @@ abstract contract MocBaseBucket is MocUpgradable {
     }
 
     /**
-     * @dev sets success Fee value.
+     * @notice sets success Fee and appreciation Factor values.
+     * @dev if P&L tracking was disabled (both values in zero) and it's being activited, pACtpLstop values
+     * get reseted for each TP.
      * @param successFee_ pct of the gain because Pegged Tokens devaluation that is
      * transferred in Collateral Asset to Moc Fee Flow during the settlement [PREC]
-     */
-    function setSuccessFee(uint256 successFee_) external onlyAuthorizedChanger {
-        successFee = successFee_;
-    }
-
-    /**
-     * @dev sets appreciation Factor value.
      * @param appreciationFactor_ pct of the gain because Pegged Tokens devaluation that is returned
      * in Pegged Tokens to appreciation beneficiary during the settlement [PREC]
      */
-    function setAppreciationFactor(uint256 appreciationFactor_) external onlyAuthorizedChanger {
+    function setSuccessFeeParams(uint256 successFee_, uint256 appreciationFactor_) external onlyAuthorizedChanger {
+        // If PnLTracking was disabled, we reset last Oepration pACtp to avoid incorrect pnl calculations
+        if (!_isPnLTrackingEnabled()) {
+            uint256 pegAmount = pegContainer.length;
+            for (uint256 i = 0; i < pegAmount; i = unchecked_inc(i)) {
+                pACtpLstop[i] = _getPACtp(i);
+            }
+        }
+        successFee = successFee_;
         appreciationFactor = appreciationFactor_;
     }
 

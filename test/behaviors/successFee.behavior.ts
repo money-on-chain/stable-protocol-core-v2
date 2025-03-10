@@ -11,6 +11,8 @@ import {
   getNetworkDeployParams,
   finalFixturedDescribe,
   BaseSetupFunction,
+  getArrayValueAt,
+  mineNBlocks,
 } from "../helpers/utils";
 import { MocCACoinbase, MocCARC20 } from "../../typechain";
 
@@ -270,53 +272,64 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
         describe("AND success fee and appreciation factor are set to 0%, disabling the feature", function () {
           describe("AND settlement is executed having one TP price variations", function () {
             let tx: ContractTransactionResponse;
-            async function SuccessFeeDisabledSetup() {
+            before(async function () {
               await loadFixture(TPPricesChangedSetup);
-              await mocImpl.setSuccessFee(0);
-              await mocImpl.setAppreciationFactor(0);
+              await mocImpl.setSuccessFeeParams(0, 0);
               await initializeBeforeBalances();
               nextSettlementTime = await mocImpl.nextSettlementTime();
               await time.increaseTo(nextSettlementTime);
               tx = await mocImpl.execSettlement();
-            }
-            finalFixturedDescribe(SuccessFeeDisabledSetup, "(Assertions)", function () {
-              /*
+            });
+            /*
               nAC = 1000 + 100 + 20 + 10
               lckAC = 50 + 13.33 + 13.33
               nACgain = 0
               pTCac = 1130 - 76.66 / 1000 = 1.053
               coverage = 1130 / 76.66 = 14.73
               */
-              it("THEN TC price is 1.053", async function () {
-                assertPrec("1.053333333333333333", await mocImpl.getPTCac());
-              });
-              it("THEN coverage is 14.73", async function () {
-                assertPrec("14.739130434782608695", await mocImpl.getCglb());
-              });
-              beforeEach(async function () {});
-              it("THEN Moc balance AC balance didn't change", async function () {
-                const mocActualACBalance = await mocFunctions.acBalanceOf(mocImpl.target.toString());
-                const diff = mocActualACBalance - mocPrevACBalance;
+            it("THEN TC price is 1.053", async function () {
+              assertPrec("1.053333333333333333", await mocImpl.getPTCac());
+            });
+            it("THEN coverage is 14.73", async function () {
+              assertPrec("14.739130434782608695", await mocImpl.getCglb());
+            });
+            it("THEN Moc balance AC balance didn't change", async function () {
+              const mocActualACBalance = await mocFunctions.acBalanceOf(mocImpl.target.toString());
+              const diff = mocActualACBalance - mocPrevACBalance;
+              assertPrec(0, diff);
+            });
+            it("THEN Moc appreciation beneficiary TP balance didn't change", async function () {
+              const mocApprecBenefActualTPsBalance = await Promise.all(
+                [TP_0, TP_1, TP_2].map(i => mocFunctions.tpBalanceOf(i, mocAppreciationBeneficiaryAddress)),
+              );
+              mocApprecBenefActualTPsBalance.forEach((value, i) => {
+                const diff = value - mocApprecBenefPrevTPsBalance[i];
                 assertPrec(0, diff);
               });
-              it("THEN Moc appreciation beneficiary TP balance didn't change", async function () {
-                const mocApprecBenefActualTPsBalance = await Promise.all(
-                  [TP_0, TP_1, TP_2].map(i => mocFunctions.tpBalanceOf(i, mocAppreciationBeneficiaryAddress)),
-                );
-                mocApprecBenefActualTPsBalance.forEach((value, i) => {
-                  const diff = value - mocApprecBenefPrevTPsBalance[i];
-                  assertPrec(0, diff);
-                });
+            });
+            it("THEN Moc Fee Flow AC balance didn't change", async function () {
+              const mocFeeFlowActualACBalance = await mocFunctions.acBalanceOf(mocFeeFlowAddress);
+              const diff = mocFeeFlowActualACBalance - mocFeeFlowPrevACBalance;
+              assertPrec(0, diff);
+            });
+            it("THEN SuccessFeeDistributed event is emitted", async function () {
+              // mocGain: 0
+              // tpGain[i]: 0
+              await expect(tx).to.emit(mocImpl, "SuccessFeeDistributed").withArgs(0, [0, 0, 0, 0, 0]);
+            });
+            describe("AND successFee is later once again enabled", function () {
+              before(async function () {
+                await mocFunctions.pokePrice(TP_0, 42);
+                await mocFunctions.pokePrice(TP_1, 43);
+                await mocImpl.setSuccessFeeParams(pEth(0.1), 0);
+                nextSettlementTime = await mocImpl.nextSettlementTime();
+                await time.increaseTo(nextSettlementTime);
+                await mineNBlocks(10);
               });
-              it("THEN Moc Fee Flow AC balance didn't change", async function () {
-                const mocFeeFlowActualACBalance = await mocFunctions.acBalanceOf(mocFeeFlowAddress);
-                const diff = mocFeeFlowActualACBalance - mocFeeFlowPrevACBalance;
-                assertPrec(0, diff);
-              });
-              it("THEN SuccessFeeDistributed event is emitted", async function () {
-                // mocGain: 0
-                // tpGain[i]: 0
-                await expect(tx).to.emit(mocImpl, "SuccessFeeDistributed").withArgs(0, [0, 0, 0, 0, 0]);
+              it("THEN pACtpLstop values get reset even without operations", async function () {
+                const pACtpLstopSlot = 337;
+                assertPrec(42, await getArrayValueAt(mocImpl.target.toString(), pACtpLstopSlot, 0));
+                assertPrec(43, await getArrayValueAt(mocImpl.target.toString(), pACtpLstopSlot, 1));
               });
             });
           });

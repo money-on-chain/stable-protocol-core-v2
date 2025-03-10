@@ -1,7 +1,7 @@
 import hre, { ethers, getNamedAccounts, network } from "hardhat";
 import { anyValue } from "@nomicfoundation/hardhat-chai-matchers/withArgs";
 import { expect } from "chai";
-import { ContractTransactionResponse, BigNumberish, Signer, AbiCoder } from "ethers";
+import { ContractTransactionResponse, BigNumberish, Signer, AbiCoder, keccak256, getBigInt } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import {
@@ -627,6 +627,15 @@ export function expectEventFor(mocContracts: any, eventName: string): any {
       .to.emit(mocContracts.mocQueue, eventName)
       .withArgs(...args);
   };
+}
+
+// reads the value of a given internal array by accessing the storage slot
+export async function getArrayValueAt(contract: Address, slot: number, index: number): Promise<bigint> {
+  // Calculate the base slot for the array data (keccak256(slot))
+  const dataSlot = keccak256(ethers.zeroPadValue(ethers.toBeHex(slot), 32));
+  const elementSlot = getBigInt(dataSlot) + BigInt(index);
+  const valueHex = await ethers.provider.getStorage(contract, elementSlot);
+  return getBigInt(valueHex);
 }
 
 // Simulation params, that can be picked up from ENV variables
