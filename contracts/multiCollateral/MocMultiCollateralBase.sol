@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: UNLICENSED
-pragma solidity 0.8.20;
+pragma solidity 0.8.24;
 
 import { MocUpgradable } from "../governance/MocUpgradable.sol";
 import { MocOperations } from "../core/MocOperations.sol";

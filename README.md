@@ -98,7 +98,7 @@ Or if you want more flexibility, first execute the command
 and once inside the docker container run
 
 ```sh
-solc-select 0.8.20
+solc-select 0.8.24
 cd project
 ```
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: UNLICENSED
 /* solhint-disable max-states-count */
-pragma solidity 0.8.20;
+pragma solidity 0.8.24;
 
 import { IMocRC20 } from "../interfaces/IMocRC20.sol";
 import { IPriceProvider } from "../interfaces/IPriceProvider.sol";
