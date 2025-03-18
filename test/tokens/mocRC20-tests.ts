@@ -2,19 +2,26 @@ import { ethers, getNamedAccounts } from "hardhat";
 import { expect } from "chai";
 import { ContractRunner } from "ethers";
 import { Address } from "hardhat-deploy/types";
-import { GovernorMock__factory, MocRC20 } from "../../typechain";
+import {
+  GovernorMock,
+  GovernorMock__factory,
+  MocRC20,
+  MocRC20Decimals,
+  MocRC20Decimals__factory,
+} from "../../typechain";
 import { BURNER_ROLE, ERRORS, MINTER_ROLE, deployAndInitTC, timedDescribe } from "../helpers/utils";
 
 timedDescribe("Feature: Moc Tokens Role Access restrictions", () => {
   let token: MocRC20;
   let deployer: Address, alice: Address, roleAdmin: Address;
   let aliceSigner: ContractRunner;
+  let governorMock: GovernorMock;
   describe("GIVEN there is a MocRC20", () => {
     before(async () => {
       ({ alice, deployer, otherUser: roleAdmin } = await getNamedAccounts());
       const governorMockFactory = await ethers.getContractFactory("GovernorMock");
       const governorMockDeployment = await governorMockFactory.deploy();
-      const governorMock = GovernorMock__factory.connect(
+      governorMock = GovernorMock__factory.connect(
         governorMockDeployment.target.toString(),
         await ethers.getSigner(deployer),
       );
@@ -50,6 +57,25 @@ timedDescribe("Feature: Moc Tokens Role Access restrictions", () => {
           token,
           ERRORS.NOT_AUTH_CHANGER,
         );
+      });
+    });
+    it("THEN it has 18 decimals", async () => {
+      expect(await token.decimals()).to.be.eq(18);
+    });
+    describe("WHEN a MocRC20 is deployed with 8 decimals", () => {
+      let mocRC20Decimals: MocRC20Decimals;
+      before(async () => {
+        const mocRC20address = (
+          await deployAndInitTC({
+            adminAddress: roleAdmin,
+            governorAddress: governorMock.target.toString(),
+            decimals: 8n,
+          })
+        ).target.toString();
+        mocRC20Decimals = MocRC20Decimals__factory.connect(mocRC20address, await ethers.getSigner(deployer));
+      });
+      it("THEN it has 8 decimals", async () => {
+        expect(await mocRC20Decimals.decimals()).to.be.eq(8);
       });
     });
   });

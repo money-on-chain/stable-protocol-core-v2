@@ -1,13 +1,13 @@
 import { expect } from "chai";
-import { getNamedAccounts } from "hardhat";
+import { ethers, getNamedAccounts, network } from "hardhat";
 import { anyValue } from "@nomicfoundation/hardhat-chai-matchers/withArgs";
 import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
-import { CONSTANTS, pEth, timedDescribe, tpParamsDefault } from "../helpers/utils";
-import { MocMultiCollateralGuard } from "../../typechain";
+import { CONSTANTS, deployAndInitTC, pEth, timedDescribe, tpParamsDefault } from "../helpers/utils";
+import { MocMultiCollateralGuard, MocRC20Decimals__factory } from "../../typechain";
 import { fixtureDeployedMulticollateral } from "./fixture";
 
 timedDescribe("Feature: multicollateral bucket AC 8 decimals", function () {
@@ -17,6 +17,7 @@ timedDescribe("Feature: multicollateral bucket AC 8 decimals", function () {
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let tp0: Address;
   let executionTx: ContractTransactionResponse;
+  let deployer: Address;
   let alice: Address;
   const decimals = 8n;
   const shift = 10n ** decimals;
@@ -36,15 +37,37 @@ timedDescribe("Feature: multicollateral bucket AC 8 decimals", function () {
       return fixtureDeployedMulticollateral(1, [bucket0TPsToAdd], 1, [bucketsTPsToAdd, bucketsTPsToAdd]);
     }
     before(async function () {
-      ({ alice } = await getNamedAccounts());
+      ({ deployer, alice } = await getNamedAccounts());
       const mocContracts = await loadFixture(fixture);
       ({ mocBucketContracts: buckets, mocPeggedTokens: tps, mocMultiCollateralGuard } = mocContracts);
-      mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], ...mocContracts });
-      mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], ...mocContracts });
-      mocFunctions[2] = await mocFunctionsRC20({ ...buckets[2], ...mocContracts });
 
       tp0 = tps[0].target.toString();
       await buckets[0].collateralAsset.setDecimals(decimals);
+
+      const mocRC20address = (
+        await deployAndInitTC({
+          adminAddress: await buckets[0].mocImpl.target,
+          governorAddress: await buckets[0].mocImpl.governor(),
+          decimals: 8n,
+        })
+      ).target.toString();
+
+      // set the new TC token with 8 decimals for bucket 0
+      await network.provider.send("hardhat_setStorageAt", [
+        buckets[0].mocImpl.target.toString(),
+        ethers.toQuantity(307), // Slot tcToken
+        ethers.zeroPadValue(mocRC20address, 32),
+      ]);
+      buckets[0].mocCollateralToken = MocRC20Decimals__factory.connect(
+        mocRC20address,
+        await ethers.getSigner(deployer),
+      );
+      // expect the new token to be set
+      expect(await buckets[0].mocImpl.tcToken()).to.be.eq(mocRC20address);
+
+      mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], ...mocContracts });
+      mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], ...mocContracts });
+      mocFunctions[2] = await mocFunctionsRC20({ ...buckets[2], ...mocContracts });
     });
     describe("AND alice executes mintTC operations on each bucket", function () {
       const qTC = 100;

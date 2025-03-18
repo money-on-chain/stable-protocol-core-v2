@@ -17,6 +17,7 @@ contract MocRC20 is IMocRC20, AccessControlEnumerableUpgradeable, ERC20Upgradeab
     bytes32 private constant MINTER_ROLE = keccak256("MINTER_ROLE");
     bytes32 private constant BURNER_ROLE = keccak256("BURNER_ROLE");
 
+    // ------- Custom Errors -------
     error NotUniqueRole(bytes32 role);
 
     /// @custom:oz-upgrades-unsafe-allow constructor
@@ -25,21 +26,29 @@ contract MocRC20 is IMocRC20, AccessControlEnumerableUpgradeable, ERC20Upgradeab
     }
 
     /**
-     * See {__MocRC20_init}.
+     * @notice contract initializer
+     * @dev grants `DEFAULT_ADMIN_ROLE`, `MINTER_ROLE` and `BURNER_ROLE` to `admin_` address.
+     * @param name_ RC20 token name
+     * @param symbol_ RC20 token symbol
+     * @param admin_ address of the admin
+     * @param governor_ address of the governor
      */
     function initialize(
         string memory name_,
         string memory symbol_,
         address admin_,
         IGovernor governor_
-    ) external virtual initializer {
+    ) external initializer {
         __MocRC20_init(name_, symbol_, admin_, governor_);
     }
 
     /**
-     * @dev Grants `DEFAULT_ADMIN_ROLE`, `MINTER_ROLE` and `BURNER_ROLE` to `admin` address.
-     *
-     * See {ERC20_init}.
+     * @notice contract initializer
+     * @dev grants `DEFAULT_ADMIN_ROLE`, `MINTER_ROLE` and `BURNER_ROLE` to `admin_` address.
+     * @param name_ RC20 token name
+     * @param symbol_ RC20 token symbol
+     * @param admin_ address of the admin
+     * @param governor_ address of the governor
      */
     function __MocRC20_init(
         string memory name_,
@@ -131,7 +140,7 @@ contract MocRC20 is IMocRC20, AccessControlEnumerableUpgradeable, ERC20Upgradeab
         bytes32 role,
         address account
     ) public virtual override(AccessControlUpgradeable, IAccessControlUpgradeable) {
-        verifyRoleManagementPrivilege(role);
+        _verifyRoleManagementPrivilege(role);
         _grantRole(role, account);
     }
 
@@ -151,14 +160,24 @@ contract MocRC20 is IMocRC20, AccessControlEnumerableUpgradeable, ERC20Upgradeab
         bytes32 role,
         address account
     ) public virtual override(AccessControlUpgradeable, IAccessControlUpgradeable) {
-        verifyRoleManagementPrivilege(role);
+        _verifyRoleManagementPrivilege(role);
         _revokeRole(role, account);
     }
 
     // ------- Internal Functions -------
 
-    function verifyRoleManagementPrivilege(bytes32 role) private view {
+    function _verifyRoleManagementPrivilege(bytes32 role) internal view {
         if (!governor.isAuthorizedChanger(msg.sender) && !hasRole(getRoleAdmin(role), msg.sender))
             revert NotAuthorizedChanger();
     }
+
+    /**
+     * @dev This empty reserved space is put in place to allow future versions to add new
+     * variables without shifting down storage in the inheritance chain.
+     * See https://docs.openzeppelin.com/contracts/4.x/upgradeable#storage_gaps
+     */
+
+    // Purposely left unused to save some state space to allow for future upgrades
+    // slither-disable-next-line unused-state
+    uint256[50] private __gap;
 }

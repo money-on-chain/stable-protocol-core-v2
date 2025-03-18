@@ -17,6 +17,8 @@ import {
   MocCARC20,
   CommissionSplitter__factory,
   MocCACoinbase,
+  MocRC20Decimals,
+  MocRC20Decimals__factory,
 } from "../../typechain";
 import { IGovernor } from "../../typechain/contracts/interfaces/IGovernor";
 import { IGovernor__factory } from "../../typechain/factories/contracts/interfaces/IGovernor__factory";
@@ -195,20 +197,36 @@ export async function deployPeggedToken({
 export async function deployAndInitTC({
   adminAddress,
   governorAddress,
+  decimals,
 }: {
   adminAddress: Address;
   governorAddress: Address;
+  decimals?: bigint;
 }): Promise<MocRC20> {
-  const mocTCFactory = await ethers.getContractFactory("MocRC20");
+  const mocTCFactory = await ethers.getContractFactory(decimals ? "MocRC20Decimals" : "MocRC20");
   const newMocTCImpl = await mocTCFactory.deploy();
   const erc1967ProxyFactory = await ethers.getContractFactory("ERC1967Proxy");
   const erc1967Proxy = await erc1967ProxyFactory.deploy(newMocTCImpl.target, "0x");
   let deployer;
   ({ deployer } = await getNamedAccounts());
   const signer = await ethers.getSigner(deployer);
-  const mocTCProxy = MocRC20__factory.connect(erc1967Proxy.target.toString(), signer);
-  await mocTCProxy.initialize("mocCT", "CT", adminAddress, governorAddress);
-  return mocTCProxy;
+
+  const mocTCProxy = decimals
+    ? MocRC20Decimals__factory.connect(erc1967Proxy.target.toString(), signer)
+    : MocRC20__factory.connect(erc1967Proxy.target.toString(), signer);
+
+  if (decimals) {
+    await (mocTCProxy as MocRC20Decimals)["initialize(string,string,uint8,address,address)"](
+      "mocCT",
+      "CT",
+      decimals,
+      adminAddress,
+      governorAddress,
+    );
+  } else {
+    await (mocTCProxy as MocRC20).initialize("mocCT", "CT", adminAddress, governorAddress);
+  }
+  return mocTCProxy as MocRC20;
 }
 
 export const deployMocQueue = async ({

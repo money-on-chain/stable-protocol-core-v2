@@ -7,6 +7,8 @@ export type TPParams = {
   name?: string;
   // token symbol, optional for existent TP
   symbol?: string;
+  // token decimals, optional for existent TP
+  decimals?: bigint;
   // Pegged Token price provider contract address, optional for existent TP
   priceProvider?: Address;
   // Pegged Token target coverage [PREC]
@@ -74,6 +76,8 @@ export type DeployParameters = {
     name: string;
     // collateral token symbols
     symbol: string;
+    // collateral token decimals, optional for non 18 decimals tokens
+    decimals?: bigint;
   };
   // only for initialization in testnet
   tpParams?: {
