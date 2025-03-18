@@ -4,6 +4,7 @@ pragma solidity 0.8.24;
 import { IChangeContract } from "../../interfaces/IChangeContract.sol";
 import { MocOperations, MocMultiCollateralGuard } from "../../multiCollateral/MocMultiCollateralGuard.sol";
 import { BucketParams } from "../../multiCollateral/MocMultiCollateralBase.sol";
+import { IMocSwapper } from "../../interfaces/IMocSwapper.sol";
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 
 /**
@@ -53,18 +54,13 @@ contract EditBucketChangerTemplate is IChangeContract, Ownable {
         // Increase param set to allow execution
         paramSet++;
 
-        uint24[] memory swapFee = new uint24[](mocMultiCollateralGuard.getBucketAmount());
-        for (uint256 j = 0; j < swapFee.length; j++) {
-            swapFee[j] = uint24(3000);
-        }
         // Only edits the microLiquidationThrld, all the other values are taken from the contracts itself
         bucketParams = BucketParams({
             acCoinbasePriceProvider: mocMultiCollateralGuard.acCoinbasePriceProvider(bucketToEdit),
             maxACtoSwapProvider: mocMultiCollateralGuard.maxACtoSwapProvider(bucketToEdit),
             rtcThrld: mocMultiCollateralGuard.rtcThrld(bucketToEdit),
             microLiquidationThrld: microLiquidationThrld_, // param edited
-            penaltyRate: mocMultiCollateralGuard.penaltyRate(bucketToEdit),
-            swapFee: swapFee
+            penaltyRate: mocMultiCollateralGuard.penaltyRate(bucketToEdit)
         });
     }
 

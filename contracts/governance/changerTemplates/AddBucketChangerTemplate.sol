@@ -2,6 +2,7 @@
 pragma solidity 0.8.24;
 
 import { IChangeContract } from "../../interfaces/IChangeContract.sol";
+import { IMocSwapper } from "../../interfaces/IMocSwapper.sol";
 import { MocRC20 } from "../../tokens/MocRC20.sol";
 import { MocOperations, MocMultiCollateralGuard, MocQueue } from "../../multiCollateral/MocMultiCollateralGuard.sol";
 import { MocHelper } from "../../utils/MocHelper.sol";
@@ -24,24 +25,34 @@ contract AddBucketChangerTemplate is IChangeContract, MocHelper {
 
     MocOperations public immutable bucket;
     MocMultiCollateralGuard public immutable mocMultiCollateralGuard;
-    BucketParams internal bucketParams;
+    BucketParams public bucketParams;
+    IMocSwapper[] public mocSwappers;
 
     /**
      * @notice Constructor
      * @param mocMultiCollateralGuard_ Address of the multi collateral guard for this bucket to be added
      * @param bucket_ Address of the bucket to be added
+     * @param bucketParams_ params of bucket to add:
+     *      acCoinbasePriceProvider bucket AC to coinbase price provider
+     *      maxACtoSwapProvider peek the max amount of AC that can be rebalanced on a single operation
+     *      rtcThrld target coverage to reach during a micro liquidation [PREC]
+     *      microLiquidationThrld threshold to trigger the micro liquidation [PREC]
+     *      penaltyRate additional pct of AC sent to the target bucket during a micro liquidation [PREC]
+     * @param mocSwappers_ MocSwapper contracts for the originBucketAC / targetBucketAC pool
      */
     constructor(
         MocMultiCollateralGuard mocMultiCollateralGuard_,
         MocOperations bucket_,
-        BucketParams memory bucketParams_
+        BucketParams memory bucketParams_,
+        IMocSwapper[] memory mocSwappers_
     ) {
         mocMultiCollateralGuard = mocMultiCollateralGuard_;
         bucket = bucket_;
         bucketParams = bucketParams_;
+        mocSwappers = mocSwappers_;
 
         // validate bucket parameters. Reverts if something is wrong
-        validateParameters(bucket);
+        validateParameters(bucket, mocSwappers_);
         // validate changer conditions. Reverts if something is wrong
         validateChanger(mocMultiCollateralGuard_, bucket_);
     }
@@ -60,7 +71,7 @@ contract AddBucketChangerTemplate is IChangeContract, MocHelper {
      */
     function execute() external {
         // validate bucket parameters. Reverts if something is wrong
-        validateParameters(bucket);
+        validateParameters(bucket, mocSwappers);
         // validate changer conditions. Reverts if something is wrong
         validateChanger(mocMultiCollateralGuard, bucket);
 
@@ -71,7 +82,7 @@ contract AddBucketChangerTemplate is IChangeContract, MocHelper {
             tpi.grantRole(BURNER_ROLE, address(bucket));
         }
 
-        mocMultiCollateralGuard.addBucket(bucket, bucketParams);
+        mocMultiCollateralGuard.addBucket(bucket, bucketParams, mocSwappers);
         // unpause the new bucket
         MocQueue(bucket.mocQueue()).unpause();
     }
@@ -107,7 +118,13 @@ contract AddBucketChangerTemplate is IChangeContract, MocHelper {
         }
     }
 
-    function validateParameters(MocOperations bucket_) public view {
+    /**
+     * @notice validate bucket parameters. Reverts if something is wrong
+     * @param bucket_ Address of the bucket to be added
+     * @param mocSwappers_ MocSwapper contracts for the originBucketAC / targetBucketAC pool
+     */
+    function validateParameters(MocOperations bucket_, IMocSwapper[] memory mocSwappers_) public view {
+        if (mocSwappers_.length != mocMultiCollateralGuard.getBucketAmount()) revert InvalidValue();
         if (bucket_.protThrld() <= ONE) revert InvalidValue();
         _checkLessThanOne(bucket_.feeRetainer());
         _checkLessThanOne(bucket_.tcMintFee());

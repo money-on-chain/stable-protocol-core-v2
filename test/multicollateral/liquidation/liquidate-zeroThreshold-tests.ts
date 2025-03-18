@@ -8,11 +8,11 @@ import { mocFunctionsRC20 } from "../../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
 import { pEth, timedDescribe } from "../../helpers/utils";
 import {
-  SwapRouterMock__factory,
   IWrapper__factory,
   MocMultiCollateralGuard,
   PriceProviderMock__factory,
-  SwapRouterMock,
+  MocSwapperV3__factory,
+  V3SwapRouterMock__factory,
 } from "../../../typechain";
 import { fixtureLiquidation } from "../fixture";
 
@@ -23,7 +23,6 @@ timedDescribe("Feature: multicollateral liquidate using no threshold", () => {
   let buckets = new Array<any>(3);
   let tps = new Array<any>(3);
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
-  let swapRouter: SwapRouterMock;
   let deployer: Address;
   let from: Address;
   let alice: Address;
@@ -67,13 +66,18 @@ timedDescribe("Feature: multicollateral liquidate using no threshold", () => {
       await mocMultiCollateralGuard.execute(alice);
       const [signer] = await ethers.getSigners();
 
-      // set price and add liquidity to the swap router
-      const coinbaseRC20Wrapper = IWrapper__factory.connect(
-        await mocMultiCollateralGuard.coinbaseRC20Wrapper(),
+      const mocSwapperV3 = MocSwapperV3__factory.connect(
+        await mocMultiCollateralGuard.mocSwappers(
+          buckets[0].mocImpl.target.toString(),
+          buckets[1].mocImpl.target.toString(),
+        ),
         signer,
       );
 
-      swapRouter = SwapRouterMock__factory.connect(await mocMultiCollateralGuard.swapRouter(), signer);
+      // set price and add liquidity to the swap router
+      const coinbaseRC20Wrapper = IWrapper__factory.connect(await mocSwapperV3.coinbaseWrapper(), signer);
+
+      const swapRouter = V3SwapRouterMock__factory.connect(await mocSwapperV3.swapRouter(), signer);
       await coinbaseRC20Wrapper.deposit({ value: pEth(2000) });
       await coinbaseRC20Wrapper.transfer(swapRouter.target.toString(), pEth(2000));
       await buckets[2].collateralAsset.transfer(swapRouter.target.toString(), pEth(2000));

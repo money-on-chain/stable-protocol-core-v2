@@ -115,14 +115,6 @@ export type DeployParameters = {
     // max amount of blocks the Operation should wait in the Queue. Even if there is no price update
     // it can be executed after this amount of blocks
     maxOperWaitingBlk: bigint;
-    // max amount of Operations that can be executed on a single batch
-    maxOperPerBatch: bigint;
-    // switches the way that price providers trigger the queue execution using the last publication block
-    // false: use the minimum, so operations enqueued before the oldest price are executed. New operations
-    //  have to wait until all the prices are updated
-    // true: use the maximum, so operations enqueued before the newest price are executed. New operations
-    //  have to wait until only one price is updated
-    useMaxLastPublicationBlock: boolean;
     execCostParams: {
       tpMintExecCost: bigint;
       tpRedeemExecCost: bigint;
@@ -135,13 +127,21 @@ export type DeployParameters = {
       mintTCandTPExecCost: bigint;
     };
   };
-  liquidationParams: {
-    // exchange to swap AC tokens on multiCollateral rebalance
-    swapRouterAddress: Address;
-    // coinbase RC20 wrapper. Used to swap coinbase on the exchange on multiCollateral rebalance
-    coinbaseRC20WrapperAddress: Address;
+  multiCollateralParams: {
+    // max amount of Operations that can be executed on a single batch
+    maxOperPerBatch: bigint;
+    // switches the way that price providers trigger the queue execution using the last publication block
+    // false: use the minimum, so operations enqueued before the oldest price are executed. New operations
+    //  have to wait until all the prices are updated
+    // true: use the maximum, so operations enqueued before the newest price are executed. New operations
+    //  have to wait until only one price is updated
+    useMaxLastPublicationBlock: boolean;
     // coinbase micro liquidation execution fee. Paid from the micro liquidated bucket to the executor
     microLiquidationExecCost: bigint;
+    // coinbase liquidation execution fee. Paid from the liquidated bucket to the executor
+    liquidationExecCost: bigint;
+  };
+  liquidationParams: {
     // bucket AC to coinbase price provider
     acCoinbasePriceProviderAddress: Address;
     // peek the max amount of AC that can be rebalanced on a single operation
@@ -152,8 +152,8 @@ export type DeployParameters = {
     microLiquidationThrld: bigint;
     // additional pct of AC sent to the target bucket during a micro liquidation [PREC]
     penaltyRate: bigint;
-    // coinbase liquidation execution fee. Paid from the liquidated bucket to the executor
-    liquidationExecCost: bigint;
+    // MocSwapper contracts for the originBucketAC / targetBucketAC pool
+    mocSwappers: Address[];
   };
   // gas limit applied for each tx during deployment
   // Hardhat gas limit config cannot be used because we are using ethers.js library. https://github.com/NomicFoundation/hardhat/pull/2406

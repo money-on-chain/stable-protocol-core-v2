@@ -10,10 +10,11 @@ import { Balance, ERRORS, pEth, timedDescribe } from "../../helpers/utils";
 import {
   DataProviderMock,
   DataProviderMock__factory,
-  SwapRouterMock__factory,
   IWrapper__factory,
   MocMultiCollateralGuard,
   PriceProviderMock__factory,
+  MocSwapperV3__factory,
+  V3SwapRouterMock__factory,
 } from "../../../typechain";
 import { fixtureLiquidation } from "../fixture";
 import { calcBucketScore } from "./utils";
@@ -67,13 +68,18 @@ timedDescribe("Feature: multicollateral micro liquidation from RC20 to coinbase"
       await mocMultiCollateralGuard.execute(alice);
       [signer] = await ethers.getSigners();
 
-      // set price and add liquidity to the swap router
-      const coinbaseRC20Wrapper = IWrapper__factory.connect(
-        await mocMultiCollateralGuard.coinbaseRC20Wrapper(),
+      const mocSwapperV3 = MocSwapperV3__factory.connect(
+        await mocMultiCollateralGuard.mocSwappers(
+          buckets[0].mocImpl.target.toString(),
+          buckets[1].mocImpl.target.toString(),
+        ),
         signer,
       );
 
-      const swapRouter = SwapRouterMock__factory.connect(await mocMultiCollateralGuard.swapRouter(), signer);
+      // set price and add liquidity to the swap router
+      const coinbaseRC20Wrapper = IWrapper__factory.connect(await mocSwapperV3.coinbaseWrapper(), signer);
+
+      const swapRouter = V3SwapRouterMock__factory.connect(await mocSwapperV3.swapRouter(), signer);
       await coinbaseRC20Wrapper.deposit({ value: pEth(2000) });
       await coinbaseRC20Wrapper.transfer(swapRouter.target.toString(), pEth(2000));
       await swapRouter.setPrice(pEth(0.5)); // 2 RC20 == 1 Coinbase

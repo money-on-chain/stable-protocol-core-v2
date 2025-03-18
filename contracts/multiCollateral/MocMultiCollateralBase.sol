@@ -3,6 +3,7 @@ pragma solidity 0.8.24;
 
 import { MocUpgradable } from "../governance/MocUpgradable.sol";
 import { MocOperations } from "../core/MocOperations.sol";
+import { IMocSwapper } from "../interfaces/IMocSwapper.sol";
 import { IPriceProvider } from "../interfaces/IPriceProvider.sol";
 import { IDataProvider } from "../interfaces/IDataProvider.sol";
 /* solhint-disable-next-line max-line-length */
@@ -21,8 +22,6 @@ struct BucketParams {
     uint256 microLiquidationThrld;
     // additional pct of AC sent to the target bucket during a micro liquidation [PREC]
     uint256 penaltyRate;
-    // swap fees for each tokenIn/tokenOut pool
-    uint24[] swapFee;
 }
 
 /**
@@ -35,7 +34,12 @@ abstract contract MocMultiCollateralBase is MocUpgradable, ReentrancyGuardUpgrad
     error BucketDoesNotExist();
     error InvalidParams();
     // ------- Events -------
-    event BucketChange(uint256 bucketIndex_, address indexed bucket_, BucketParams bucketParams_);
+    event BucketChange(
+        uint256 bucketIndex_,
+        address indexed bucket_,
+        BucketParams bucketParams_,
+        IMocSwapper[] mocSwappers
+    );
 
     // ------- Structs -------
     struct BucketIndex {
@@ -63,13 +67,12 @@ abstract contract MocMultiCollateralBase is MocUpgradable, ReentrancyGuardUpgrad
      *      rtcThrld target coverage to reach during a micro liquidation [PREC]
      *      microLiquidationThrld threshold to trigger the micro liquidation [PREC]
      *      penaltyRate additional pct of AC sent to the target bucket during a micro liquidation [PREC]
-     *      swapFee swap fees for each tokenIn/tokenOut pool
-     *  @param bucketsAmount cached buckets.length
+     * @param mocSwappers_ MocSwapper contracts for the originBucketAC / targetBucketAC pool
      */
     function _setRebalanceParams(
         MocOperations bucket_,
         BucketParams calldata params_,
-        uint256 bucketsAmount
+        IMocSwapper[] memory mocSwappers_
     ) internal virtual;
 
     /**
@@ -87,37 +90,41 @@ abstract contract MocMultiCollateralBase is MocUpgradable, ReentrancyGuardUpgrad
     /**
      * @notice adds a new bucket
      * @param bucket_ address of the mocOperations implementation to interact with
-     *  params_ params of bucket to add:
+     * @param params_ params of bucket to add:
      *      acCoinbasePriceProvider bucket AC to coinbase price provider
      *      maxACtoSwapProvider peek the max amount of AC that can be rebalanced on a single operation
      *      rtcThrld target coverage to reach during a micro liquidation [PREC]
      *      microLiquidationThrld threshold to trigger the micro liquidation [PREC]
      *      penaltyRate additional pct of AC sent to the target bucket during a micro liquidation [PREC]
-     *      swapFee swap fees for each tokenIn/tokenOut pool
+     * @param mocSwappers_ MocSwapper contracts for the originBucketAC / targetBucketAC pool
      *
      * @dev buckets should be added using the corresponding changer template, which
      *      should guarantee bucket is not already part of the solution and all its
      *      TPs exists on base bucket (normalization precondition)
      */
-    function addBucket(MocOperations bucket_, BucketParams calldata params_) external onlyAuthorizedChanger {
+    function addBucket(
+        MocOperations bucket_,
+        BucketParams calldata params_,
+        IMocSwapper[] calldata mocSwappers_
+    ) external onlyAuthorizedChanger {
         if (bucketIndex[bucket_].exists) revert BucketAlreadyExists();
         uint256 bucketsAmount = buckets.length;
-        if (params_.swapFee.length != bucketsAmount) revert InvalidParams();
+        if (mocSwappers_.length != bucketsAmount) revert InvalidParams();
 
         uint240 newBucketIndex = uint240(bucketsAmount);
         bucketIndex[bucket_] = BucketIndex({ index: newBucketIndex, exists: true, liquidated: false });
 
-        _setRebalanceParams(bucket_, params_, bucketsAmount);
+        _setRebalanceParams(bucket_, params_, mocSwappers_);
 
         buckets.push(bucket_);
 
-        emit BucketChange(newBucketIndex, address(bucket_), params_);
+        emit BucketChange(newBucketIndex, address(bucket_), params_, mocSwappers_);
     }
 
     /**
      * @notice modifies a bucket
      * @param bucket_ address of the mocOperations implementation to interact with
-     *  params_ params of bucket to edit:
+     * @param params_ params of bucket to edit:
      *      acCoinbasePriceProvider bucket AC to coinbase price provider
      *      maxACtoSwapProvider peek the max amount of AC that can be rebalanced on a single operation
      *      rtcThrld target coverage to reach during a micro liquidation [PREC]
@@ -127,12 +134,11 @@ abstract contract MocMultiCollateralBase is MocUpgradable, ReentrancyGuardUpgrad
     function editBucket(MocOperations bucket_, BucketParams calldata params_) external onlyAuthorizedChanger {
         BucketIndex memory iBucket = bucketIndex[bucket_];
         if (!iBucket.exists) revert BucketDoesNotExist();
-        uint256 bucketsAmount = buckets.length;
-        if (params_.swapFee.length != bucketsAmount) revert InvalidParams();
 
-        _setRebalanceParams(bucket_, params_, bucketsAmount);
+        IMocSwapper[] memory mocSwappers; // empty array, MocSwappers are edited using an specific setter
+        _setRebalanceParams(bucket_, params_, mocSwappers);
 
-        emit BucketChange(iBucket.index, address(bucket_), params_);
+        emit BucketChange(iBucket.index, address(bucket_), params_, mocSwappers);
     }
 
     /**

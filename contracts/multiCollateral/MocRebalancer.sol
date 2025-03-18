@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.24;
 
-import { MocMultiCollateralBase, BucketParams, MocOperations } from "./MocMultiCollateralBase.sol";
-import { ISwapRouter } from "../interfaces/ISwapRouter.sol";
-import { IWrapper } from "../interfaces/IWrapper.sol";
+import { MocMultiCollateralBase, BucketParams, MocOperations, IMocSwapper } from "./MocMultiCollateralBase.sol";
 import { IPriceProvider } from "../interfaces/IPriceProvider.sol";
 import { IDataProvider } from "../interfaces/IDataProvider.sol";
 import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
@@ -60,16 +58,13 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
     event BucketLiquidated(address indexed originBucket);
 
     // ------- Storage Rebalance -------
-    // exchange to swap AC from the bucket that is gonna be rebalanced to the target one with more coverage
-    ISwapRouter public swapRouter;
-    // coinbase RC20 wrapper. Used to swap coinbase on the exchange
-    address public coinbaseRC20Wrapper;
     // bucket AC to coinbase price provider
     mapping(MocOperations bucket => IPriceProvider acCoinbasePriceProvider) public acCoinbasePriceProvider;
     // peek the max amount of AC that can be rebalanced on a single operation
     mapping(MocOperations bucket => IDataProvider maxACtoSwapProvider) public maxACtoSwapProvider;
-    // swap fee for the originBucketAC / targetBucketAC pool
-    mapping(MocOperations originBucket => mapping(MocOperations targetBucket => uint24 swapFee)) public swapFee;
+    // MocSwapper contracts for the originBucketAC / targetBucketAC pool
+    mapping(MocOperations originBucket => mapping(MocOperations targetBucket => IMocSwapper mocSwapper))
+        public mocSwappers;
 
     // ------- Storage MicroLiquidation -------
     // coinbase micro liquidation execution fee. Paid from the rebalanced bucket to the executor
@@ -88,21 +83,14 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
     // ------- Initializer -------
     /**
      * @notice contract initializer
-     * @param swapRouter_ exchange to swap AC from the bucket that is gonna be
-     *  rebalanced to the target one with more coverage
-     * @param coinbaseRC20Wrapper_ coinbase RC20 wrapper. Used to swap coinbase on the exchange
      * @param microLiquidationExecCost_ coinbase micro liquidation execution fee. Paid from the
      *  rebalanced bucket to the executor
      * @param liquidationExecCost_ coinbase liquidation execution fee. Paid from the liquidated bucket to the executor
      */
     function __MocRebalancer_init(
-        address swapRouter_,
-        address coinbaseRC20Wrapper_,
         uint256 microLiquidationExecCost_,
         uint256 liquidationExecCost_
     ) internal onlyInitializing {
-        swapRouter = ISwapRouter(swapRouter_);
-        coinbaseRC20Wrapper = coinbaseRC20Wrapper_;
         microLiquidationExecCost = microLiquidationExecCost_;
         liquidationExecCost = liquidationExecCost_;
     }
@@ -114,7 +102,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
     function _setRebalanceParams(
         MocOperations bucket_,
         BucketParams calldata params_,
-        uint256 bucketsAmount
+        IMocSwapper[] memory mocSwappers_
     ) internal override {
         // bucket AC to coinbase price provider
         acCoinbasePriceProvider[bucket_] = IPriceProvider(params_.acCoinbasePriceProvider);
@@ -126,9 +114,10 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         microLiquidationThrld[bucket_] = params_.microLiquidationThrld;
         // additional pct of AC sent to the target bucket during a micro liquidation [PREC]
         penaltyRate[bucket_] = params_.penaltyRate;
-        // fill the map with the swap fee for each bucket
-        for (uint256 j = 0; j < bucketsAmount; j = unchecked_inc(j)) {
-            swapFee[buckets[j]][bucket_] = params_.swapFee[j];
+        // fill the map with the MocSwapper contracts for each bucket
+        for (uint256 j = 0; j < mocSwappers_.length; j = unchecked_inc(j)) {
+            mocSwappers[buckets[j]][bucket_] = mocSwappers_[j];
+            mocSwappers[bucket_][buckets[j]] = mocSwappers_[j];
         }
     }
 
@@ -400,58 +389,28 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         uint256 qACExecFee_,
         address executionFeeRecipient_
     ) internal returns (uint256 qACOut) {
-        address tokenIn = originBucket_.acToken();
-        address tokenOut = targetBucket_.acToken();
-        bool tokenInIsCoinbase;
-        bool tokenOutIsCoinbase;
-
         // subtract TP and AC from the origin bucket. AC is sent to this address
         originBucket_.rebalance(targetTP_, qTPtoRebalance_, qACtoSwap_ + qACExecFee_);
 
-        if (tokenOut == address(0)) {
-            tokenOut = coinbaseRC20Wrapper;
-            tokenOutIsCoinbase = true;
-        } else if (tokenIn == address(0)) {
-            tokenIn = coinbaseRC20Wrapper;
-            IWrapper(tokenIn).deposit{ value: qACtoSwap_ }();
-            tokenInIsCoinbase = true;
+        address tokenIn = originBucket_.acToken();
+        address tokenOut = targetBucket_.acToken();
+        IMocSwapper mocSwapper = mocSwappers[originBucket_][targetBucket_];
+
+        if (tokenIn == address(0)) {
+            qACOut = mocSwapper.swapCoinbase{ value: qACtoSwap_ }(tokenOut, address(targetBucket_));
+            // solhint-disable-next-line avoid-low-level-calls
+            (bool success, ) = executionFeeRecipient_.call{ value: qACExecFee_ }("");
+            if (!success) revert ExecutionFeePaymentFailed();
+        } else {
+            SafeERC20.safeTransfer(IERC20(tokenIn), address(mocSwapper), qACtoSwap_);
+            qACOut = mocSwapper.swapRC20(tokenIn, tokenOut, qACtoSwap_, address(targetBucket_));
+            SafeERC20.safeTransfer(IERC20(tokenIn), executionFeeRecipient_, qACExecFee_);
         }
-
-        IERC20(tokenIn).approve(address(swapRouter), qACtoSwap_);
-        // swapRouter ref. https://docs.uniswap.org/contracts/v3/reference/periphery/interfaces/ISwapRouter
-        ISwapRouter.ExactInputSingleParams memory params = ISwapRouter.ExactInputSingleParams({
-            tokenIn: tokenIn,
-            tokenOut: tokenOut,
-            fee: swapFee[originBucket_][targetBucket_],
-            recipient: tokenOutIsCoinbase ? address(this) : address(targetBucket_),
-            amountIn: qACtoSwap_,
-            amountOutMinimum: 0,
-            sqrtPriceLimitX96: 0
-        });
-
-        // Execute the swap
-        qACOut = swapRouter.exactInputSingle(params);
 
         // add TP to the target bucket
         targetBucket_.acceptRebalance(targetTP_, qTPtoRebalance_);
-
-        bool success;
-        if (tokenOutIsCoinbase) {
-            IWrapper(tokenOut).withdraw(qACOut);
-            // solhint-disable-next-line avoid-low-level-calls
-            (success, ) = address(targetBucket_).call{ value: qACOut }("");
-            if (!success) revert CoinbaseRebalanceTransferFailed();
-        }
         // take account the injected collateral
         targetBucket_.refreshACBalance();
-
-        if (tokenInIsCoinbase) {
-            // solhint-disable-next-line avoid-low-level-calls
-            (success, ) = executionFeeRecipient_.call{ value: qACExecFee_ }("");
-            if (!success) revert ExecutionFeePaymentFailed();
-        } else {
-            SafeERC20.safeTransfer(IERC20(tokenIn), executionFeeRecipient_, qACExecFee_);
-        }
     }
 
     /**
@@ -700,23 +659,6 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
     // ------- Only Authorized Functions -------
 
     /**
-     * @notice sets new swap router contract address
-     * @param swapRouter_ exchange to swap AC from the bucket that is gonna be
-     *  rebalanced to the target one with more coverage
-     */
-    function setSwapRouter(address swapRouter_) external onlyAuthorizedChanger {
-        swapRouter = ISwapRouter(swapRouter_);
-    }
-
-    /**
-     * @notice sets new coinbase RC20 wrapper contract address
-     * @param coinbaseRC20Wrapper_ coinbase RC20 wrapper. Used to swap coinbase on the exchange
-     */
-    function setCoinbaseRC20Wrapper(address coinbaseRC20Wrapper_) external onlyAuthorizedChanger {
-        coinbaseRC20Wrapper = coinbaseRC20Wrapper_;
-    }
-
-    /**
      * @notice sets micro liquidation execution cost
      * @param microLiquidationExecCost_ coinbase micro liquidation execution fee. Paid from the
      *  rebalanced bucket to the executor
@@ -731,6 +673,21 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
      */
     function setLiquidationExecCost(uint256 liquidationExecCost_) external onlyAuthorizedChanger {
         liquidationExecCost = liquidationExecCost_;
+    }
+
+    /**
+     * @notice sets mocSwapper for a given pair of buckets
+     * @param bucketA_ bucket to set the new mocSwapper
+     * @param bucketB_ bucket to set the new mocSwapper
+     * @param mocSwapper_ mocSwapper contract to swap the bucketA_ / bucketB_ pool
+     */
+    function setMocSwapper(
+        MocOperations bucketA_,
+        MocOperations bucketB_,
+        IMocSwapper mocSwapper_
+    ) external onlyAuthorizedChanger {
+        mocSwappers[bucketA_][bucketB_] = mocSwapper_;
+        mocSwappers[bucketB_][bucketA_] = mocSwapper_;
     }
 
     /**

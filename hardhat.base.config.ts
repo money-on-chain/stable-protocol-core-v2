@@ -124,8 +124,6 @@ const baseDeployParams = {
   queueParams: {
     minOperWaitingBlk: 1n,
     maxOperWaitingBlk: 2n,
-    maxOperPerBatch: 15n,
-    useMaxLastPublicationBlock: true,
     execCostParams: {
       tcMintExecCost: 1000000n,
       tcRedeemExecCost: 1000001n,
@@ -138,16 +136,19 @@ const baseDeployParams = {
       swapTCforTPExecCost: 1000004n,
     },
   },
-  liquidationParams: {
-    swapRouterAddress: "",
-    coinbaseRC20WrapperAddress: "",
+  multiCollateralParams: {
+    maxOperPerBatch: 15n,
+    useMaxLastPublicationBlock: true,
     microLiquidationExecCost: PCT_BASE / 100n, // 0.01 ether
     liquidationExecCost: PCT_BASE / 10n, // 0.1 ether
+  },
+  liquidationParams: {
     acCoinbasePriceProviderAddress: "",
     maxACtoSwapProviderAddress: "",
     rtcThrld: (PCT_BASE * 18n) / 10n, // 1.8
     microLiquidationThrld: (PCT_BASE * 13n) / 10n, // 1.3
     penaltyRate: (PCT_BASE * 7n) / 1000n, // 0.7%
+    mocSwappers: [], // empty because is the first bucket
   },
   gasLimit: 30000000, // high value to avoid coverage issue. https://github.com/NomicFoundation/hardhat/issues/3121
 };
@@ -196,9 +197,7 @@ const config: HardhatUserConfig = {
       chainId: chainIds.hardhat,
       gasPrice: 0,
       initialBaseFeePerGas: 0,
-      hardfork: "london", // FIXME: latest evm version supported by rsk explorers, keep it updated
-      // TODO: remove this
-      allowUnlimitedContractSize: true,
+      allowUnlimitedContractSize: true, // TODO: remove this
       deployParameters: baseDeployParams,
       tags: ["testing"],
     },
@@ -210,9 +209,7 @@ const config: HardhatUserConfig = {
       chainId: chainIds.hardhat,
       gasPrice: 0,
       initialBaseFeePerGas: 0,
-      hardfork: "london", // FIXME: latest evm version supported by rsk explorers, keep it updated
-      // TODO: remove this
-      allowUnlimitedContractSize: true,
+      allowUnlimitedContractSize: true, // TODO: remove this
       deployParameters: localDeployParams,
       tags: ["testing"],
     },
@@ -247,7 +244,7 @@ const config: HardhatUserConfig = {
         },
       },
       viaIR: process.env.VIA_IR === undefined ? true : process.env.VIA_IR == "true",
-      evmVersion: "london", // FIXME: latest evm version supported by rsk explorers, keep it updated
+      evmVersion: "paris",
       outputSelection: {
         "*": {
           "*": ["storageLayout"],

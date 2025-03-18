@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: UNLICENSED
+pragma solidity 0.8.24;
+
+interface IMocSwapper {
+    /**
+     * @notice wrap coinbase and swap it for another RC20
+     * @param tokenOut_ RC20 token to receive
+     * @param recipient_ address who receives the tokens
+     * @return amountOut amount of RC20 tokens received
+     */
+    function swapCoinbase(address tokenOut_, address recipient_) external payable returns (uint256 amountOut);
+
+    /**
+     * @notice swap RC20 token.
+     * @param tokenIn_ RC20 token to send
+     * @param tokenOut_ RC20 token to receive. If address(0), unwrap it and send coinbase to the `recipient_`
+     * @param amountIn_ amount of tokens to swap
+     * @param recipient_ address who receives the tokens
+     * @return amountOut amount of RC20 tokens or coinbase received
+     */
+    function swapRC20(
+        address tokenIn_,
+        address tokenOut_,
+        uint256 amountIn_,
+        address recipient_
+    ) external returns (uint256 amountOut);
+}

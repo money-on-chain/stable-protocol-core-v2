@@ -119,26 +119,7 @@ export const deployQueue = async (
 };
 
 export const deployMultiCollateralGuard = (artifactBaseName: string) => async (hre: HardhatRuntimeEnvironment) => {
-  const { queueParams, mocAddresses, liquidationParams, gasLimit } = getNetworkDeployParams(hre);
-  let swapRouterAddress = liquidationParams.swapRouterAddress;
-  let coinbaseRC20WrapperAddress = liquidationParams.coinbaseRC20WrapperAddress;
-  // for tests we deploy a mocks contracts
-  if (hre.network.tags.testing) {
-    const { deployments, getNamedAccounts } = hre;
-    const { deployer } = await getNamedAccounts();
-    const deploy = async (artifact: string, contract: string, args?: any[]) => {
-      const deployedArtifact = await deployments.deploy(artifact, {
-        contract,
-        from: deployer,
-        gasLimit,
-        args,
-      });
-      console.log(`[ONLY TESTING] ${artifact} deployed to: ${deployedArtifact.address}`);
-      return deployedArtifact.address;
-    };
-    swapRouterAddress = await deploy("SwapRouterMock", "SwapRouterMock", []);
-    coinbaseRC20WrapperAddress = await deploy("WrapperMock", "WrapperMock", []);
-  }
+  const { multiCollateralParams, mocAddresses } = getNetworkDeployParams(hre);
   // use interimGovernor to add the bucket on the deployment
   const { interimGovernor } = await getGovernorAddresses(hre);
   console.log("[WARNING] Using InterimGovernor for MocMultiCollateralGuard:", interimGovernor);
@@ -149,12 +130,10 @@ export const deployMultiCollateralGuard = (artifactBaseName: string) => async (h
     initializeArgs: [
       interimGovernor,
       mocAddresses.pauserAddress,
-      swapRouterAddress,
-      coinbaseRC20WrapperAddress,
-      liquidationParams.microLiquidationExecCost,
-      liquidationParams.liquidationExecCost,
-      queueParams.maxOperPerBatch,
-      queueParams.useMaxLastPublicationBlock,
+      multiCollateralParams.microLiquidationExecCost,
+      multiCollateralParams.liquidationExecCost,
+      multiCollateralParams.maxOperPerBatch,
+      multiCollateralParams.useMaxLastPublicationBlock,
     ],
   });
 
@@ -382,14 +361,17 @@ export const deployCARC20 = async (
   }
 
   await waitForTxConfirmation(
-    mocMultiCollateralGuard.addBucket(mocCARC20.address, {
-      acCoinbasePriceProvider: acCoinbasePriceProviderAddress,
-      maxACtoSwapProvider: maxACtoSwapProviderAddress,
-      rtcThrld: liquidationParams.rtcThrld,
-      microLiquidationThrld: liquidationParams.microLiquidationThrld,
-      penaltyRate: liquidationParams.penaltyRate,
-      swapFee: [], // empty because is the first bucket
-    }),
+    mocMultiCollateralGuard.addBucket(
+      mocCARC20.address,
+      {
+        acCoinbasePriceProvider: acCoinbasePriceProviderAddress,
+        maxACtoSwapProvider: maxACtoSwapProviderAddress,
+        rtcThrld: liquidationParams.rtcThrld,
+        microLiquidationThrld: liquidationParams.microLiquidationThrld,
+        penaltyRate: liquidationParams.penaltyRate,
+      },
+      [], // mocSwappers array, empty because it's the first bucket
+    ),
   );
 
   console.log(
@@ -443,7 +425,7 @@ export const deployCARC20With = async (
       return deployedArtifact.address;
     };
     // use deployments.deploy to get contract in fixture using deployments.getOrNull
-    collateralAssetAddress = await deploy("CollateralAssetCARC20", "ERC20Mock");
+    collateralAssetAddress = collateralAssetAddress || (await deploy("CollateralAssetCARC20", "ERC20Mock"));
 
     feeTokenAddress = await deploy("FeeTokenMock", "ERC20Mock");
     feeTokenPriceProviderAddress = await deploy("FeeTokenPriceProviderMock", "PriceProviderMock", [

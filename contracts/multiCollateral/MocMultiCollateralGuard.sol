@@ -38,9 +38,6 @@ contract MocMultiCollateralGuard is MocRebalancer {
      * @notice contract initializer
      * @param governor_ governor address
      * @param pauser_ pauser address
-     * @param swapRouter_ exchange to swap AC from the bucket that is gonna be
-     *  rebalanced to the target one with more coverage
-     * @param coinbaseRC20Wrapper_ coinbase RC20 wrapper. Used to swap coinbase on the exchange
      * @param microLiquidationExecCost_ coinbase micro liquidation execution fee. Paid from the
      *  rebalanced bucket to the executor
      * @param liquidationExecCost_ coinbase liquidation execution fee. Paid from the liquidated bucket to the executor
@@ -50,8 +47,6 @@ contract MocMultiCollateralGuard is MocRebalancer {
     function initialize(
         address governor_,
         address pauser_,
-        address swapRouter_,
-        address coinbaseRC20Wrapper_,
         uint256 microLiquidationExecCost_,
         uint256 liquidationExecCost_,
         uint256 maxOperPerBatch_,
@@ -59,7 +54,7 @@ contract MocMultiCollateralGuard is MocRebalancer {
     ) external initializer {
         __ReentrancyGuard_init();
         __MocUpgradable_init(governor_, pauser_);
-        __MocRebalancer_init(swapRouter_, coinbaseRC20Wrapper_, microLiquidationExecCost_, liquidationExecCost_);
+        __MocRebalancer_init(microLiquidationExecCost_, liquidationExecCost_);
         maxOperPerBatch = maxOperPerBatch_;
         useMaxLastPublicationBlock = useMaxLastPublicationBlock_;
     }

@@ -163,14 +163,17 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
   }
 
   await waitForTxConfirmation(
-    mocMultiCollateralGuard.addBucket(mocCACoinbase.address, {
-      acCoinbasePriceProvider: acCoinbasePriceProviderAddress,
-      maxACtoSwapProvider: maxACtoSwapProviderAddress,
-      rtcThrld: liquidationParams.rtcThrld,
-      microLiquidationThrld: liquidationParams.microLiquidationThrld,
-      penaltyRate: liquidationParams.penaltyRate,
-      swapFee: [], // empty because is the first bucket
-    }),
+    mocMultiCollateralGuard.addBucket(
+      mocCACoinbase.address,
+      {
+        acCoinbasePriceProvider: acCoinbasePriceProviderAddress,
+        maxACtoSwapProvider: maxACtoSwapProviderAddress,
+        rtcThrld: liquidationParams.rtcThrld,
+        microLiquidationThrld: liquidationParams.microLiquidationThrld,
+        penaltyRate: liquidationParams.penaltyRate,
+      },
+      [], // mocSwappers array, empty because it's the first bucket
+    ),
   );
 
   console.log(

@@ -53,7 +53,7 @@ export const addBucketConfig: AddBucketParams = {
   },
   queueParams: {
     minOperWaitingBlk: 1n,
-    maxOperPerBatch: 10n,
+    maxOperWaitingBlk: 2n,
     execCostParams: {
       tcMintExecCost: 1000000n,
       tcRedeemExecCost: 1000001n,
@@ -65,6 +65,20 @@ export const addBucketConfig: AddBucketParams = {
       swapTPforTCExecCost: 1000003n,
       swapTCforTPExecCost: 1000004n,
     },
+  },
+  multiCollateralParams: {
+    maxOperPerBatch: 10n,
+    useMaxLastPublicationBlock: true,
+    microLiquidationExecCost: ONE / 100n, // 0.01 ether
+    liquidationExecCost: ONE / 10n, // 0.1 ether
+  },
+  liquidationParams: {
+    acCoinbasePriceProviderAddress: "",
+    maxACtoSwapProviderAddress: "",
+    rtcThrld: (ONE * 18n) / 10n, // 1.8
+    microLiquidationThrld: (ONE * 13n) / 10n, // 1.3
+    penaltyRate: (ONE * 7n) / 1000n, // 0.7%
+    mocSwappers: [],
   },
   gasLimit: 6800000,
 };

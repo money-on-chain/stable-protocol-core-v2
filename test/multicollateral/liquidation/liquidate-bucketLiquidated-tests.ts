@@ -9,10 +9,11 @@ import { mocFunctionsRC20 } from "../../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
 import { ERRORS, ERROR_SELECTOR, pEth, timedDescribe } from "../../helpers/utils";
 import {
-  SwapRouterMock__factory,
+  V3SwapRouterMock__factory,
   IWrapper__factory,
   MocMultiCollateralGuard,
   PriceProviderMock__factory,
+  MocSwapperV3__factory,
 } from "../../../typechain";
 import { fixtureLiquidation } from "../fixture";
 
@@ -63,13 +64,18 @@ timedDescribe("Feature: multicollateral bucket liquidated", () => {
       await mocMultiCollateralGuard.execute(alice);
       const [signer] = await ethers.getSigners();
 
-      // set price and add liquidity to the swap router
-      const coinbaseRC20Wrapper = IWrapper__factory.connect(
-        await mocMultiCollateralGuard.coinbaseRC20Wrapper(),
+      const mocSwapperV3 = MocSwapperV3__factory.connect(
+        await mocMultiCollateralGuard.mocSwappers(
+          buckets[0].mocImpl.target.toString(),
+          buckets[1].mocImpl.target.toString(),
+        ),
         signer,
       );
 
-      const swapRouter = SwapRouterMock__factory.connect(await mocMultiCollateralGuard.swapRouter(), signer);
+      // set price and add liquidity to the swap router
+      const coinbaseRC20Wrapper = IWrapper__factory.connect(await mocSwapperV3.coinbaseWrapper(), signer);
+
+      const swapRouter = V3SwapRouterMock__factory.connect(await mocSwapperV3.swapRouter(), signer);
       await coinbaseRC20Wrapper.deposit({ value: pEth(20000) });
       await coinbaseRC20Wrapper.transfer(swapRouter.target.toString(), pEth(20000));
       await swapRouter.setPrice(pEth(1));
@@ -157,7 +163,7 @@ timedDescribe("Feature: multicollateral bucket liquidated", () => {
           it("THEN bucket amount is 2", async () => {
             expect(await mocMultiCollateralGuard.getBucketAmount()).to.be.equal(2);
           });
-          it("THEN base bucket is bucket 2 and combined coverage is 3.59", async () => {
+          it("THEN base bucket is bucket 2 and combined coverage is 6.89", async () => {
             // coverage bucket 1 = (1720 + 1610) / (220 + 220) = 7.56
             // coverage bucket 2 = 1830 / 330 = 5.54
 

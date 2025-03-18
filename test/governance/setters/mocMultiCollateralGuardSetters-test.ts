@@ -10,6 +10,7 @@ describe("Feature: Verify all MocMultiCollateralGuard config settings are protec
   let governorMock: GovernorMock;
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let liqParams: any;
+  let mocSwappers: any;
   before(async () => {
     ({ mocMultiCollateralGuard } = await fixtureDeploy());
     const governorAddress = await mocMultiCollateralGuard.governor();
@@ -23,8 +24,8 @@ describe("Feature: Verify all MocMultiCollateralGuard config settings are protec
       rtcThrld: await mocMultiCollateralGuard.rtcThrld(baseBucket),
       microLiquidationThrld: await mocMultiCollateralGuard.microLiquidationThrld(baseBucket),
       penaltyRate: await mocMultiCollateralGuard.penaltyRate(baseBucket),
-      swapFee: Array(Number(await mocMultiCollateralGuard.getBucketAmount())).fill(CONSTANTS.SWAP_FEE),
     };
+    mocSwappers = Array(Number(await mocMultiCollateralGuard.getBucketAmount())).fill(CONSTANTS.ZERO_ADDRESS); // mocSwapper is irrelevant here
   });
 
   describe("GIVEN the Governor has authorized the change", () => {
@@ -33,7 +34,7 @@ describe("Feature: Verify all MocMultiCollateralGuard config settings are protec
     });
     describe(`WHEN add bucket is invoked`, () => {
       before(async () => {
-        await mocMultiCollateralGuard.addBucket(governorMock.target.toString(), liqParams);
+        await mocMultiCollateralGuard.addBucket(governorMock.target.toString(), liqParams, mocSwappers);
       });
       it("THEN the new value is assigned", async function () {
         const lastBucket = (await mocMultiCollateralGuard.getBucketAmount()) - 1n;
@@ -46,18 +47,6 @@ describe("Feature: Verify all MocMultiCollateralGuard config settings are protec
         expect(await mocMultiCollateralGuard.maxOperPerBatch()).to.be.equal(20);
       });
     });
-    describe(`WHEN setSwapRouter is invoked`, () => {
-      it("THEN the new value is assigned", async function () {
-        await mocMultiCollateralGuard.setSwapRouter(governorMock.target.toString());
-        expect(await mocMultiCollateralGuard.swapRouter()).to.be.equal(governorMock.target.toString());
-      });
-    });
-    describe(`WHEN setCoinbaseRC20Wrapper is invoked`, () => {
-      it("THEN the new value is assigned", async function () {
-        await mocMultiCollateralGuard.setCoinbaseRC20Wrapper(governorMock.target.toString());
-        expect(await mocMultiCollateralGuard.coinbaseRC20Wrapper()).to.be.equal(governorMock.target.toString());
-      });
-    });
     describe(`WHEN setMicroLiquidationExecCost is invoked`, () => {
       it("THEN the new value is assigned", async function () {
         await mocMultiCollateralGuard.setMicroLiquidationExecCost(21);
@@ -68,6 +57,16 @@ describe("Feature: Verify all MocMultiCollateralGuard config settings are protec
       it("THEN the new value is assigned", async function () {
         await mocMultiCollateralGuard.setLiquidationExecCost(21);
         expect(await mocMultiCollateralGuard.liquidationExecCost()).to.be.equal(21);
+      });
+    });
+    describe(`WHEN setMocSwapper is invoked`, () => {
+      it("THEN the new value is assigned", async function () {
+        const bucketA = await mocMultiCollateralGuard.buckets(0);
+        const bucketB = await mocMultiCollateralGuard.buckets(1);
+        const mocSwapper = governorMock.target.toString();
+        await mocMultiCollateralGuard.setMocSwapper(bucketA, bucketB, mocSwapper);
+        expect(await mocMultiCollateralGuard.mocSwappers(bucketA, bucketB)).to.be.equal(mocSwapper);
+        expect(await mocMultiCollateralGuard.mocSwappers(bucketB, bucketA)).to.be.equal(mocSwapper);
       });
     });
   });
@@ -85,17 +84,9 @@ describe("Feature: Verify all MocMultiCollateralGuard config settings are protec
     });
     describe("WHEN registerBucket is invoked", () => {
       it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
-        await expectRevertNotAuthorized(mocMultiCollateralGuard.addBucket(governorMock.target.toString(), liqParams));
-      });
-    });
-    describe("WHEN setSwapRouter is invoked", () => {
-      it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
-        await expectRevertNotAuthorized(mocMultiCollateralGuard.setSwapRouter(governorMock.target.toString()));
-      });
-    });
-    describe("WHEN setCoinbaseRC20Wrapper is invoked", () => {
-      it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
-        await expectRevertNotAuthorized(mocMultiCollateralGuard.setCoinbaseRC20Wrapper(governorMock.target.toString()));
+        await expectRevertNotAuthorized(
+          mocMultiCollateralGuard.addBucket(governorMock.target.toString(), liqParams, mocSwappers),
+        );
       });
     });
     describe("WHEN setMicroLiquidationExecCost is invoked", () => {
@@ -106,6 +97,14 @@ describe("Feature: Verify all MocMultiCollateralGuard config settings are protec
     describe("WHEN setLiquidationExecCost is invoked", () => {
       it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
         await expectRevertNotAuthorized(mocMultiCollateralGuard.setLiquidationExecCost(22));
+      });
+    });
+    describe(`WHEN setMocSwapper is invoked`, () => {
+      it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
+        const bucketA = await mocMultiCollateralGuard.buckets(0);
+        const bucketB = await mocMultiCollateralGuard.buckets(1);
+        const mocSwapper = governorMock.target.toString();
+        await expectRevertNotAuthorized(mocMultiCollateralGuard.setMocSwapper(bucketA, bucketB, mocSwapper));
       });
     });
   });
