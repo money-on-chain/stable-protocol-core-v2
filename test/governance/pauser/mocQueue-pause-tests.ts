@@ -1,10 +1,10 @@
 import { expect } from "chai";
 import { getNamedAccounts, ethers } from "hardhat";
 import { Address } from "hardhat-deploy/types";
-import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
-import { ERRORS, timedDescribe, tpParams } from "../helpers/utils";
-import { GovernorMock__factory, MocQueue } from "../../typechain";
-import { fixtureDeployedMocRC20 } from "../rc20/fixture";
+import { mocFunctionsRC20 } from "../../helpers/mocFunctionsRC20";
+import { ERRORS, timedDescribe, tpParams } from "../../helpers/utils";
+import { GovernorMock__factory, MocQueue } from "../../../typechain";
+import { fixtureDeployedMocRC20 } from "../../rc20/fixture";
 
 timedDescribe("Feature: MocQueue Pausing", function () {
   describe("GIVEN a MocQueue implementation with queued Operations", function () {
