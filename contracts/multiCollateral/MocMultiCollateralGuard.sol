@@ -52,8 +52,8 @@ contract MocMultiCollateralGuard is MocRebalancer {
         uint256 maxOperPerBatch_,
         bool useMaxLastPublicationBlock_
     ) external initializer {
-        __ReentrancyGuard_init();
         __MocUpgradable_init(governor_, pauser_);
+        __ReentrancyGuard_init();
         __MocRebalancer_init(microLiquidationExecCost_, liquidationExecCost_);
         maxOperPerBatch = maxOperPerBatch_;
         useMaxLastPublicationBlock = useMaxLastPublicationBlock_;

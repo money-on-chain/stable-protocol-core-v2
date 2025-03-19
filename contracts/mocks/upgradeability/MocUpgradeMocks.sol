@@ -8,6 +8,7 @@ pragma solidity 0.8.24;
 import { UUPSUpgradeable, UpgraderUUPSChangerTemplate } from "../../governance/changerTemplates/UpgraderUUPSChangerTemplate.sol";
 import { MocCACoinbase } from "../../collateral/coinbase/MocCACoinbase.sol";
 import { MocCARC20 } from "../../collateral/rc20/MocCARC20.sol";
+import { MocMultiCollateralGuard } from "../../multiCollateral/MocMultiCollateralGuard.sol";
 
 /**
  * @title UpgradableMock
@@ -37,12 +38,23 @@ contract MocCoinbaseMock is MocCACoinbase, UpgradableMock {
 
 /**
  * @title MocCARC20Mock
- * @dev Only for upgradeability testing purposes. Extends MocCARC20Mock adding a new variable.
+ * @dev Only for upgradeability testing purposes. Extends MocCARC20 adding a new variable.
  */
 /// @custom:oz-upgrades-unsafe-allow missing-initializer
 contract MocCARC20Mock is MocCARC20, UpgradableMock {
     function getCustomMockValue() external view override returns (uint256) {
         return newVariable + (protThrld / PRECISION);
+    }
+}
+
+/**
+ * @title MocMultiCollateralGuardMock
+ * @dev Only for upgradeability testing purposes. Extends MocMultiCollateralGuard adding a new variable.
+ */
+/// @custom:oz-upgrades-unsafe-allow missing-initializer
+contract MocMultiCollateralGuardMock is MocMultiCollateralGuard, UpgradableMock {
+    function getCustomMockValue() external view override returns (uint256) {
+        return newVariable + maxOperPerBatch;
     }
 }
 
