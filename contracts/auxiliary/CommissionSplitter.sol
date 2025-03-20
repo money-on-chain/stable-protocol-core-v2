@@ -11,6 +11,13 @@ import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.s
   proportion defined by Governance.
  */
 contract CommissionSplitter is Governed, UUPSUpgradeable {
+    IERC20 private constant COINBASE = IERC20(address(0));
+
+    // ------- Custom Errors -------
+
+    error CannotReceiveCoinbase();
+    error TransferFailed();
+
     // ------- Events -------
 
     event SplitExecuted(
@@ -22,7 +29,7 @@ contract CommissionSplitter is Governed, UUPSUpgradeable {
 
     // ------- Storage -------
 
-    // collateral asset
+    // collateral asset. Address(0) for coinbase
     IERC20 public acToken;
     // fee token
     IERC20 public feeToken;
@@ -44,7 +51,7 @@ contract CommissionSplitter is Governed, UUPSUpgradeable {
     /**
      * @notice contract initializer
      * @param governorAddress_ governor address
-     * @param acToken_ collateral asset contract
+     * @param acToken_ collateral asset contract. Address(0) for coinbase
      * @param feeToken_ fee token contract
      * @param acTokenAddressRecipient1_ address who receives acTokenPctToRecipient1
      * @param acTokenAddressRecipient2_ address who receives (100% - acTokenPctToRecipient1)
@@ -80,6 +87,37 @@ contract CommissionSplitter is Governed, UUPSUpgradeable {
         feeTokenPctToRecipient1 = feeTokenPctToRecipient1_;
     }
 
+    // ------- Internal Functions -------
+
+    /**
+     * @notice get the AC balance of the contract
+     * @return balance of the contract
+     */
+    function _acBalanceOfSelf() internal view returns (uint256) {
+        if (acToken == COINBASE) {
+            return address(this).balance;
+        } else {
+            return acToken.balanceOf(address(this));
+        }
+    }
+
+    /**
+     * @notice transfers AC to a recipient
+     * @param recipient_ recipient address
+     * @param amount_ amount to transfer
+     */
+    function _acTransfer(address recipient_, uint256 amount_) internal {
+        if (acToken == COINBASE) {
+            // solhint-disable-next-line avoid-low-level-calls
+            (bool success, ) = recipient_.call{ value: amount_ }("");
+            if (!success) revert TransferFailed();
+        } else {
+            SafeERC20.safeTransfer(acToken, recipient_, amount_);
+        }
+    }
+
+    // ------- External Functions -------
+
     /**
      * @notice splits all the acToken and feeToken balances to the recipients addresses
      */
@@ -90,12 +128,12 @@ contract CommissionSplitter is Governed, UUPSUpgradeable {
         uint256 feeTokenAmountToRecipient2;
 
         // splits collateral asset
-        uint256 acTokenBalance = acToken.balanceOf(address(this));
+        uint256 acTokenBalance = _acBalanceOfSelf();
         if (acTokenBalance > 0) {
             acTokenAmountToRecipient1 = _mulPrec(acTokenBalance, acTokenPctToRecipient1);
             acTokenAmountToRecipient2 = acTokenBalance - acTokenAmountToRecipient1;
-            SafeERC20.safeTransfer(acToken, acTokenAddressRecipient1, acTokenAmountToRecipient1);
-            SafeERC20.safeTransfer(acToken, acTokenAddressRecipient2, acTokenAmountToRecipient2);
+            _acTransfer(acTokenAddressRecipient1, acTokenAmountToRecipient1);
+            _acTransfer(acTokenAddressRecipient2, acTokenAmountToRecipient2);
         }
 
         // splits fee token
@@ -117,8 +155,8 @@ contract CommissionSplitter is Governed, UUPSUpgradeable {
 
     // ------- Only Authorized Changer Functions -------
 
-    /** @notice sets new AC token
-     * @param newAcToken_ new AC token contract
+    /** @notice sets new AC token. Address(0) for coinbase
+     * @param newAcToken_ new AC token contract. Address(0) for coinbase
      */
     function setAcToken(IERC20 newAcToken_) external onlyAuthorizedChanger {
         acToken = newAcToken_;
@@ -182,6 +220,10 @@ contract CommissionSplitter is Governed, UUPSUpgradeable {
      * @param newImplementation new implementation contract address(not used)
      */
     function _authorizeUpgrade(address newImplementation) internal override onlyAuthorizedChanger {}
+
+    receive() external payable {
+        if (acToken != COINBASE) revert CannotReceiveCoinbase();
+    }
 
     /**
      * @dev This empty reserved space is put in place to allow future versions to add new

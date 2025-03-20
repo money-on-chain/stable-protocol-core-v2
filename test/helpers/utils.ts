@@ -516,6 +516,13 @@ export type Balance = bigint;
 export type OperId = bigint;
 
 export const ethersGetBalance = (account: Address) => ethers.provider.getBalance(account);
+export const ethersSendValue = async (from: Address, to: Address, value: Balance) => {
+  const signer = await ethers.getSigner(from);
+  return signer.sendTransaction({
+    to,
+    value,
+  });
+};
 
 export const ERRORS = {
   ERC20_TRANF_EXCEEDS_BALANCE: "ERC20: transfer amount exceeds balance",
