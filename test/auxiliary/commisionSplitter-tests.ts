@@ -1,20 +1,13 @@
 import { ethers, getNamedAccounts } from "hardhat";
 import { expect } from "chai";
 import { Address } from "hardhat-deploy/types";
-import { CommissionSplitter, ERC20Mock } from "../../typechain";
-import {
-  Balance,
-  CONSTANTS,
-  deployCommissionSplitter,
-  ethersGetBalance,
-  ethersSendValue,
-  pEth,
-} from "../helpers/utils";
+import { CommissionSplitterCoinbase, CommissionSplitterRC20, ERC20Mock } from "../../typechain";
+import { Balance, deployCommissionSplitter, ethersGetBalance, ethersSendValue, pEth } from "../helpers/utils";
 
 describe("Feature: Commission Splitter", () => {
   let acToken: ERC20Mock;
   let feeToken: ERC20Mock;
-  let commissionSplitter: CommissionSplitter;
+  let commissionSplitter: CommissionSplitterRC20 | CommissionSplitterCoinbase;
   let alice: Address, bob: Address, deployer: Address;
   describe("GIVEN there is a RC20 CommissionSplitter", () => {
     before(async () => {
@@ -28,8 +21,8 @@ describe("Feature: Commission Splitter", () => {
       // Governor is not relevant for this tests
       const governorAddress = deployer;
       const initParams = {
-        governorAddress,
         acToken: await acToken.getAddress(),
+        governorAddress,
         feeToken: await feeToken.getAddress(),
         acTokenAddressRecipient1: alice,
         acTokenAddressRecipient2: bob,
@@ -61,9 +54,7 @@ describe("Feature: Commission Splitter", () => {
         expect(await feeToken.balanceOf(bob)).to.be.equal(pEth(770));
       });
       it("THEN reverts when CommissionSplitter receives coinbase", async () => {
-        await expect(
-          ethersSendValue(deployer, await commissionSplitter.getAddress(), pEth(10)),
-        ).to.be.revertedWithCustomError(commissionSplitter, "CannotReceiveCoinbase");
+        await expect(ethersSendValue(deployer, await commissionSplitter.getAddress(), pEth(10))).to.be.reverted;
       });
     });
   });
@@ -81,7 +72,6 @@ describe("Feature: Commission Splitter", () => {
       const governorAddress = deployer;
       const initParams = {
         governorAddress,
-        acToken: CONSTANTS.ZERO_ADDRESS,
         feeToken: await feeToken.getAddress(),
         acTokenAddressRecipient1: alice,
         acTokenAddressRecipient2: bob,

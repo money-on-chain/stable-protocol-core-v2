@@ -10,14 +10,7 @@ import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.s
   @dev Contract that split his balance between two addresses based on a
   proportion defined by Governance.
  */
-contract CommissionSplitter is Governed, UUPSUpgradeable {
-    IERC20 private constant COINBASE = IERC20(address(0));
-
-    // ------- Custom Errors -------
-
-    error CannotReceiveCoinbase();
-    error TransferFailed();
-
+abstract contract CommissionSplitterBase is Governed, UUPSUpgradeable {
     // ------- Events -------
 
     event SplitExecuted(
@@ -29,8 +22,6 @@ contract CommissionSplitter is Governed, UUPSUpgradeable {
 
     // ------- Storage -------
 
-    // collateral asset. Address(0) for coinbase
-    IERC20 public acToken;
     // fee token
     IERC20 public feeToken;
 
@@ -51,7 +42,6 @@ contract CommissionSplitter is Governed, UUPSUpgradeable {
     /**
      * @notice contract initializer
      * @param governorAddress_ governor address
-     * @param acToken_ collateral asset contract. Address(0) for coinbase
      * @param feeToken_ fee token contract
      * @param acTokenAddressRecipient1_ address who receives acTokenPctToRecipient1
      * @param acTokenAddressRecipient2_ address who receives (100% - acTokenPctToRecipient1)
@@ -61,9 +51,8 @@ contract CommissionSplitter is Governed, UUPSUpgradeable {
      * @param feeTokenPctToRecipient1_ percentage of the feeToken balance to send to acTokenAddressRecipient1 [PREC]
      */
     // slither-disable missing-zero-check
-    function initialize(
+    function __CommissionSplitter_init(
         address governorAddress_,
-        IERC20 acToken_,
         IERC20 feeToken_,
         address acTokenAddressRecipient1_,
         address acTokenAddressRecipient2_,
@@ -71,13 +60,12 @@ contract CommissionSplitter is Governed, UUPSUpgradeable {
         address feeTokenAddressRecipient1_,
         address feeTokenAddressRecipient2_,
         uint256 feeTokenPctToRecipient1_
-    ) public initializer {
+    ) internal onlyInitializing {
         if (acTokenPctToRecipient1_ > PRECISION) revert InvalidValue();
         if (feeTokenPctToRecipient1_ > PRECISION) revert InvalidValue();
         __UUPSUpgradeable_init();
         __Governed_init(governorAddress_);
 
-        acToken = acToken_;
         feeToken = feeToken_;
         acTokenAddressRecipient1 = acTokenAddressRecipient1_;
         acTokenAddressRecipient2 = acTokenAddressRecipient2_;
@@ -87,34 +75,23 @@ contract CommissionSplitter is Governed, UUPSUpgradeable {
         feeTokenPctToRecipient1 = feeTokenPctToRecipient1_;
     }
 
-    // ------- Internal Functions -------
+    // ------- Internal abstract Functions -------
 
     /**
      * @notice get the AC balance of the contract
+     * @dev this function must be overridden by the AC implementation
      * @return balance of the contract
      */
-    function _acBalanceOfSelf() internal view returns (uint256) {
-        if (acToken == COINBASE) {
-            return address(this).balance;
-        } else {
-            return acToken.balanceOf(address(this));
-        }
-    }
+    function _acBalanceOfSelf() internal view virtual returns (uint256);
 
     /**
      * @notice transfers AC to a recipient
+     * @dev this function must be overridden by the AC implementation
+     *  and revert if transfer fails.
      * @param recipient_ recipient address
      * @param amount_ amount to transfer
      */
-    function _acTransfer(address recipient_, uint256 amount_) internal {
-        if (acToken == COINBASE) {
-            // solhint-disable-next-line avoid-low-level-calls
-            (bool success, ) = recipient_.call{ value: amount_ }("");
-            if (!success) revert TransferFailed();
-        } else {
-            SafeERC20.safeTransfer(acToken, recipient_, amount_);
-        }
-    }
+    function _acTransfer(address recipient_, uint256 amount_) internal virtual;
 
     // ------- External Functions -------
 
@@ -154,13 +131,6 @@ contract CommissionSplitter is Governed, UUPSUpgradeable {
     }
 
     // ------- Only Authorized Changer Functions -------
-
-    /** @notice sets new AC token. Address(0) for coinbase
-     * @param newAcToken_ new AC token contract. Address(0) for coinbase
-     */
-    function setAcToken(IERC20 newAcToken_) external onlyAuthorizedChanger {
-        acToken = newAcToken_;
-    }
 
     /** @notice sets new fee token
      * @param newFeeToken_ new fee token contract
@@ -220,10 +190,6 @@ contract CommissionSplitter is Governed, UUPSUpgradeable {
      * @param newImplementation new implementation contract address(not used)
      */
     function _authorizeUpgrade(address newImplementation) internal override onlyAuthorizedChanger {}
-
-    receive() external payable {
-        if (acToken != COINBASE) revert CannotReceiveCoinbase();
-    }
 
     /**
      * @dev This empty reserved space is put in place to allow future versions to add new

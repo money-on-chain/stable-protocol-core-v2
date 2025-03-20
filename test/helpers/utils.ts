@@ -15,10 +15,13 @@ import {
   MocQueue__factory,
   MocCARC20__factory,
   MocCARC20,
-  CommissionSplitter__factory,
   MocCACoinbase,
   MocRC20Decimals,
   MocRC20Decimals__factory,
+  CommissionSplitterRC20__factory,
+  CommissionSplitterCoinbase__factory,
+  CommissionSplitterRC20,
+  CommissionSplitterCoinbase,
 } from "../../typechain";
 import { IGovernor } from "../../typechain/contracts/interfaces/IGovernor";
 import { IGovernor__factory } from "../../typechain/factories/contracts/interfaces/IGovernor__factory";
@@ -316,8 +319,8 @@ export async function deployBucket({
 }
 
 export const deployCommissionSplitter = async ({
-  governorAddress,
   acToken,
+  governorAddress,
   feeToken,
   acTokenAddressRecipient1,
   acTokenAddressRecipient2,
@@ -326,8 +329,8 @@ export const deployCommissionSplitter = async ({
   feeTokenAddressRecipient2,
   feeTokenPctToRecipient1,
 }: {
+  acToken?: Address;
   governorAddress: Address;
-  acToken: Address;
   feeToken: Address;
   acTokenAddressRecipient1: Address;
   acTokenAddressRecipient2: Address;
@@ -339,22 +342,40 @@ export const deployCommissionSplitter = async ({
   let deployer: Address;
   ({ deployer } = await getNamedAccounts());
   const signer = await ethers.getSigner(deployer);
-  const commissionSplitterFactory = await ethers.getContractFactory("CommissionSplitter");
+  const commissionSplitterFactory = await ethers.getContractFactory(
+    acToken ? "CommissionSplitterRC20" : "CommissionSplitterCoinbase",
+  );
   const commissionSplitterImpl = await commissionSplitterFactory.deploy();
   const erc1967ProxyFactory = await ethers.getContractFactory("ERC1967Proxy");
   const erc1967Proxy = await erc1967ProxyFactory.deploy(commissionSplitterImpl.target.toString(), "0x");
-  const commissionSplitterProxy = CommissionSplitter__factory.connect(erc1967Proxy.target.toString(), signer);
-  await commissionSplitterProxy.initialize(
-    governorAddress,
-    acToken,
-    feeToken,
-    acTokenAddressRecipient1,
-    acTokenAddressRecipient2,
-    acTokenPctToRecipient1,
-    feeTokenAddressRecipient1,
-    feeTokenAddressRecipient2,
-    feeTokenPctToRecipient1,
-  );
+  const commissionSplitterProxy = acToken
+    ? CommissionSplitterRC20__factory.connect(erc1967Proxy.target.toString(), signer)
+    : CommissionSplitterCoinbase__factory.connect(erc1967Proxy.target.toString(), signer);
+
+  if (acToken) {
+    await (commissionSplitterProxy as CommissionSplitterRC20).initialize(
+      acToken,
+      governorAddress,
+      feeToken,
+      acTokenAddressRecipient1,
+      acTokenAddressRecipient2,
+      acTokenPctToRecipient1,
+      feeTokenAddressRecipient1,
+      feeTokenAddressRecipient2,
+      feeTokenPctToRecipient1,
+    );
+  } else {
+    await (commissionSplitterProxy as CommissionSplitterCoinbase).initialize(
+      governorAddress,
+      feeToken,
+      acTokenAddressRecipient1,
+      acTokenAddressRecipient2,
+      acTokenPctToRecipient1,
+      feeTokenAddressRecipient1,
+      feeTokenAddressRecipient2,
+      feeTokenPctToRecipient1,
+    );
+  }
   return commissionSplitterProxy;
 };
 
