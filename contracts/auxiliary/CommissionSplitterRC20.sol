@@ -15,6 +15,13 @@ contract CommissionSplitterRC20 is CommissionSplitterBase {
     // collateral asset
     IERC20 public acToken;
 
+    /// @custom:oz-upgrades-unsafe-allow constructor
+    constructor() {
+        _disableInitializers();
+    }
+
+    // ------- Initializer -------
+
     /**
      * @notice contract initializer
      * @param acToken_ collateral asset contract. Address(0) for coinbase
