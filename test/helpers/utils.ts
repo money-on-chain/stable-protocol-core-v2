@@ -600,6 +600,7 @@ export const ERRORS = {
   LIQUIDATION_NOT_AVAILABLE: "LiquidationNotAvailable",
   LIQUIDATION_IN_PROCESS: "LiquidationInProcess",
   BUCKET_NOT_LIQUIDATED: "BucketNotLiquidated",
+  BUCKET_NOT_AVAILABLE: "NoTargetBucketAvailableToRebalance",
   BUCKET_EMPTY: "BucketEmpty",
 };
 

@@ -3,7 +3,7 @@ import { anyValue } from "@nomicfoundation/hardhat-chai-matchers/withArgs";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
 import { ContractTransactionResponse } from "ethers";
-import { Balance, ERRORS, ERROR_SELECTOR, pEth } from "../helpers/utils";
+import { Balance, CONSTANTS, ERRORS, ERROR_SELECTOR, pEth } from "../helpers/utils";
 import {
   MocCACoinbase,
   MocCARC20,
@@ -38,6 +38,17 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
 
       await priceProviders[0].poke(pEth(0.1));
       await priceProviders[1].poke(pEth(0.1));
+
+      // set rebalance parameters to 0, since we want to test single bucket liquidation with these parameter disabled
+      await mocMultiCollateralGuard.setMicroLiquidationExecCost(0);
+      await mocMultiCollateralGuard.setLiquidationExecCost(0);
+      await mocMultiCollateralGuard.editBucket(mocImpl.target.toString(), {
+        acCoinbasePriceProvider: CONSTANTS.ZERO_ADDRESS,
+        maxACtoSwapProvider: CONSTANTS.ZERO_ADDRESS,
+        rtcThrld: 0n,
+        microLiquidationThrld: 0n,
+        penaltyRate: 0n,
+      });
     }
     describe("WHEN AC prices falls, and makes the coverage go under liquidation threshold", function () {
       before(async function () {
@@ -59,6 +70,33 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
             mocImpl,
             ERRORS.ONLY_LIQUIDATED,
           );
+        });
+      });
+      describe("WHEN someone tries to execute micro liquidation", function () {
+        it("THEN tx fails because micro liquidation is not available", async function () {
+          await expect(
+            mocMultiCollateralGuard.execMicroLiquidation(mocImpl.target.toString(), alice),
+          ).to.be.revertedWithCustomError(mocMultiCollateralGuard, ERRORS.MICRO_LIQUIDATION_NOT_AVAILABLE);
+        });
+      });
+      describe("AND micro liquidation is enabled", function () {
+        before(async function () {
+          await priceProviders[0].poke(pEth(0.3));
+          await priceProviders[1].poke(pEth(0.3));
+          await mocMultiCollateralGuard.editBucket(mocImpl.target.toString(), {
+            acCoinbasePriceProvider: CONSTANTS.ZERO_ADDRESS,
+            maxACtoSwapProvider: CONSTANTS.ZERO_ADDRESS,
+            rtcThrld: 0n,
+            microLiquidationThrld: pEth(1.8),
+            penaltyRate: 0n,
+          });
+        });
+        describe("WHEN someone tries to execute micro Liquidation", function () {
+          it("THEN tx fails because there is not another bucket available", async function () {
+            await expect(
+              mocMultiCollateralGuard.execMicroLiquidation(mocImpl.target.toString(), alice),
+            ).to.be.revertedWithCustomError(mocMultiCollateralGuard, ERRORS.BUCKET_NOT_AVAILABLE);
+          });
         });
       });
       describe("WHEN liquidation is enabled, someone injects collateral and re-evaluates", function () {
