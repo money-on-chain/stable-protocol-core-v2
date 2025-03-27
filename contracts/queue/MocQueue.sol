@@ -893,7 +893,7 @@ contract MocQueue is MocQueueExecFees {
         opersInfo[operId] = OperInfo(OperType.mintTC, uint248(block.number));
         operationsMintTC[operId] = params;
         emit OperationQueued(msg.sender, operId, OperType.mintTC);
-        operIdCount++;
+        operIdCount = unchecked_inc(operIdCount);
     }
 
     /**
@@ -907,7 +907,7 @@ contract MocQueue is MocQueueExecFees {
         opersInfo[operId] = OperInfo(OperType.redeemTC, uint248(block.number));
         operationsRedeemTC[operId] = params;
         emit OperationQueued(msg.sender, operId, OperType.redeemTC);
-        operIdCount++;
+        operIdCount = unchecked_inc(operIdCount);
     }
 
     /**
@@ -921,7 +921,7 @@ contract MocQueue is MocQueueExecFees {
         opersInfo[operId] = OperInfo(OperType.mintTP, uint248(block.number));
         operationsMintTP[operId] = params;
         emit OperationQueued(msg.sender, operId, OperType.mintTP);
-        operIdCount++;
+        operIdCount = unchecked_inc(operIdCount);
     }
 
     /**
@@ -935,7 +935,7 @@ contract MocQueue is MocQueueExecFees {
         opersInfo[operId] = OperInfo(OperType.redeemTP, uint248(block.number));
         operationsRedeemTP[operId] = params;
         emit OperationQueued(msg.sender, operId, OperType.redeemTP);
-        operIdCount++;
+        operIdCount = unchecked_inc(operIdCount);
     }
 
     /**
@@ -949,7 +949,7 @@ contract MocQueue is MocQueueExecFees {
         opersInfo[operId] = OperInfo(OperType.mintTCandTP, uint248(block.number));
         operationsMintTCandTP[operId] = params;
         emit OperationQueued(msg.sender, operId, OperType.mintTCandTP);
-        operIdCount++;
+        operIdCount = unchecked_inc(operIdCount);
     }
 
     /**
@@ -963,7 +963,7 @@ contract MocQueue is MocQueueExecFees {
         opersInfo[operId] = OperInfo(OperType.redeemTCandTP, uint248(block.number));
         operationsRedeemTCandTP[operId] = params;
         emit OperationQueued(msg.sender, operId, OperType.redeemTCandTP);
-        operIdCount++;
+        operIdCount = unchecked_inc(operIdCount);
     }
 
     /**
@@ -977,7 +977,7 @@ contract MocQueue is MocQueueExecFees {
         opersInfo[operId] = OperInfo(OperType.swapTCforTP, uint248(block.number));
         operationsSwapTCforTP[operId] = params;
         emit OperationQueued(msg.sender, operId, OperType.swapTCforTP);
-        operIdCount++;
+        operIdCount = unchecked_inc(operIdCount);
     }
 
     /**
@@ -991,7 +991,7 @@ contract MocQueue is MocQueueExecFees {
         opersInfo[operId] = OperInfo(OperType.swapTPforTC, uint248(block.number));
         operationsSwapTPforTC[operId] = params;
         emit OperationQueued(msg.sender, operId, OperType.swapTPforTC);
-        operIdCount++;
+        operIdCount = unchecked_inc(operIdCount);
     }
 
     /**
@@ -1005,7 +1005,7 @@ contract MocQueue is MocQueueExecFees {
         opersInfo[operId] = OperInfo(OperType.swapTPforTP, uint248(block.number));
         operationsSwapTPforTP[operId] = params;
         emit OperationQueued(msg.sender, operId, OperType.swapTPforTP);
-        operIdCount++;
+        operIdCount = unchecked_inc(operIdCount);
     }
 
     /**
