@@ -35,7 +35,7 @@ contract ERC20Mock is ERC20Burnable {
             return false;
         }
         if (failType == FailType.failWithRevert) {
-            // solhint-disable-next-line reason-string
+            // solhint-disable-next-line
             require(false);
         }
         return super.transfer(to, amount);

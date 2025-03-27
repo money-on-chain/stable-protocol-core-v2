@@ -34,9 +34,7 @@ timedDescribe("Feature: MocCoinbase Upgradeability UUPS", () => {
     changeContract = await changerFactory.deploy(mocProxy.target.toString(), mocCoinbaseMockImpl.target.toString());
 
     wrongChangeContract = await changerFactory.deploy(
-      (
-        await deployments.get("MocCACoinbaseProxy")
-      ).implementation!,
+      (await deployments.get("MocCACoinbaseProxy")).implementation!,
       mocCoinbaseMockImpl.target.toString(),
     );
   });

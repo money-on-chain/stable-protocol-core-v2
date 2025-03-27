@@ -4,7 +4,6 @@ pragma solidity 0.8.24;
 import { IChangeContract } from "../../interfaces/IChangeContract.sol";
 import { MocOperations, MocMultiCollateralGuard } from "../../multiCollateral/MocMultiCollateralGuard.sol";
 import { BucketParams } from "../../multiCollateral/MocMultiCollateralBase.sol";
-import { IMocSwapper } from "../../interfaces/IMocSwapper.sol";
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 
 /**

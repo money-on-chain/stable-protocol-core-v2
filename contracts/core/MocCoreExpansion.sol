@@ -4,7 +4,6 @@ pragma solidity 0.8.24;
 import { MocCommons, PeggedTokenParams } from "./MocCommons.sol";
 import { IMocRC20 } from "../interfaces/IMocRC20.sol";
 import { IPriceProvider } from "../interfaces/IPriceProvider.sol";
-import { IDataProvider } from "../interfaces/IDataProvider.sol";
 
 /**
  * @title MocCoreExpansion

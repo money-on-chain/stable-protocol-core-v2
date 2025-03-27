@@ -40,9 +40,7 @@ timedDescribe("Feature: MocRC20 Upgradeability UUPS", () => {
     changeContract = await changerFactory.deploy(mocTCProxy.target.toString(), mocRC20MockImpl.target.toString());
 
     wrongChangeContract = await changerFactory.deploy(
-      (
-        await deployments.get("CollateralTokenCARC20Proxy")
-      ).implementation!,
+      (await deployments.get("CollateralTokenCARC20Proxy")).implementation!,
       mocRC20MockImpl.target.toString(),
     );
 

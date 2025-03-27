@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.24;
 
-import { MocQueue, MocCore, MocOperations } from "../queue/MocQueue.sol";
+import { MocQueue } from "../queue/MocQueue.sol";
 
 /**
  * @title MocQueueBasefeeMock

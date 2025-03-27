@@ -41,9 +41,7 @@ timedDescribe("Feature: MocMultiCollateralGuard Upgradeability UUPS", () => {
     );
 
     wrongChangeContract = await changerFactory.deploy(
-      (
-        await deployments.get("MocMultiCollateralGuardCARC20Proxy")
-      ).implementation!,
+      (await deployments.get("MocMultiCollateralGuardCARC20Proxy")).implementation!,
       mocMultiCollateralGuardMockImpl.target.toString(),
     );
   });

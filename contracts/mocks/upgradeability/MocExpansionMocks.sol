@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: UNLICENSED
+// solhint-disable one-contract-per-file
 pragma solidity 0.8.24;
 
-/* solhint-disable-next-line max-line-length */
+// solhint-disable-next-line max-line-length
 import { UUPSUpgradeable, UpgraderUUPSChangerTemplate } from "../../governance/changerTemplates/UpgraderUUPSChangerTemplate.sol";
 import { MocCore, MocCommons, MocCoreExpansion, Address } from "../../core/MocCore.sol";
-import { MocBaseBucket } from "../../core/MocBaseBucket.sol";
 import { MocCACoinbase } from "../../collateral/coinbase/MocCACoinbase.sol";
 import { MocCARC20 } from "../../collateral/rc20/MocCARC20.sol";
 
@@ -78,8 +78,8 @@ contract MocUpgradeChangerWithExpansionMock is UpgraderUUPSChangerTemplate {
     function _beforeUpgrade() internal override {}
 
     function _afterUpgrade() internal override {
-        UpgradableMock upgradedProxy = UpgradableMock(address(proxy));
+        UpgradableMock upgradedProxy = UpgradableMock(address(PROXY));
         upgradedProxy.initializeMock();
-        MocCore(address(proxy)).setMocCoreExpansion(newMocCoreExpansion);
+        MocCore(address(PROXY)).setMocCoreExpansion(newMocCoreExpansion);
     }
 }

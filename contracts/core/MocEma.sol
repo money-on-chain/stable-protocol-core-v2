@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.24;
 
-import { IMocRC20 } from "../interfaces/IMocRC20.sol";
 import { MocBaseBucket } from "./MocBaseBucket.sol";
 
 /**

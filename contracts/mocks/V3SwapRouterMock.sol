@@ -14,6 +14,7 @@ contract V3SwapRouterMock {
         SafeERC20.safeTransferFrom(IERC20(params.tokenIn), msg.sender, address(this), params.amountIn);
 
         amountOut = (params.amountIn * price) / 10 ** 18;
+        // solhint-disable-next-line gas-custom-errors
         require(amountOut >= params.amountOutMinimum, "AOM");
 
         SafeERC20.safeTransfer(IERC20(params.tokenOut), params.recipient, amountOut);

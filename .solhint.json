@@ -5,6 +5,7 @@
     "code-complexity": ["error", 15],
     "compiler-version": ["error", "0.8.24"],
     "const-name-snakecase": "off",
+    "immutable-vars-naming": "off",
     "constructor-syntax": "error",
     "func-visibility": ["error", { "ignoreConstructors": true }],
     "max-line-length": ["error", 120],

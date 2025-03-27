@@ -12,8 +12,8 @@ import { UUPSUpgradeable } from "@openzeppelin/contracts-upgradeable/proxy/utils
   this one or taking it as a guide
  */
 abstract contract UpgraderUUPSChangerTemplate is IChangeContract {
-    UUPSUpgradeable public immutable proxy;
-    address public immutable newImplementation;
+    UUPSUpgradeable public immutable PROXY;
+    address public immutable NEW_IMPLEMENTATION;
 
     /** 
     @notice Constructor
@@ -21,8 +21,8 @@ abstract contract UpgraderUUPSChangerTemplate is IChangeContract {
     @param newImplementation_ Address of the contract the proxy will delegate to
   */
     constructor(UUPSUpgradeable proxy_, address newImplementation_) {
-        proxy = proxy_;
-        newImplementation = newImplementation_;
+        PROXY = proxy_;
+        NEW_IMPLEMENTATION = newImplementation_;
     }
 
     /**
@@ -43,7 +43,7 @@ abstract contract UpgraderUUPSChangerTemplate is IChangeContract {
     @dev IMPORTANT: This function should not be overridden
    */
     function _upgrade() internal {
-        proxy.upgradeTo(newImplementation);
+        PROXY.upgradeTo(NEW_IMPLEMENTATION);
     }
 
     /**

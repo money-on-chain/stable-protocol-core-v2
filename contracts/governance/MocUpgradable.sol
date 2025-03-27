@@ -4,6 +4,7 @@ pragma solidity 0.8.24;
 import { Stoppable } from "../governance/Stoppable.sol";
 import { UUPSUpgradeable } from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 // Import to allow compilation and deploy of ERC1967Proxy
+// solhint-disable-next-line no-unused-import
 import { ERC1967Proxy } from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
 
 abstract contract MocUpgradable is UUPSUpgradeable, Stoppable {

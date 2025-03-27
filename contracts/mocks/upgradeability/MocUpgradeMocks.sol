@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: UNLICENSED
+// solhint-disable one-contract-per-file
 pragma solidity 0.8.24;
 
 // This contract is not intended to be used in a production system
 // It was designed to be used in a testing environment only
 
-/* solhint-disable-next-line max-line-length */
+// solhint-disable-next-line max-line-length
 import { UUPSUpgradeable, UpgraderUUPSChangerTemplate } from "../../governance/changerTemplates/UpgraderUUPSChangerTemplate.sol";
 import { MocCACoinbase } from "../../collateral/coinbase/MocCACoinbase.sol";
 import { MocCARC20 } from "../../collateral/rc20/MocCARC20.sol";
@@ -72,7 +73,7 @@ contract MocUpgradeChangerMock is UpgraderUUPSChangerTemplate {
     function _beforeUpgrade() internal override {}
 
     function _afterUpgrade() internal override {
-        UpgradableMock upgradedProxy = UpgradableMock(address(proxy));
+        UpgradableMock upgradedProxy = UpgradableMock(address(PROXY));
         upgradedProxy.initializeMock();
     }
 }

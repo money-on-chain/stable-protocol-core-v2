@@ -3,7 +3,6 @@ pragma solidity 0.8.24;
 
 import { MocRebalancer, MocOperations } from "./MocRebalancer.sol";
 import { MocQueue } from "../queue/MocQueue.sol";
-import { IPriceProvider } from "../interfaces/IPriceProvider.sol";
 import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
 
 /**

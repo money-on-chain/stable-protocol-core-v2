@@ -1,4 +1,3 @@
-
 name: Gas Estimations
 on: [workflow_dispatch]
 env:
@@ -9,7 +8,7 @@ env:
   BLOCK_GAS_LIMIT: 6800000
   BTCUSD_PRICE: 43000
   EXEC_FEE_BUCKET_AMOUNT: 2
-  EXEC_FEE_ITER : 20
+  EXEC_FEE_ITER: 20
   EXEC_FEE_AVG_OPER_PER_BATCH: 1
   EXEC_FEE_TP_AMOUNT: 1
   BATCH_SIZE_TP_AMOUNT: 1

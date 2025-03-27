@@ -51,11 +51,14 @@ export const fixtureDeployedMulticollateral = async (
 
   const fillPriceProviders = (tps: MocRC20[], values: any[]): { [key: string]: any } => {
     const keys = tps.map(tp => tp.target.toString());
-    return keys.reduce((acc, key, index) => {
-      acc[key] = index < values.length ? values[index] : undefined;
-      acc[index] = acc[key];
-      return acc;
-    }, {} as { [key: string]: any });
+    return keys.reduce(
+      (acc, key, index) => {
+        acc[key] = index < values.length ? values[index] : undefined;
+        acc[index] = acc[key];
+        return acc;
+      },
+      {} as { [key: string]: any },
+    );
   };
 
   const deployedMocCARCContract = await deployments.getOrNull("MocCARC20Proxy");

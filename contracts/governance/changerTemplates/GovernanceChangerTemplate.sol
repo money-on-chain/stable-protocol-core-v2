@@ -3,7 +3,6 @@ pragma solidity 0.8.24;
 
 import { IChangeContract } from "../../interfaces/IChangeContract.sol";
 import { Governed, IGovernor } from "../../governance/Governed.sol";
-import { UUPSUpgradeable } from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 
 /**
   @title GovernanceChangerTemplate

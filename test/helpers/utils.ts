@@ -250,9 +250,7 @@ export const deployMocQueue = async ({
   const signer = await ethers.getSigner(deployer);
   const mocQueueProxy = MocQueue__factory.connect(erc1967Proxy.target.toString(), signer);
   await mocQueueProxy.initialize(
-    (
-      await getGovernorAddresses(hre)
-    ).governorAddress,
+    (await getGovernorAddresses(hre)).governorAddress,
     pauser || mocAddresses.pauserAddress,
     mocMultiCollateralGuardAddress,
     queueParams.minOperWaitingBlk,
