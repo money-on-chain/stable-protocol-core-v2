@@ -11,7 +11,7 @@ import { UUPSUpgradeable } from "@openzeppelin/contracts-upgradeable/proxy/utils
   system. This doesn't initialize the upgraded contract, that should be done extending
   this one or taking it as a guide
  */
-abstract contract UpgraderUUPSChangerTemplate is IChangeContract {
+contract UpgraderUUPSChangerTemplate is IChangeContract {
     UUPSUpgradeable public immutable PROXY;
     address public immutable NEW_IMPLEMENTATION;
 
@@ -51,12 +51,12 @@ abstract contract UpgraderUUPSChangerTemplate is IChangeContract {
     @dev This function can be overridden by child changers to upgrade contracts that
     require some preparation before the upgrade
    */
-    function _beforeUpgrade() internal virtual;
+    function _beforeUpgrade() internal virtual {}
 
     /**
     @notice Intended to do the final tweaks after the upgrade, for example initialize the contract
     @dev This function can be overridden by child changers to upgrade contracts that
     require some changes after the upgrade
    */
-    function _afterUpgrade() internal virtual;
+    function _afterUpgrade() internal virtual {}
 }
