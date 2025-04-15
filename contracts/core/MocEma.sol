@@ -50,7 +50,6 @@ abstract contract MocEma is MocBaseBucket {
      * @param emaCalculationTimeSpan_ amount of seconds to wait between Pegged ema calculation
      */
     function __MocEma_init_unchained(uint256 emaCalculationTimeSpan_) internal onlyInitializing {
-        if (emaCalculationTimeSpan_ == 0) revert InvalidValue();
         emaCalculationTimeSpan = emaCalculationTimeSpan_;
         _updateNextEmaCalculation(emaCalculationTimeSpan_);
     }

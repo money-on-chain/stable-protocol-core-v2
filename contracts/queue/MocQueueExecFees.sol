@@ -116,11 +116,28 @@ abstract contract MocQueueExecFees is MocUpgradable {
      * @param operType_ operation type registered
      * @param execFee_ maximum execution fee the user is willing to accept
      */
-    function verifyExecFee(OperType operType_, uint256 execFee_) external view {
+    function verifyExecFeeRC20(OperType operType_, uint256 execFee_) external view {
         uint256 currentExecFee = getExecFee(operType_);
         if (currentExecFee > execFee_) revert WrongExecutionFee(currentExecFee);
         // If the value sent is 10x higher than network required, we assumed user error
         if (execFee_ > currentExecFee * 10) revert WrongExecutionFee(currentExecFee);
+    }
+
+    /**
+     * @notice verifies that the execution fee for the operation is in range
+     *  reverts if value sent is not enough to pay the execution fee
+     * @param operType_ operation type registered
+     * @param qACTotal_ maximum AC the user is willing to spend for the operation, including the execution fee
+     * @return qACmax maximum AC the user is willing to spend for the operation, excluding the execution fee
+     * @return currentExecFee execution fee for the given operation
+     */
+    function verifyExecFeeCoinbase(
+        OperType operType_,
+        uint256 qACTotal_
+    ) external view returns (uint256 qACmax, uint256 currentExecFee) {
+        currentExecFee = getExecFee(operType_);
+        if (qACTotal_ < currentExecFee) revert WrongExecutionFee(currentExecFee);
+        qACmax = qACTotal_ - currentExecFee;
     }
 
     // ------- Only Authorized Changer Functions -------

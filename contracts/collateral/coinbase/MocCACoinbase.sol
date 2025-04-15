@@ -130,14 +130,7 @@ contract MocCACoinbase is MocOperations {
         uint256 qACTotal_,
         MocQueueExecFees.OperType operType_
     ) internal view override returns (uint256 qACmax, uint256 execFee) {
-        execFee = MocQueueExecFees(mocQueue).getExecFee(operType_);
-        if (qACTotal_ > execFee) {
-            qACmax = qACTotal_ - execFee;
-        } else {
-            // Will likely revert, as it's less than what's required
-            MocQueueExecFees(mocQueue).verifyExecFee(operType_, qACTotal_);
-            qACmax = 0;
-        }
+        return MocQueueExecFees(mocQueue).verifyExecFeeCoinbase(operType_, qACTotal_);
     }
 
     // ------- External Functions -------

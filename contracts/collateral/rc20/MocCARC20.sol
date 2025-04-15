@@ -131,7 +131,7 @@ contract MocCARC20 is MocOperations {
     ) internal override returns (uint256 qACmax, uint256 execFee) {
         // For RC20 solutions, msg.value should be the execution Fee
         // the user is willing to pay for this OperType
-        MocQueueExecFees(mocQueue).verifyExecFee(operType_, msg.value);
+        MocQueueExecFees(mocQueue).verifyExecFeeRC20(operType_, msg.value);
         return (qACmax_, msg.value);
     }
 
