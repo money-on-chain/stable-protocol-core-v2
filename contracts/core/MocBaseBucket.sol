@@ -305,7 +305,15 @@ abstract contract MocBaseBucket is MocUpgradable {
         mocAppreciationBeneficiaryAddress = initializeBaseBucketParams_.mocAppreciationBeneficiaryAddress;
         protThrld = initializeBaseBucketParams_.protThrld;
         liqThrld = initializeBaseBucketParams_.liqThrld;
-        setOperationsFee(initializeBaseBucketParams_.operationsFeeParams);
+        tcMintFee = initializeBaseBucketParams_.operationsFeeParams.tcMintFee;
+        tcRedeemFee = initializeBaseBucketParams_.operationsFeeParams.tcRedeemFee;
+        swapTPforTPFee = initializeBaseBucketParams_.operationsFeeParams.swapTPforTPFee;
+        swapTPforTCFee = initializeBaseBucketParams_.operationsFeeParams.swapTPforTCFee;
+        swapTCforTPFee = initializeBaseBucketParams_.operationsFeeParams.swapTCforTPFee;
+        redeemTCandTPFee = initializeBaseBucketParams_.operationsFeeParams.redeemTCandTPFee;
+        mintTCandTPFee = initializeBaseBucketParams_.operationsFeeParams.mintTCandTPFee;
+        feeRetainer = initializeBaseBucketParams_.operationsFeeParams.feeRetainer;
+        feeTokenPct = initializeBaseBucketParams_.operationsFeeParams.feeTokenPct;
         successFee = initializeBaseBucketParams_.successFee;
         appreciationFactor = initializeBaseBucketParams_.appreciationFactor;
         settlementTimeSpan = initializeBaseBucketParams_.settlementTimeSpan;
