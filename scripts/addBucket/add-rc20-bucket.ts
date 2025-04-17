@@ -70,14 +70,14 @@ async function main() {
 
     await waitForTxConfirmation(
       mocCore.addPeggedToken(
+        tpAddress,
         {
-          tpTokenAddress: tpAddress,
-          priceProviderAddress: tpParams.tpParams[i].priceProvider!,
-          tpCtarg: tpParams.tpParams[i].ctarg,
-          tpMintFee: tpParams.tpParams[i].mintFee,
-          tpRedeemFee: tpParams.tpParams[i].redeemFee,
-          tpEma: tpParams.tpParams[i].initialEma,
-          tpEmaSf: tpParams.tpParams[i].smoothingFactor,
+          priceProviderAddress: tpParams.tpParams[i].priceProviderAddress!,
+          tpCtarg: tpParams.tpParams[i].tpCtarg,
+          tpMintFee: tpParams.tpParams[i].tpMintFee,
+          tpRedeemFee: tpParams.tpParams[i].tpRedeemFee,
+          tpEma: tpParams.tpParams[i].tpEma,
+          tpEmaSf: tpParams.tpParams[i].tpEmaSf,
         },
         {
           gasLimit,

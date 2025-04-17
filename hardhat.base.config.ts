@@ -107,6 +107,7 @@ const baseDeployParams = {
   ctParams: {
     name: "CollateralToken",
     symbol: "CT",
+    decimals: 18n,
   },
   mocAddresses: {
     governorAddress: "", // if not provided a new GovernorMock.sol is deployed
@@ -160,12 +161,13 @@ const localDeployParams = {
       {
         name: "tUSD",
         symbol: "tUSD",
+        decimals: 18n,
         priceProvider: "", // if not provided a new FakePriceProvider with price = 1 will be deployed
-        ctarg: (PCT_BASE * 55n) / 10n, // 5.5
-        mintFee: PCT_BASE / 100n, // 1%
-        redeemFee: PCT_BASE / 100n, // 1%
-        initialEma: (PCT_BASE * 6790n) / 100000n, //0.06790
-        smoothingFactor: (PCT_BASE * 1104n) / 100000n, // 0.01104
+        tpCtarg: (PCT_BASE * 55n) / 10n, // 5.5
+        tpMintFee: PCT_BASE / 100n, // 1%
+        tpRedeemFee: PCT_BASE / 100n, // 1%
+        tpEma: (PCT_BASE * 6790n) / 100000n, //0.06790
+        tpEmaSf: (PCT_BASE * 1104n) / 100000n, // 0.01104
       },
     ],
   },

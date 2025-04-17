@@ -114,11 +114,11 @@ timedDescribe("Feature: Governance protected Pegged Token edition ", () => {
             .to.emit(mocProxy, "PeggedTokenChange")
             .withArgs(tpParams.length, mocPeggedToken.target.toString(), [
               newPriceProvider.target.toString(), // <---- New Price Provider
-              tpParamsDefault.ctarg,
-              tpParamsDefault.mintFee,
-              tpParamsDefault.redeemFee,
+              tpParamsDefault.tpCtarg,
+              tpParamsDefault.tpMintFee,
+              tpParamsDefault.tpRedeemFee,
               0, // Initial Emma is not set
-              tpParamsDefault.smoothingFactor,
+              tpParamsDefault.tpEmaSf,
             ]);
         });
         it("THEN getPACtp returns the new price", async function () {

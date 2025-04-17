@@ -379,11 +379,11 @@ export const deployCommissionSplitter = async ({
 
 export const tpParamsDefault = {
   price: PCT_BASE, // 1
-  ctarg: PCT_BASE * 4n, // 4
-  mintFee: (PCT_BASE * 5n) / 100n, // 5%
-  redeemFee: (PCT_BASE * 5n) / 100n, // 5%
-  initialEma: PCT_BASE, // 1
-  smoothingFactor: (PCT_BASE * 47619048n) / 10000000000n, // 0,047619048
+  tpCtarg: PCT_BASE * 4n, // 4
+  tpMintFee: (PCT_BASE * 5n) / 100n, // 5%
+  tpRedeemFee: (PCT_BASE * 5n) / 100n, // 5%
+  tpEma: PCT_BASE, // 1
+  tpEmaSf: (PCT_BASE * 47619048n) / 10000000000n, // 0,047619048
 };
 
 export const bucketParamsDefault = {
@@ -397,53 +397,53 @@ export const bucketParamsDefault = {
 export const tpParams = [
   {
     price: pEth(235),
-    ctarg: pEth(5),
-    initialEma: pEth(212.04),
-    smoothingFactor: pEth(0.05),
+    tpCtarg: pEth(5),
+    tpEma: pEth(212.04),
+    tpEmaSf: pEth(0.05),
   },
   {
     price: pEth(5.25),
-    ctarg: pEth(4),
-    initialEma: pEth(5.04),
-    smoothingFactor: pEth(0.05),
-    mintFee: PCT_BASE / 1000n, // 0.1%
+    tpCtarg: pEth(4),
+    tpEma: pEth(5.04),
+    tpEmaSf: pEth(0.05),
+    tpMintFee: PCT_BASE / 1000n, // 0.1%
   },
   {
     price: pEth(934.58),
-    ctarg: pEth(3.5),
-    initialEma: pEth(837.33),
-    smoothingFactor: pEth(0.01),
+    tpCtarg: pEth(3.5),
+    tpEma: pEth(837.33),
+    tpEmaSf: pEth(0.01),
   },
   {
     price: pEth(20.1),
-    ctarg: pEth(3),
-    initialEma: pEth(20.23),
-    smoothingFactor: pEth(0.01),
+    tpCtarg: pEth(3),
+    tpEma: pEth(20.23),
+    tpEmaSf: pEth(0.01),
   },
   {
     price: pEth(5.25),
-    ctarg: pEth(6),
-    initialEma: pEth(5.04),
-    smoothingFactor: pEth(0.05),
-    mintFee: PCT_BASE / 1000n, // 0.1%
+    tpCtarg: pEth(6),
+    tpEma: pEth(5.04),
+    tpEmaSf: pEth(0.05),
+    tpMintFee: PCT_BASE / 1000n, // 0.1%
   },
 ];
 
 const getTPparams = ({
   price = tpParamsDefault.price,
-  ctarg = tpParamsDefault.ctarg,
-  mintFee = tpParamsDefault.mintFee,
-  redeemFee = tpParamsDefault.redeemFee,
-  initialEma = tpParamsDefault.initialEma,
-  smoothingFactor = tpParamsDefault.smoothingFactor,
+  tpCtarg = tpParamsDefault.tpCtarg,
+  tpMintFee = tpParamsDefault.tpMintFee,
+  tpRedeemFee = tpParamsDefault.tpRedeemFee,
+  tpEma = tpParamsDefault.tpEma,
+  tpEmaSf = tpParamsDefault.tpEmaSf,
 }) => {
   return {
     price,
-    ctarg,
-    mintFee,
-    redeemFee,
-    initialEma,
-    smoothingFactor,
+    tpCtarg,
+    tpMintFee,
+    tpRedeemFee,
+    tpEma,
+    tpEmaSf,
   };
 };
 
@@ -460,11 +460,11 @@ export async function deployAndAddPeggedToken(
   const priceProvider = await deployPriceProvider(params.price);
   await mocImpl.addPeggedToken(mocPeggedToken.target, {
     priceProviderAddress: priceProvider.target,
-    tpCtarg: params.ctarg,
-    tpMintFee: params.mintFee,
-    tpRedeemFee: params.redeemFee,
-    tpEma: params.initialEma,
-    tpEmaSf: params.smoothingFactor,
+    tpCtarg: params.tpCtarg,
+    tpMintFee: params.tpMintFee,
+    tpRedeemFee: params.tpRedeemFee,
+    tpEma: params.tpEma,
+    tpEmaSf: params.tpEmaSf,
   });
   // conditional as Role granting is only possible with mock governor
   if (assignRoles) {

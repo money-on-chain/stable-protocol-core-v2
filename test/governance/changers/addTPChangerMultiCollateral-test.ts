@@ -89,11 +89,11 @@ describe("Feature: Governance protected Pegged Token addition - MultiCollateral"
             .to.emit(bucket, "PeggedTokenChange")
             .withArgs(tpParams.length, mocPeggedToken.target.toString(), [
               priceProvider.target.toString(),
-              tpParamsDefault.ctarg,
-              tpParamsDefault.mintFee,
-              tpParamsDefault.redeemFee,
-              tpParamsDefault.initialEma,
-              tpParamsDefault.smoothingFactor,
+              tpParamsDefault.tpCtarg,
+              tpParamsDefault.tpMintFee,
+              tpParamsDefault.tpRedeemFee,
+              tpParamsDefault.tpEma,
+              tpParamsDefault.tpEmaSf,
             ]);
         }
       });

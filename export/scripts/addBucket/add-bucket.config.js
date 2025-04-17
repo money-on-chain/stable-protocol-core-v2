@@ -1,67 +1,81 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.addBucketConfig = void 0;
-var ethers_1 = require("ethers");
-var ONE = ethers_1.BigNumber.from((1e18).toString());
-var DAY_BLOCK_SPAN = 2880;
-var WEEK_BLOCK_SPAN = DAY_BLOCK_SPAN * 7;
-var MONTH_BLOCK_SPAN = DAY_BLOCK_SPAN * 30;
+const ONE = BigInt(1e18);
+const DAY_TIME_SPAN = 2880n;
+const WEEK_TIME_SPAN = DAY_TIME_SPAN * 7n;
+const MONTH_TIME_SPAN = DAY_TIME_SPAN * 30n;
 exports.addBucketConfig = {
     bucketId: "_bucket4",
     coreParams: {
-        protThrld: ONE.mul(2),
-        liqThrld: ONE.mul(104).div(100),
-        emaCalculationBlockSpan: DAY_BLOCK_SPAN,
-        successFee: ONE.mul(10).div(100),
-        appreciationFactor: ONE.mul(50).div(100),
-        tcInterestRate: ONE.mul(5).div(100000),
-        tcInterestPaymentBlockSpan: WEEK_BLOCK_SPAN,
-        decayBlockSpan: DAY_BLOCK_SPAN,
-        transferMaxGas: 3000,
+        protThrld: ONE * 2n, // 2
+        liqThrld: (ONE * 104n) / 100n, // 1.04
+        emaCalculationTimeSpan: DAY_TIME_SPAN,
+        successFee: ONE / 10n, // 10%
+        appreciationFactor: (ONE * 50n) / 100n, // 50%
+        tcInterestRate: (ONE * 5n) / 100000n, // 0.005% : weekly 0.0025 / 365 * 7
+        tcInterestPaymentTimeSpan: WEEK_TIME_SPAN,
+        decayTimeSpan: DAY_TIME_SPAN,
+        transferMaxGas: 3000n,
     },
     settlementParams: {
-        bes: MONTH_BLOCK_SPAN,
+        settlementTimeSpan: MONTH_TIME_SPAN,
     },
     feeParams: {
-        feeRetainer: ONE.mul(0),
-        mintFee: ONE.mul(5).div(100),
-        redeemFee: ONE.mul(5).div(100),
-        swapTPforTPFee: ONE.mul(1).div(100),
-        swapTPforTCFee: ONE.mul(1).div(100),
-        swapTCforTPFee: ONE.mul(1).div(100),
-        redeemTCandTPFee: ONE.mul(8).div(100),
-        mintTCandTPFee: ONE.mul(8).div(100),
-        feeTokenPct: ONE.mul(5).div(10), // 50%
+        feeRetainer: 0n, // 0%
+        tcMintFee: (ONE * 5n) / 100n, // 5%
+        tcRedeemFee: (ONE * 5n) / 100n, // 5%
+        swapTPforTPFee: (ONE * 1n) / 100n, // 1%
+        swapTPforTCFee: (ONE * 1n) / 100n, // 1%
+        swapTCforTPFee: (ONE * 1n) / 100n, // 1%
+        redeemTCandTPFee: (ONE * 8n) / 100n, // 8%
+        mintTCandTPFee: (ONE * 8n) / 100n, // 8%
+        feeTokenPct: (ONE * 5n) / 10n, // 50%
     },
     ctParams: {
         name: "CollateralToken",
         symbol: "CT",
+        decimals: 18n,
     },
     tpParams: {
         tpParams: [
             {
-                mintFee: ONE.mul(5).div(100),
-                redeemFee: ONE.mul(5).div(100),
-                ctarg: ONE.mul(5),
-                initialEma: ONE,
-                smoothingFactor: ONE.mul(5).div(100), // 0.05
+                tpMintFee: (ONE * 5n) / 100n, // 5%
+                tpRedeemFee: (ONE * 5n) / 100n, // 5%
+                tpCtarg: ONE * 5n, // 5
+                tpEma: ONE, // 1
+                tpEmaSf: (ONE * 5n) / 100n, // 0.05
             },
         ],
     },
     queueParams: {
-        minOperWaitingBlk: 1,
-        maxOperPerBatch: 10,
-        execFeeParams: {
-            tcMintExecFee: ethers_1.BigNumber.from("1000000"),
-            tcRedeemExecFee: ethers_1.BigNumber.from("1000001"),
-            tpMintExecFee: ethers_1.BigNumber.from("1000002"),
-            tpRedeemExecFee: ethers_1.BigNumber.from("1000003"),
-            mintTCandTPExecFee: ethers_1.BigNumber.from("2000000"),
-            redeemTCandTPExecFee: ethers_1.BigNumber.from("2000001"),
-            swapTPforTPExecFee: ethers_1.BigNumber.from("2000002"),
-            swapTPforTCExecFee: ethers_1.BigNumber.from("1000003"),
-            swapTCforTPExecFee: ethers_1.BigNumber.from("1000004"),
+        minOperWaitingBlk: 1n,
+        maxOperWaitingBlk: 2n,
+        execCostParams: {
+            tcMintExecCost: 1000000n,
+            tcRedeemExecCost: 1000001n,
+            tpMintExecCost: 1000002n,
+            tpRedeemExecCost: 1000003n,
+            mintTCandTPExecCost: 2000000n,
+            redeemTCandTPExecCost: 2000001n,
+            swapTPforTPExecCost: 2000002n,
+            swapTPforTCExecCost: 1000003n,
+            swapTCforTPExecCost: 1000004n,
         },
+    },
+    multiCollateralParams: {
+        maxOperPerBatch: 10n,
+        useMaxLastPublicationBlock: true,
+        microLiquidationExecCost: ONE / 100n, // 0.01 ether
+        liquidationExecCost: ONE / 10n, // 0.1 ether
+    },
+    liquidationParams: {
+        acCoinbasePriceProviderAddress: "",
+        maxACtoSwapProviderAddress: "",
+        rtcThrld: (ONE * 18n) / 10n, // 1.8
+        microLiquidationThrld: (ONE * 13n) / 10n, // 1.3
+        penaltyRate: (ONE * 7n) / 1000n, // 0.7%
+        mocSwappers: [],
     },
     gasLimit: 6800000,
 };

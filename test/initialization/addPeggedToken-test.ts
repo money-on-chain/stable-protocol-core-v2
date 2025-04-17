@@ -14,11 +14,11 @@ timedDescribe("Feature: MocCARC20 add Pegged Token", function () {
     ({
       tpTokenAddress = mocPeggedToken.target.toString(),
       priceProviderAddress = priceProvider.target.toString(),
-      tpCtarg = tpParamsDefault.ctarg,
-      tpMintFee = tpParamsDefault.mintFee,
-      tpRedeemFee = tpParamsDefault.redeemFee,
-      tpEma = tpParamsDefault.initialEma,
-      tpEmaSf = tpParamsDefault.smoothingFactor,
+      tpCtarg = tpParamsDefault.tpCtarg,
+      tpMintFee = tpParamsDefault.tpMintFee,
+      tpRedeemFee = tpParamsDefault.tpRedeemFee,
+      tpEma = tpParamsDefault.tpEma,
+      tpEmaSf = tpParamsDefault.tpEmaSf,
     }: {
       tpTokenAddress?: Address;
       priceProviderAddress?: Address;
@@ -67,11 +67,11 @@ timedDescribe("Feature: MocCARC20 add Pegged Token", function () {
           .to.emit(mocImpl, "PeggedTokenChange")
           .withArgs(0, mocPeggedToken.target.toString(), [
             priceProvider.target.toString(),
-            tpParamsDefault.ctarg,
-            tpParamsDefault.mintFee,
-            tpParamsDefault.redeemFee,
-            tpParamsDefault.initialEma,
-            tpParamsDefault.smoothingFactor,
+            tpParamsDefault.tpCtarg,
+            tpParamsDefault.tpMintFee,
+            tpParamsDefault.tpRedeemFee,
+            tpParamsDefault.tpEma,
+            tpParamsDefault.tpEmaSf,
           ]);
       });
       describe("AND try to add it again", () => {

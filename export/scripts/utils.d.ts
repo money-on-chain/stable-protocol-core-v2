@@ -1,25 +1,25 @@
-import { ContractReceipt, ContractTransaction } from "ethers";
+import { ContractTransactionReceipt, ContractTransactionResponse } from "ethers";
 import { HardhatRuntimeEnvironment } from "hardhat/types/runtime";
 import { Address } from "hardhat-deploy/types";
-import { BigNumber } from "@ethersproject/bignumber";
 import { DeployParameters, TPParams } from "./types";
 export declare const CONSTANTS: {
     ZERO_ADDRESS: string;
-    MAX_UINT256: BigNumber;
-    MAX_BALANCE: BigNumber;
-    PRECISION: BigNumber;
-    ONE: BigNumber;
+    MAX_UINT256: bigint;
+    MAX_BALANCE: bigint;
+    PRECISION: bigint;
+    ONE: bigint;
+    SWAP_FEE: bigint;
 };
-export declare const DEFAULT_ADMIN_ROLE = "0x0000000000000000000000000000000000000000000000000000000000000000";
+export declare const DEFAULT_ADMIN_ROLE: string;
 export declare const MINTER_ROLE: string;
 export declare const BURNER_ROLE: string;
 export declare const noVendor: string;
-export declare const waitForTxConfirmation: (tx: Promise<ContractTransaction>, confirmations?: number) => Promise<ContractReceipt>;
+export declare const waitForTxConfirmation: (tx: Promise<ContractTransactionResponse>, confirmations?: number) => Promise<null | ContractTransactionReceipt>;
 export declare const deployUUPSArtifact: ({ hre, artifactBaseName, contract, initializeArgs, }: {
     hre: HardhatRuntimeEnvironment;
-    artifactBaseName?: string | undefined;
+    artifactBaseName?: string;
     contract: string;
-    initializeArgs?: any[] | undefined;
+    initializeArgs?: any[];
 }) => Promise<import("hardhat-deploy/dist/types").DeployResult>;
 export declare const deployCollateralToken: (artifactBaseName: string) => (hre: HardhatRuntimeEnvironment) => Promise<boolean>;
 export declare const deployQueue: (hre: HardhatRuntimeEnvironment, artifactBaseName: string, mocMultiCollateralGuard: Address) => Promise<import("hardhat-deploy/dist/types").DeployResult>;

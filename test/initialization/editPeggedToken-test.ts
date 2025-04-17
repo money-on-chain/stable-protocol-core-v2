@@ -14,11 +14,11 @@ timedDescribe("Feature: MocCARC20 edit Pegged Token", function () {
     ({
       tpTokenAddress = mocPeggedTokens[0].target.toString(),
       priceProviderAddress = priceProviders[0].target.toString(),
-      tpCtarg = tpParamsDefault.ctarg,
-      tpMintFee = tpParamsDefault.mintFee,
-      tpRedeemFee = tpParamsDefault.redeemFee,
-      tpEma = tpParamsDefault.initialEma,
-      tpEmaSf = tpParamsDefault.smoothingFactor,
+      tpCtarg = tpParamsDefault.tpCtarg,
+      tpMintFee = tpParamsDefault.tpMintFee,
+      tpRedeemFee = tpParamsDefault.tpRedeemFee,
+      tpEma = tpParamsDefault.tpEma,
+      tpEmaSf = tpParamsDefault.tpEmaSf,
     }: {
       tpTokenAddress?: Address;
       priceProviderAddress?: Address;
@@ -68,11 +68,11 @@ timedDescribe("Feature: MocCARC20 edit Pegged Token", function () {
         editParams = {
           tpTokenAddress: mocPeggedTokens[0].target.toString(),
           priceProviderAddress: priceProviders[1].target.toString(),
-          tpCtarg: tpParamsDefault.ctarg + 1n,
-          tpMintFee: tpParamsDefault.mintFee + 4n,
-          tpRedeemFee: tpParamsDefault.redeemFee + 5n,
-          tpEma: tpParamsDefault.initialEma + 6n, // -----> Note: Emma cannot be edited, intentionally added
-          tpEmaSf: tpParamsDefault.smoothingFactor + 7n,
+          tpCtarg: tpParamsDefault.tpCtarg + 1n,
+          tpMintFee: tpParamsDefault.tpMintFee + 4n,
+          tpRedeemFee: tpParamsDefault.tpRedeemFee + 5n,
+          tpEma: tpParamsDefault.tpEma + 6n, // -----> Note: Emma cannot be edited, intentionally added
+          tpEmaSf: tpParamsDefault.tpEmaSf + 7n,
         };
         tx = await mocEditPeggedToken(mocImpl)(editParams);
       });
@@ -88,7 +88,7 @@ timedDescribe("Feature: MocCARC20 edit Pegged Token", function () {
       });
       it("THEN ema value itself has not change, only SF", async () => {
         const tpEma = await mocImpl.tpEma(0);
-        expect(tpEma.ema).to.be.equal(tpParamsDefault.initialEma);
+        expect(tpEma.ema).to.be.equal(tpParamsDefault.tpEma);
         expect(tpEma.sf).to.be.equal(editParams.tpEmaSf);
       });
       it("THEN new Pegged token ctar has changed", async () => {
@@ -98,8 +98,8 @@ timedDescribe("Feature: MocCARC20 edit Pegged Token", function () {
       it("THEN other Pegged token params have not changed", async () => {
         const tpCtarg = await mocImpl.tpCtarg(1);
         const tpEma = await mocImpl.tpEma(1);
-        expect(tpCtarg).to.be.equal(tpParamsDefault.ctarg);
-        expect(tpEma.sf).to.be.equal(tpParamsDefault.smoothingFactor);
+        expect(tpCtarg).to.be.equal(tpParamsDefault.tpCtarg);
+        expect(tpEma.sf).to.be.equal(tpParamsDefault.tpEmaSf);
       });
     });
   });

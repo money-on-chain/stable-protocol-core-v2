@@ -42,11 +42,11 @@ export function deployChangerClosure(
       overwriteBuckets,
       tpTokenAddress = mocPeggedToken.target.toString(),
       priceProviderAddress = priceProvider.target.toString(),
-      tpCtarg = tpParamsDefault.ctarg,
-      tpMintFee = tpParamsDefault.mintFee,
-      tpRedeemFee = tpParamsDefault.redeemFee,
-      tpEma = tpParamsDefault.initialEma,
-      tpEmaSf = tpParamsDefault.smoothingFactor,
+      tpCtarg = tpParamsDefault.tpCtarg,
+      tpMintFee = tpParamsDefault.tpMintFee,
+      tpRedeemFee = tpParamsDefault.tpRedeemFee,
+      tpEma = tpParamsDefault.tpEma,
+      tpEmaSf = tpParamsDefault.tpEmaSf,
     }: {
       overwriteBuckets?: MocCACoinbase[] | MocCARC20[];
       tpTokenAddress?: Address;
@@ -258,11 +258,11 @@ timedDescribe("Feature: Governance protected Pegged Token addition ", () => {
           .to.emit(mocProxy, "PeggedTokenChange")
           .withArgs(tpParams.length, mocPeggedToken.target.toString(), [
             priceProvider.target.toString(),
-            tpParamsDefault.ctarg,
-            tpParamsDefault.mintFee,
-            tpParamsDefault.redeemFee,
-            tpParamsDefault.initialEma,
-            tpParamsDefault.smoothingFactor,
+            tpParamsDefault.tpCtarg,
+            tpParamsDefault.tpMintFee,
+            tpParamsDefault.tpRedeemFee,
+            tpParamsDefault.tpEma,
+            tpParamsDefault.tpEmaSf,
           ]);
       });
       it("THEN we can access getPACtp", async function () {

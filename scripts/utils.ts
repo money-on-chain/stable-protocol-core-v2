@@ -213,13 +213,13 @@ export const addMissingPriceProviders = async ({
   } = hre;
   const { deployer } = await getNamedAccounts();
   for (let tpParam of tpParams) {
-    if (!tpParam.priceProvider) {
+    if (!tpParam.priceProviderAddress) {
       const tpPriceProvider = await deploy("PriceProviderMock", {
         from: deployer,
         args: [ethers.parseEther("1")],
         gasLimit,
       });
-      tpParam.priceProvider = tpPriceProvider.address;
+      tpParam.priceProviderAddress = tpPriceProvider.address;
       console.log(`Deploying Fake PriceProvider for ${tpParam.name} at ${tpPriceProvider.address}`);
     }
   }
@@ -260,12 +260,7 @@ export const addPeggedTokens = async (
         mocCore.addPeggedToken(
           {
             tpTokenAddress: mocRC20Proxy.target.toString(),
-            priceProviderAddress: tpParams.tpParams[i].priceProvider,
-            tpCtarg: tpParams.tpParams[i].ctarg,
-            tpMintFee: tpParams.tpParams[i].mintFee,
-            tpRedeemFee: tpParams.tpParams[i].redeemFee,
-            tpEma: tpParams.tpParams[i].initialEma,
-            tpEmaSf: tpParams.tpParams[i].smoothingFactor,
+            ...tpParams[i],
           },
           {
             gasLimit,

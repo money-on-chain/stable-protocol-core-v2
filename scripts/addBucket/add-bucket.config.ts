@@ -39,15 +39,16 @@ export const addBucketConfig: AddBucketParams = {
   ctParams: {
     name: "CollateralToken",
     symbol: "CT",
+    decimals: 18n,
   },
   tpParams: {
     tpParams: [
       {
-        mintFee: (ONE * 5n) / 100n, // 5%
-        redeemFee: (ONE * 5n) / 100n, // 5%
-        ctarg: ONE * 5n, // 5
-        initialEma: ONE, // 1
-        smoothingFactor: (ONE * 5n) / 100n, // 0.05
+        tpMintFee: (ONE * 5n) / 100n, // 5%
+        tpRedeemFee: (ONE * 5n) / 100n, // 5%
+        tpCtarg: ONE * 5n, // 5
+        tpEma: ONE, // 1
+        tpEmaSf: (ONE * 5n) / 100n, // 0.05
       },
     ],
   },

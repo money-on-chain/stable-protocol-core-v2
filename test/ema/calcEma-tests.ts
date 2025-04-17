@@ -22,27 +22,27 @@ timedDescribe("Feature: Ema Calculation", function () {
   const tpParams = [
     {
       price: pEth(235),
-      ctarg: pEth(5),
-      initialEma: pEth(212.04),
-      smoothingFactor: pEth(0.05),
+      tpCtarg: pEth(5),
+      tpEma: pEth(212.04),
+      tpEmaSf: pEth(0.05),
     },
     {
       price: pEth(5.25),
-      ctarg: pEth(4),
-      initialEma: pEth(5.04),
-      smoothingFactor: pEth(0.05),
+      tpCtarg: pEth(4),
+      tpEma: pEth(5.04),
+      tpEmaSf: pEth(0.05),
     },
     {
       price: pEth(934.58),
-      ctarg: pEth(3.5),
-      initialEma: pEth(837.33),
-      smoothingFactor: pEth(0.01),
+      tpCtarg: pEth(3.5),
+      tpEma: pEth(837.33),
+      tpEmaSf: pEth(0.01),
     },
     {
       price: pEth(20.1),
-      ctarg: pEth(3),
-      initialEma: pEth(20.23),
-      smoothingFactor: pEth(0.01),
+      tpCtarg: pEth(3),
+      tpEma: pEth(20.23),
+      tpEmaSf: pEth(0.01),
     },
   ];
 

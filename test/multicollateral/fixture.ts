@@ -239,11 +239,11 @@ export function fixtureFork() {
 const bucket1TPsToAddCase2 = [
   {
     index: 0,
-    params: { ...tpParams[0], ctarg: pEth(2.5) },
+    params: { ...tpParams[0], tpCtarg: pEth(2.5) },
   },
   {
     index: 1,
-    params: { ...tpParams[1], ctarg: pEth(8) },
+    params: { ...tpParams[1], tpCtarg: pEth(8) },
   },
 ];
 

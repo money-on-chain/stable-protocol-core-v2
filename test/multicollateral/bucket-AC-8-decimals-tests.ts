@@ -27,7 +27,7 @@ timedDescribe("Feature: multicollateral bucket AC 8 decimals", function () {
 
   describe("GIVEN 3 Moc implementations deployed with 1 TP added on every buckets. Bucket 0 uses an AC token with 8 decimals", function () {
     async function fixture() {
-      const bucket0TPsToAdd = { ...tpParamsDefault, price: leftShift(pEth(1)), initialEma: leftShift(pEth(1)) };
+      const bucket0TPsToAdd = { ...tpParamsDefault, price: leftShift(pEth(1)), tpEma: leftShift(pEth(1)) };
       const bucketsTPsToAdd = [
         {
           index: 0,

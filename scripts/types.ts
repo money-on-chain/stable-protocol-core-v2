@@ -10,17 +10,17 @@ export type TPParams = {
   // token decimals, optional for existent TP
   decimals?: bigint;
   // Pegged Token price provider contract address, optional for existent TP
-  priceProvider?: Address;
+  priceProviderAddress?: Address;
   // Pegged Token target coverage [PREC]
-  ctarg: bigint;
+  tpCtarg: bigint;
   // additional fee pct applied on mint [PREC]
-  mintFee: bigint;
+  tpMintFee: bigint;
   // additional fee pct applied on redeem [PREC]
-  redeemFee: bigint;
+  tpRedeemFee: bigint;
   // initial Pegged Token exponential moving average [PREC]
-  initialEma: bigint;
+  tpEma: bigint;
   // Pegged Token smoothing factor [PREC]
-  smoothingFactor: bigint;
+  tpEmaSf: bigint;
 };
 
 export type DeployParameters = {
