@@ -869,6 +869,8 @@ abstract contract MocBaseBucket is MocUpgradable {
      * @param tcInterestRate_ pct interest charged to TC holders on the total collateral in the protocol [PREC]
      */
     function setTCInterestRate(uint256 tcInterestRate_) external onlyAuthorizedChanger {
+        // max interest rate allowed == 1%
+        if (tcInterestRate_ > PRECISION / 100) revert InvalidValue();
         tcInterestRate = tcInterestRate_;
     }
 
