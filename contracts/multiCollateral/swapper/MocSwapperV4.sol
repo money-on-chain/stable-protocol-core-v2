@@ -20,6 +20,7 @@ import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.s
  *
  */
 contract MocSwapperV4 is IMocSwapper {
+    uint256 public constant DEADLINE = 20;
     // ------- Storage -------
     // uniswap universal router
     IUniversalRouter public universalRouter;
@@ -137,8 +138,8 @@ contract MocSwapperV4 is IMocSwapper {
         inputs[0] = abi.encode(actions, params);
 
         // execute the swap
-        // deadline == 0, this should be always triggered on-chain making the swap atomic
-        universalRouter.execute{ value: msg.value }(commands, inputs, block.timestamp);
+        // use recommended deadline: https://docs.uniswap.org/contracts/v4/quickstart/swap#35-executing-the-swap
+        universalRouter.execute{ value: msg.value }(commands, inputs, block.timestamp + DEADLINE);
 
         // transfer tokenOut to the recipient
         amountOut = currencyOut.balanceOfSelf();
