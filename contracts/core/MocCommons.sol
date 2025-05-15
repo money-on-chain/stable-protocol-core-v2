@@ -302,19 +302,17 @@ abstract contract MocCommons is MocEma {
     function _calcAccWithDecayFactor(
         uint256 timeSpan_
     ) internal view returns (uint256 newAbsoluteAccumulator, int256 newDifferentialAccumulator) {
-        unchecked {
-            // [N] = [N] - [N]
-            uint256 timeElapsed = block.timestamp + timeSpan_ - lastOperationTimeStamp;
-            // [PREC] = [N] * [PREC] / [N]
-            uint256 timeRatio = (timeElapsed * PRECISION) / decayTimeSpan;
-            if (timeRatio >= ONE) return (0, 0);
-            uint256 decayFactor = ONE - timeRatio;
-            // [N] = [N] * [PREC] / [PREC]
-            newAbsoluteAccumulator = (absoluteAccumulator * decayFactor) / PRECISION;
-            // [N] = [N] * [PREC] / [PREC]
-            newDifferentialAccumulator = (differentialAccumulator * int256(decayFactor)) / int256(PRECISION);
-            return (newAbsoluteAccumulator, newDifferentialAccumulator);
-        }
+        // [N] = [N] - [N]
+        uint256 timeElapsed = block.timestamp + timeSpan_ - lastOperationTimeStamp;
+        // [PREC] = [N] * [PREC] / [N]
+        uint256 timeRatio = (timeElapsed * PRECISION) / decayTimeSpan;
+        if (timeRatio >= ONE) return (0, 0);
+        uint256 decayFactor = ONE - timeRatio;
+        // [N] = [N] * [PREC] / [PREC]
+        newAbsoluteAccumulator = (absoluteAccumulator * decayFactor) / PRECISION;
+        // [N] = [N] * [PREC] / [PREC]
+        newDifferentialAccumulator = (differentialAccumulator * int256(decayFactor)) / int256(PRECISION);
+        return (newAbsoluteAccumulator, newDifferentialAccumulator);
     }
 
     /**
