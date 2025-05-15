@@ -78,12 +78,14 @@ timedDescribe("Feature: MocCoinbase mint TP", function () {
               .to.emit(mocQueue, "OperationError")
               .withArgs(operId, ERROR_SELECTOR.INSUFFICIENT_TP_TO_MINT, "Insufficient tp to mint");
           });
-          it("THEN AC cannot be returned", async () => {
-            assertPrec(prevACBalance, await mocFunctions.assetBalanceOf(deployer));
+          it("THEN ACUnlockFailed event is emitted", async function () {
+            await expect(execTx).to.emit(mocQueue, "ACUnlockFailed").withArgs(operId, nonPayable, qACSent);
           });
-          it("THEN AC is sent to the failedTransferFallback address", async () => {
-            const failedTransferFallback = await mocImpl.coinbaseFailedTransferFallback();
-            assertPrec(qACSent, await mocFunctions.assetBalanceOf(failedTransferFallback));
+          it("THEN AC is locked on mocCore and tracked on mocQueue", async () => {
+            assertPrec(prevACBalance, await mocFunctions.assetBalanceOf(deployer));
+            assertPrec(await mocQueue.senderLockedFunds(nonPayable), qACSent);
+            assertPrec(await mocQueue.totalLockedFunds(), qACSent);
+            assertPrec(await mocImpl.qACLockedInPending(), qACSent);
           });
         });
       });
@@ -107,22 +109,24 @@ timedDescribe("Feature: MocCoinbase mint TP", function () {
         describe("AND execution is evaluated", () => {
           let execTx: ContractTransactionResponse;
           let prevACBalance: Balance;
-          let prevFallbackACBalance: Balance;
-          let failedTransferFallback: Address;
           beforeEach(async () => {
-            failedTransferFallback = await mocImpl.coinbaseFailedTransferFallback();
             prevACBalance = await mocFunctions.assetBalanceOf(deployer);
-            prevFallbackACBalance = await mocFunctions.assetBalanceOf(failedTransferFallback);
             execTx = await mocMultiCollateralGuard.execute(feeRecipient);
           });
           it("THEN Operations fails with Unhandled Error as non payable contract cannot receive the surplus AC", async () => {
             await expect(execTx).to.emit(mocQueue, "UnhandledError").withArgs(operId, ERROR_SELECTOR.TRANSFER_FAILED);
           });
+          it("THEN ACUnlockFailed event is emitted", async function () {
+            await expect(execTx).to.emit(mocQueue, "ACUnlockFailed").withArgs(operId, nonPayable, qACSent);
+          });
           it("THEN AC cannot be returned", async () => {
             assertPrec(prevACBalance, await mocFunctions.assetBalanceOf(deployer));
           });
-          it("THEN AC is sent to the failedTransferFallback address", async () => {
-            assertPrec(prevFallbackACBalance + qACSent, await mocFunctions.assetBalanceOf(failedTransferFallback));
+          it("THEN AC is locked on mocCore and tracked on mocQueue", async () => {
+            assertPrec(prevACBalance, await mocFunctions.assetBalanceOf(deployer));
+            assertPrec(await mocQueue.senderLockedFunds(nonPayable), qACSent);
+            assertPrec(await mocQueue.totalLockedFunds(), qACSent);
+            assertPrec(await mocImpl.qACLockedInPending(), qACSent);
           });
         });
       });

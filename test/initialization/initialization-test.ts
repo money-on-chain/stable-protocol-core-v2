@@ -121,7 +121,7 @@ timedDescribe("Feature: MocCARC20 initialization", function () {
           mocCoreExpansion.target.toString(),
           mocVendors.target.toString(),
           mocQueue.target.toString(),
-          { transferMaxGas: 0n, coinbaseFailedTransferFallback: mocVendors.target.toString() },
+          { transferMaxGas: 0n },
         );
         await expect(mocInit()).to.be.revertedWith(ERRORS.CONTRACT_INITIALIZED);
       });

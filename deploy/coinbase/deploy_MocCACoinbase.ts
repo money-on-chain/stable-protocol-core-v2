@@ -43,7 +43,6 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
     tcInterestCollectorAddress,
     maxAbsoluteOpProviderAddress,
     maxOpDiffProviderAddress,
-    coinbaseFailedTransferFallback,
   } = mocAddresses;
 
   const { governorAddress, interimGovernor } = await getGovernorAddresses(hre);
@@ -107,7 +106,6 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
           mocVendors: deployedMocVendors.address,
         },
         transferMaxGas: coreParams.transferMaxGas,
-        coinbaseFailedTransferFallback,
       },
     ],
   });

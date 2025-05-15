@@ -93,12 +93,14 @@ timedDescribe("Feature: MocCoinbase swap TP for TC", function () {
           it("THEN TP is returned", async () => {
             assertPrec(prevTPBalance + pEth(1), await mocFunctions.tpBalanceOf(0, nonPayable.target.toString()));
           });
-          it("THEN AC cannot be returned", async () => {
-            assertPrec(prevACBalance, await mocFunctions.assetBalanceOf(deployer));
+          it("THEN ACUnlockFailed event is emitted", async function () {
+            await expect(execTx).to.emit(mocQueue, "ACUnlockFailed").withArgs(operId, nonPayable, qACSent);
           });
-          it("THEN AC is sent to the failedTransferFallback address", async () => {
-            const failedTransferFallback = await mocImpl.coinbaseFailedTransferFallback();
-            assertPrec(qACSent, await mocFunctions.assetBalanceOf(failedTransferFallback));
+          it("THEN AC is locked on mocCore and tracked on mocQueue", async () => {
+            assertPrec(prevACBalance, await mocFunctions.assetBalanceOf(deployer));
+            assertPrec(await mocQueue.senderLockedFunds(nonPayable), qACSent);
+            assertPrec(await mocQueue.totalLockedFunds(), qACSent);
+            assertPrec(await mocImpl.qACLockedInPending(), qACSent);
           });
         });
       });

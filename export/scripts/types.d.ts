@@ -58,7 +58,6 @@ export type DeployParameters = {
         tcInterestCollectorAddress: Address;
         maxAbsoluteOpProviderAddress: Address;
         maxOpDiffProviderAddress: Address;
-        coinbaseFailedTransferFallback?: Address;
     };
     queueParams: {
         minOperWaitingBlk: bigint;
