@@ -17,7 +17,7 @@ import {
   MocCACoinbase__factory,
   MocRC20__factory,
 } from "../../typechain";
-import { CONSTANTS, deployAndAddPeggedTokens, deployBucket, pEth, tpParams } from "../helpers/utils";
+import { CONSTANTS, deployAndAddPeggedTokens, deployBucket, pEth, time, tpParams } from "../helpers/utils";
 
 export const fixtureDeployedMulticollateral = async (
   amountPegTokens: number,
@@ -184,6 +184,7 @@ export const fixtureDeployedMulticollateral = async (
 
   // initialize vendor with 10% markup
   await mocVendors.connect(await ethers.getSigner(vendor)).setMarkup(pEth(0.1));
+  await time.increase(await mocVendors.COOLDOWN());
 
   return {
     mocBucketContracts,
