@@ -43,8 +43,12 @@ contract MocSwapperV4 is IMocSwapper {
     /**
      * @inheritdoc IMocSwapper
      */
-    function swapCoinbase(address tokenOut_, address recipient_) external payable returns (uint256 amountOut) {
-        amountOut = _swap(Constants.ETH, tokenOut_, msg.value, recipient_);
+    function swapCoinbase(
+        address tokenOut_,
+        uint256 amountOutMin_,
+        address recipient_
+    ) external payable returns (uint256 amountOut) {
+        amountOut = _swap(Constants.ETH, tokenOut_, msg.value, amountOutMin_, recipient_);
     }
 
     /**
@@ -54,11 +58,12 @@ contract MocSwapperV4 is IMocSwapper {
         address tokenIn_,
         address tokenOut_,
         uint256 amountIn_,
+        uint256 amountOutMin_,
         address recipient_
     ) external returns (uint256 amountOut) {
         SafeERC20.safeApprove(IERC20(tokenIn_), address(permit2), amountIn_);
         permit2.approve(tokenIn_, address(universalRouter), uint160(amountIn_), uint48(block.timestamp));
-        amountOut = _swap(tokenIn_, tokenOut_, amountIn_, recipient_);
+        amountOut = _swap(tokenIn_, tokenOut_, amountIn_, amountOutMin_, recipient_);
     }
 
     /**
@@ -66,6 +71,7 @@ contract MocSwapperV4 is IMocSwapper {
      * @param tokenIn_ RC20 token to send. If address(0) use the coinbase wrapper
      * @param tokenOut_ RC20 token to receive. If address(0) use the coinbase wrapper
      * @param amountIn_ amount of tokens to swap
+     * @param amountOutMin_ minimum amount of tokens to receive
      * @param recipient_ address who receives the tokens
      * @return amountOut amount of RC20 tokens received
      */
@@ -73,6 +79,7 @@ contract MocSwapperV4 is IMocSwapper {
         address tokenIn_,
         address tokenOut_,
         uint256 amountIn_,
+        uint256 amountOutMin_,
         address recipient_
     ) internal returns (uint256 amountOut) {
         Currency currency0;
@@ -112,7 +119,6 @@ contract MocSwapperV4 is IMocSwapper {
             uint8(Actions.TAKE_ALL)
         );
 
-        uint256 minAmountOut = 0;
         // prepare parameters for each action
         bytes[] memory params = new bytes[](3);
         params[0] = abi.encode(
@@ -120,12 +126,12 @@ contract MocSwapperV4 is IMocSwapper {
                 poolKey: poolKey,
                 zeroForOne: zeroForOne, // true if we're swapping currency0 for currency1
                 amountIn: uint128(amountIn_),
-                amountOutMinimum: uint128(minAmountOut),
+                amountOutMinimum: uint128(amountOutMin_),
                 hookData: bytes("") // no hook data needed
             })
         );
         params[1] = abi.encode(tokenIn_, amountIn_);
-        params[2] = abi.encode(tokenOut_, minAmountOut);
+        params[2] = abi.encode(tokenOut_, amountOutMin_);
 
         // combine actions and params into inputs
         inputs[0] = abi.encode(actions, params);

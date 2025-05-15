@@ -251,19 +251,20 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
     /**
      * @notice calculates TP available to mint for a `targetBucket_` and a `targetTP_`
      * @param targetBucket_ target bucket to rebalance
-     * @param targetTP_ target TP to rebalance
+     * @param targetBucketPACtp_ pACtp of the target TP for the target bucket
      * @param thrld_ threshold to limit the amount of TP available to mint on target bucket
      * @return tpAvailable amount of TP available on target bucket
+     *
      */
     function _calcTPAvailableTargetBucket(
         MocOperations targetBucket_,
-        address targetTP_,
+        uint256 targetBucketPACtp_,
         uint256 thrld_
     ) internal view returns (uint256) {
         if (thrld_ <= ONE) return UINT256_MAX;
         uint256 bucketCglb = targetBucket_.getCglb();
         // [PREC²] = ([PREC] - [PREC]) * [N]) * [PREC]
-        uint256 num = (bucketCglb - thrld_) * targetBucket_.getTotalACavailable() * targetBucket_.getPACtp(targetTP_);
+        uint256 num = (bucketCglb - thrld_) * targetBucket_.getTotalACavailable() * targetBucketPACtp_;
         // [PREC²] = [PREC] * ([PREC] - [PREC])
         uint256 den = bucketCglb * (thrld_ - ONE);
         // [N] = [PREC²] / [PREC²]
@@ -297,6 +298,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
      * @param baseGasPrice_ base gas price you want the execFee calculation to use
      * @return qACToSwap amount of AC from origin bucket to swap
      * @return qTPToRebalance amount of TP to rebalance
+     * @return qACmin minimum amount of AC to receive on the swap
      * @return qACExecFee amount of AC for execution fee
      */
     function _calcACAndTPtoRebalance(
@@ -306,16 +308,17 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         uint256 thrld_,
         bool isMicroLiquidation_,
         uint256 baseGasPrice_
-    ) internal view returns (uint256 qACToSwap, uint256 qTPToRebalance, uint256 qACExecFee) {
+    ) internal view returns (uint256 qACToSwap, uint256 qTPToRebalance, uint256 qACmin, uint256 qACExecFee) {
         (uint256 acCoinbasePrice, uint256 maxACtoSwap) = _peekRebalanceProviders(originBucket_);
         uint256 pACtp = originBucket_.getPACtp(targetTP_);
+        uint256 targetBucketPACtp = targetBucket_.getPACtp(targetTP_);
         uint256 totalACavailable = originBucket_.getTotalACavailable();
         uint256 lckAC = originBucket_.getLckAC();
 
         // Calculate the max amount of TP to rebalance
         qTPToRebalance = Math.min(
             originBucket_.getNTP(targetTP_),
-            _calcTPAvailableTargetBucket(targetBucket_, targetTP_, thrld_)
+            _calcTPAvailableTargetBucket(targetBucket_, targetBucketPACtp, thrld_)
         );
 
         if (isMicroLiquidation_) {
@@ -345,6 +348,9 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
                 // [N] = [N] * [PREC] / [PREC]
                 qTPToRebalance = (qACToSwap * pACtp) / onePlusPR;
             }
+            // we send AC increased by the penalty rate, so that is the slippage allowed in the swap
+            // [N] = [N] * [PREC] / [PREC]
+            qACmin = _divPrec(qTPToRebalance, targetBucketPACtp);
         } else {
             // [N] = [N] * [PREC] / [PREC]
             qACExecFee = _divPrec(liquidationExecCost * baseGasPrice_, acCoinbasePrice);
@@ -365,8 +371,13 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
                 // the difference is absorbed on the qACExecFee
                 qACExecFee = totalACavailable - qACToSwap;
             }
+            // in a liquidation scenario where coverage < 1, the qAC sent will be less than the TP-equivalent value.
+            // as a result, the target bucket must absorb the loss. We use the normalization factor  to determine the
+            // equivalence between both ACs and apply the penalty rate percentage as slippage in the swap.
+            // [N] = [N] * [PREC] * ([PREC] - [PREC]) / [PREC²]
+            qACmin = (qACToSwap * pACtp * (ONE - penaltyRate[targetBucket_])) / (targetBucketPACtp * PRECISION);
         }
-        return (qACToSwap, qTPToRebalance, qACExecFee);
+        return (qACToSwap, qTPToRebalance, qACmin, qACExecFee);
     }
 
     /**
@@ -376,6 +387,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
      * @param targetTP_ target TP to rebalance
      * @param qACtoSwap_ amount of AC from origin bucket to swap
      * @param qTPtoRebalance_ amount of TP to rebalance
+     * @param qACmin_ minimum amount of AC to receive on the swap
      * @param qACExecFee_ amount of AC for execution fee
      * @param executionFeeRecipient_ address who receives all the execution fee
      * @return qACOut amount of AC sent to target bucket
@@ -386,6 +398,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         address targetTP_,
         uint256 qACtoSwap_,
         uint256 qTPtoRebalance_,
+        uint256 qACmin_,
         uint256 qACExecFee_,
         address executionFeeRecipient_
     ) internal returns (uint256 qACOut) {
@@ -397,13 +410,13 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         IMocSwapper mocSwapper = mocSwappers[originBucket_][targetBucket_];
 
         if (tokenIn == address(0)) {
-            qACOut = mocSwapper.swapCoinbase{ value: qACtoSwap_ }(tokenOut, address(targetBucket_));
+            qACOut = mocSwapper.swapCoinbase{ value: qACtoSwap_ }(tokenOut, qACmin_, address(targetBucket_));
             // solhint-disable-next-line avoid-low-level-calls
             (bool success, ) = executionFeeRecipient_.call{ value: qACExecFee_ }("");
             if (!success) revert ExecutionFeePaymentFailed();
         } else {
             SafeERC20.safeTransfer(IERC20(tokenIn), address(mocSwapper), qACtoSwap_);
-            qACOut = mocSwapper.swapRC20(tokenIn, tokenOut, qACtoSwap_, address(targetBucket_));
+            qACOut = mocSwapper.swapRC20(tokenIn, tokenOut, qACtoSwap_, qACmin_, address(targetBucket_));
             SafeERC20.safeTransfer(IERC20(tokenIn), executionFeeRecipient_, qACExecFee_);
         }
 
@@ -495,7 +508,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         if (address(targetBucket) == address(0)) return (MocOperations(address(0)), address(0), 0, 0, 0);
         targetTP = _getTPMostLockedAC(originBucket_);
 
-        (qACToSwap, qTPToRebalance, qACExecFee) = _calcACAndTPtoRebalance(
+        (qACToSwap, qTPToRebalance /*qACmin*/, , qACExecFee) = _calcACAndTPtoRebalance(
             originBucket_,
             targetBucket,
             targetTP,
@@ -536,7 +549,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         if (address(targetBucket) == address(0)) return (MocOperations(address(0)), address(0), 0, 0, 0);
         targetTP = _getTPMostLockedAC(originBucket_);
 
-        (qACToSwap, qTPToRebalance, qACExecFee) = _calcACAndTPtoRebalance(
+        (qACToSwap, qTPToRebalance /*qACmin*/, , qACExecFee) = _calcACAndTPtoRebalance(
             originBucket_,
             targetBucket,
             targetTP,
@@ -567,7 +580,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         if (address(targetBucket) == address(0)) revert NoTargetBucketAvailableToRebalance();
 
         address targetTP = _getTPMostLockedAC(originBucket_);
-        (uint256 qACToSwap, uint256 qTPToRebalance, uint256 qACExecFee) = _calcACAndTPtoRebalance(
+        (uint256 qACToSwap, uint256 qTPToRebalance, uint256 qACmin, uint256 qACExecFee) = _calcACAndTPtoRebalance(
             originBucket_,
             targetBucket,
             targetTP,
@@ -582,6 +595,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
             targetTP,
             qACToSwap,
             qTPToRebalance,
+            qACmin,
             qACExecFee,
             executionFeeRecipient_
         );
@@ -621,7 +635,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         } else {
             (MocOperations targetBucket, uint256 thrld) = _getTargetBucketToRebalanceOnLiquidation(originBucket_);
             address targetTP = _getTPMostLockedAC(originBucket_);
-            (uint256 qACToSwap, uint256 qTPToRebalance, uint256 qACExecFee) = _calcACAndTPtoRebalance(
+            (uint256 qACToSwap, uint256 qTPToRebalance, uint256 qACmin, uint256 qACExecFee) = _calcACAndTPtoRebalance(
                 originBucket_,
                 targetBucket,
                 targetTP,
@@ -635,6 +649,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
                 targetTP,
                 qACToSwap,
                 qTPToRebalance,
+                qACmin,
                 qACExecFee,
                 executionFeeRecipient_
             );

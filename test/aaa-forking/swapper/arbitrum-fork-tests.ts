@@ -101,6 +101,7 @@ timedDescribe("Feature: MocSwappersV3 & V4 with uniswap - arbitrum fork", functi
         before(async () => {
           await loadFixture(baseSetup);
           await buckets[0].priceProviders[tp].poke(pEth(0.11));
+          await buckets[1].priceProviders[tp].poke(pEth(1000000)); // increase price to do not revert by qACmin
           await mocMultiCollateralGuard.setMocSwapper(mocCore0, mocCore1, mocSwapperV3Address);
         });
         describe("AND micro liquidation is executed", () => {
@@ -120,7 +121,7 @@ timedDescribe("Feature: MocSwappersV3 & V4 with uniswap - arbitrum fork", functi
         before(async () => {
           await loadFixture(baseSetup);
           await buckets[0].priceProviders[tp].poke(pEth(0.11));
-
+          await buckets[1].priceProviders[tp].poke(pEth(1000000)); // increase price to do not revert by qACmin
           await mocMultiCollateralGuard.setMocSwapper(mocCore0, mocCore1, mocSwapperV4Address);
         });
         describe("AND micro liquidation is executed", () => {
@@ -142,7 +143,6 @@ timedDescribe("Feature: MocSwappersV3 & V4 with uniswap - arbitrum fork", functi
         before(async () => {
           await loadFixture(baseSetup);
           await buckets[1].priceProviders[tp].poke(pEth(0.11));
-
           await mocMultiCollateralGuard.setMocSwapper(mocCore0, mocCore1, mocSwapperV3Address);
         });
         describe("AND micro liquidation is executed", () => {
@@ -162,7 +162,6 @@ timedDescribe("Feature: MocSwappersV3 & V4 with uniswap - arbitrum fork", functi
         before(async () => {
           await loadFixture(baseSetup);
           await buckets[1].priceProviders[tp].poke(pEth(0.11));
-
           await mocMultiCollateralGuard.setMocSwapper(mocCore0, mocCore1, mocSwapperV4Address);
         });
         describe("AND micro liquidation is executed", () => {

@@ -33,9 +33,13 @@ contract MocSwapperV3 is IMocSwapper {
     /**
      * @inheritdoc IMocSwapper
      */
-    function swapCoinbase(address tokenOut_, address recipient_) external payable returns (uint256 amountOut) {
+    function swapCoinbase(
+        address tokenOut_,
+        uint256 amountOutMin_,
+        address recipient_
+    ) external payable returns (uint256 amountOut) {
         coinbaseWrapper.deposit{ value: msg.value }();
-        return _swap(address(coinbaseWrapper), tokenOut_, msg.value, recipient_);
+        return _swap(address(coinbaseWrapper), tokenOut_, msg.value, amountOutMin_, recipient_);
     }
 
     /**
@@ -45,6 +49,7 @@ contract MocSwapperV3 is IMocSwapper {
         address tokenIn_,
         address tokenOut_,
         uint256 amountIn_,
+        uint256 amountOutMin_,
         address recipient_
     ) external returns (uint256 amountOut) {
         bool unwrap = tokenOut_ == address(0);
@@ -52,6 +57,7 @@ contract MocSwapperV3 is IMocSwapper {
             tokenIn_,
             unwrap ? address(coinbaseWrapper) : tokenOut_,
             amountIn_,
+            amountOutMin_,
             unwrap ? address(this) : recipient_
         );
 
@@ -68,6 +74,7 @@ contract MocSwapperV3 is IMocSwapper {
      * @param tokenIn_ RC20 token to send. If address(0) use the coinbase wrapper
      * @param tokenOut_ RC20 token to receive. If address(0) use the coinbase wrapper
      * @param amountIn_ amount of tokens to swap
+     * @param amountOutMin_ minimum amount of tokens to receive
      * @param recipient_ address who receives the tokens
      * @return amountOut amount of RC20 tokens received
      */
@@ -75,6 +82,7 @@ contract MocSwapperV3 is IMocSwapper {
         address tokenIn_,
         address tokenOut_,
         uint256 amountIn_,
+        uint256 amountOutMin_,
         address recipient_
     ) internal returns (uint256 amountOut) {
         SafeERC20.safeApprove(IERC20(tokenIn_), address(swapRouter), amountIn_);
@@ -84,7 +92,7 @@ contract MocSwapperV3 is IMocSwapper {
             fee: fee,
             recipient: recipient_,
             amountIn: amountIn_,
-            amountOutMinimum: 0,
+            amountOutMinimum: amountOutMin_,
             sqrtPriceLimitX96: 0
         });
 

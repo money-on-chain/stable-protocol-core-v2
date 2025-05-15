@@ -15,6 +15,7 @@ import {
   DataProviderMock__factory,
   V3SwapRouterMock__factory,
   MocSwapperV3__factory,
+  V3SwapRouterMock,
 } from "../../../typechain";
 import { fixtureLiquidation } from "../fixture";
 
@@ -34,6 +35,7 @@ timedDescribe("Feature: multicollateral liquidate using RTC threshold", () => {
   let mocCore1: Address;
   let mocCore2: Address;
   let signer: ContractRunner | null | undefined;
+  let swapRouter: V3SwapRouterMock;
   const execute = false;
   const BASEFEE = 1;
 
@@ -82,7 +84,7 @@ timedDescribe("Feature: multicollateral liquidate using RTC threshold", () => {
       // set price and add liquidity to the swap router
       const coinbaseRC20Wrapper = IWrapper__factory.connect(await mocSwapperV3.coinbaseWrapper(), signer);
 
-      const swapRouter = V3SwapRouterMock__factory.connect(await mocSwapperV3.swapRouter(), signer);
+      swapRouter = V3SwapRouterMock__factory.connect(await mocSwapperV3.swapRouter(), signer);
       await coinbaseRC20Wrapper.deposit({ value: pEth(2000) });
       await coinbaseRC20Wrapper.transfer(swapRouter.target.toString(), pEth(2000));
       await swapRouter.setPrice(pEth(0.5)); // 2 RC20 == 1 Coinbase
@@ -233,6 +235,13 @@ timedDescribe("Feature: multicollateral liquidate using RTC threshold", () => {
           // pTCac => (2518.25 - 420) / 1500 = 1.39
           assertPrec(await buckets[1].mocImpl.getPTCac(), "1.398837946478721897");
         });
+        it("THEN qACmin used was 202.38 = qACtoSwap * nf * (1 - penalty rate)", async () => {
+          // qACtoSwap = 1596.51
+          // nf = pAC0TP0 / pAC1TP0 = 15 / 117.5 = 0.127659
+          // qACmin = qACtoSwap * nf * (1 - penalty rate)
+          // => qACmin = 1596.51 * 0.127659 * 0.993 = 202.38
+          assertPrec(await swapRouter.lastAmountOutMinimum(), "202.383605433205855212");
+        });
         describe("AND the liquidation is executed again", () => {
           before(async () => {
             await setNextBlockBaseFeePerGas(BASEFEE);
@@ -265,6 +274,13 @@ timedDescribe("Feature: multicollateral liquidate using RTC threshold", () => {
           });
           it("THEN bucket 0 coverage is MAX_UINT256", async () => {
             assertPrec(await buckets[0].mocImpl.getCglb(), CONSTANTS.MAX_UINT256);
+          });
+          it("THEN qACmin used was 20.07 = qACtoSwap * nf * (1 - penalty rate)", async () => {
+            // qACtoSwap = 13.26
+            // nf = pAC0TP0 / pAC1TP0 = 4 / 2.625 = 1.523
+            // qACmin = qACtoSwap * nf * (1 - penalty rate)
+            // => qACmin = 13.26 * 1.523 * 0.993 = 20.07
+            assertPrec(await swapRouter.lastAmountOutMinimum(), "20.070233559193601275");
           });
           describe("AND the liquidation is executed again", () => {
             it("THEN tx reverts because does not exist", async () => {

@@ -7,7 +7,12 @@ import { assertPrec } from "../../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
 import { Balance, ERRORS, pEth, timedDescribe } from "../../helpers/utils";
-import { MocMultiCollateralGuard, MocSwapperV3__factory, V3SwapRouterMock__factory } from "../../../typechain";
+import {
+  MocMultiCollateralGuard,
+  MocSwapperV3__factory,
+  V3SwapRouterMock,
+  V3SwapRouterMock__factory,
+} from "../../../typechain";
 import { fixtureLiquidation } from "../fixture";
 import { calcBucketScore } from "./utils";
 
@@ -23,6 +28,7 @@ timedDescribe("Feature: multicollateral micro liquidation from coinbase to RC20"
   let tp1: Address;
   let mocCore0: Address;
   let mocCore1: Address;
+  let swapRouter: V3SwapRouterMock;
   const execute = false;
   const BASEFEE = 1;
 
@@ -66,7 +72,7 @@ timedDescribe("Feature: multicollateral micro liquidation from coinbase to RC20"
         ),
         signer,
       );
-      const swapRouter = V3SwapRouterMock__factory.connect(await mocSwapperV3.swapRouter(), signer);
+      swapRouter = V3SwapRouterMock__factory.connect(await mocSwapperV3.swapRouter(), signer);
       await buckets[0].collateralAsset.transfer(swapRouter.target.toString(), pEth(2000));
       await swapRouter.setPrice(pEth(2)); // 1 Coinbase == 2 RC20
     });
@@ -178,6 +184,12 @@ timedDescribe("Feature: multicollateral micro liquidation from coinbase to RC20"
         });
         it("THEN bucket 0 nACcb is 3330.05 = 1619 + 1720.05(860.02 AcToSwap * 2 pool price)", async () => {
           assertPrec(await buckets[0].mocImpl.nACcb(), "3330.052509457755359390");
+        });
+        it("THEN qACmin used was 65.41 = qTPToRebalance / pAC0TP0", async () => {
+          // qTPToRebalance = 15372.86
+          // pAC0TP0 = 235
+          // => qACmin = 15372.86 / 235 = 65.41
+          assertPrec(await swapRouter.lastAmountOutMinimum(), "65.416436371441603391");
         });
         it("THEN bucket 0 coverage increase to 18.98", async () => {
           // bucket 0 totalACAvailable = 3330.05

@@ -1,6 +1,7 @@
 import { getNamedAccounts, ethers, network } from "hardhat";
 import { Address } from "hardhat-deploy/types";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
+import { expect } from "chai";
 import { mocFunctionsRC20 } from "../../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
 import { Balance, CONSTANTS, pEth, timedDescribe } from "../../helpers/utils";
@@ -90,10 +91,21 @@ timedDescribe("Feature: MocSwappersV3 with uniswap - rsk fork", function () {
     }
 
     describe("WHEN TP prices fall on bucket 0 making coverage go below the rebalance threshold", () => {
+      describe("WHEN micro liquidation is executed receiving less amount out that is expected", async () => {
+        it("THEN tx reverts", async () => {
+          await loadFixture(baseSetup);
+          await buckets[0].priceProviders[tp].poke(pEth(0.11));
+          await mocMultiCollateralGuard.setMocSwapper(mocCore0, mocCore1, mocSwapperV3Address);
+          await expect(mocMultiCollateralGuard.execMicroLiquidation(mocCore0, deployer)).to.be.revertedWith(
+            "Too little received",
+          );
+        });
+      });
       describe("AND a MocSwapperV3 using uniswapV3 is set on the RBTC/RIF pair", () => {
         before(async () => {
           await loadFixture(baseSetup);
           await buckets[0].priceProviders[tp].poke(pEth(0.11));
+          await buckets[1].priceProviders[tp].poke(pEth(1000000)); // increase price to do not revert by qACmin
           await mocMultiCollateralGuard.setMocSwapper(mocCore0, mocCore1, mocSwapperV3Address);
         });
         describe("AND micro liquidation is executed", () => {
@@ -115,7 +127,6 @@ timedDescribe("Feature: MocSwappersV3 with uniswap - rsk fork", function () {
         before(async () => {
           await loadFixture(baseSetup);
           await buckets[1].priceProviders[tp].poke(pEth(0.11));
-
           await mocMultiCollateralGuard.setMocSwapper(mocCore0, mocCore1, mocSwapperV3Address);
         });
         describe("AND micro liquidation is executed", () => {

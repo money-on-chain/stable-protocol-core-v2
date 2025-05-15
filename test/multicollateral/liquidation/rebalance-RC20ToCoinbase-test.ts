@@ -15,6 +15,7 @@ import {
   PriceProviderMock__factory,
   MocSwapperV3__factory,
   V3SwapRouterMock__factory,
+  V3SwapRouterMock,
 } from "../../../typechain";
 import { fixtureLiquidation } from "../fixture";
 import { calcBucketScore } from "./utils";
@@ -32,6 +33,7 @@ timedDescribe("Feature: multicollateral micro liquidation from RC20 to coinbase"
   let mocCore0: Address;
   let mocCore1: Address;
   let signer: ContractRunner;
+  let swapRouter: V3SwapRouterMock;
   const execute = false;
   const BASEFEE = 1;
 
@@ -79,7 +81,7 @@ timedDescribe("Feature: multicollateral micro liquidation from RC20 to coinbase"
       // set price and add liquidity to the swap router
       const coinbaseRC20Wrapper = IWrapper__factory.connect(await mocSwapperV3.coinbaseWrapper(), signer);
 
-      const swapRouter = V3SwapRouterMock__factory.connect(await mocSwapperV3.swapRouter(), signer);
+      swapRouter = V3SwapRouterMock__factory.connect(await mocSwapperV3.swapRouter(), signer);
       await coinbaseRC20Wrapper.deposit({ value: pEth(2000) });
       await coinbaseRC20Wrapper.transfer(swapRouter.target.toString(), pEth(2000));
       await swapRouter.setPrice(pEth(0.5)); // 2 RC20 == 1 Coinbase
@@ -325,6 +327,12 @@ timedDescribe("Feature: multicollateral micro liquidation from RC20 to coinbase"
               });
               it("THEN bucket 1 nACcb is 2333.17 = 2204.85 + 128.32(256.64 AcToSwap / 2 pool price)", async () => {
                 assertPrec(await buckets[1].mocImpl.nACcb(), "2333.177419583797742198");
+              });
+              it("THEN qACmin used was 72.81 = qTPToRebalance / pAC1TP1", async () => {
+                // qTPToRebalance = 25.48
+                // pAC1TP1 = 5.25 / 15 = 0.35
+                // => qACmin = 25.48 / 0.35 = 72.81
+                assertPrec(await swapRouter.lastAmountOutMinimum(), "72.816826466585578214");
               });
             });
           });
