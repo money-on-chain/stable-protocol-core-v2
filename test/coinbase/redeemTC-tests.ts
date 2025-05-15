@@ -7,7 +7,17 @@ import { MocCACoinbase, MocMultiCollateralGuard, MocQueue, MocRC20, NonPayableMo
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { redeemTCBehavior } from "../behaviors/redeemTC.behavior";
 import { redeemTCQueueBehavior } from "../behaviors/queue/redeemTCQueue.behavior";
-import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, timedDescribe, tpParams, noVendor } from "../helpers/utils";
+import {
+  Balance,
+  ERROR_SELECTOR,
+  OperId,
+  OperType,
+  pEth,
+  timedDescribe,
+  tpParams,
+  noVendor,
+  ERRORS,
+} from "../helpers/utils";
 import { assertPrec } from "../helpers/assertHelper";
 import { fixtureDeployedMocCoinbase } from "./fixture";
 
@@ -39,6 +49,35 @@ timedDescribe("Feature: MocCoinbase redeem TC", function () {
       return { mocContracts, mocFunctions };
     }
     redeemTCQueueBehavior(setup);
+
+    describe("WHEN an user tries to register an operation, sending far more execution fees than expected", function () {
+      it("THEN Tx fails with wrong execution fee because is greater than 10x", async function () {
+        await loadFixture(setup);
+        const queueTx = mocFunctions.redeemTC({
+          from: deployer,
+          qTC: 10,
+          execute: false,
+          netParams: { value: 5e10 },
+        });
+        await expect(queueTx).to.be.revertedWithCustomError(mocQueue, ERRORS.WRONG_EXEC_FEES);
+      });
+      it("THEN MocMultiCollateralGuard received the overpaid fee because is less than 10x", async function () {
+        await loadFixture(setup);
+        await mocFunctions.mintTC({
+          from: deployer,
+          qTC: 100000,
+          execute: true,
+        });
+        const execFee = (await mocQueue.execCost(OperType.redeemTC)) * 2n;
+        await mocFunctions.redeemTC({
+          from: deployer,
+          qTC: 10,
+          execute: false,
+          netParams: { value: execFee },
+        });
+        assertPrec(await mocFunctions.acBalanceOf(mocMultiCollateralGuard.target), execFee);
+      });
+    });
 
     describe("AND a non payable contract", () => {
       let nonPayable: NonPayableMock;
