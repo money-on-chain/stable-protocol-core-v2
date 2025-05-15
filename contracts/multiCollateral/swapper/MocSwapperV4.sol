@@ -46,6 +46,7 @@ contract MocSwapperV4 is IMocSwapper, MocUpgradable {
     /**
      * @notice contract initializer
      * @param governorAddress_ address of the governor contract
+     * @param pauserAddress_ address of the pauser contract
      * @param universalRouter_ address of the uniswap universal router
      * @param permit2_ address of the permit2 contract
      */
@@ -78,7 +79,7 @@ contract MocSwapperV4 is IMocSwapper, MocUpgradable {
         uint256 amountOutMin_,
         address recipient_
     ) external payable returns (uint256 amountOut) {
-        amountOut = _swap(Constants.ETH, tokenOut_, msg.value, amountOutMin_, recipient_);
+        return _swap(Constants.ETH, tokenOut_, msg.value, amountOutMin_, recipient_);
     }
 
     /**
@@ -94,7 +95,7 @@ contract MocSwapperV4 is IMocSwapper, MocUpgradable {
         SafeERC20.safeTransferFrom(IERC20(tokenIn_), msg.sender, address(this), amountIn_);
         SafeERC20.safeApprove(IERC20(tokenIn_), address(permit2), amountIn_);
         permit2.approve(tokenIn_, address(universalRouter), uint160(amountIn_), uint48(block.timestamp));
-        amountOut = _swap(tokenIn_, tokenOut_, amountIn_, amountOutMin_, recipient_);
+        return _swap(tokenIn_, tokenOut_, amountIn_, amountOutMin_, recipient_);
     }
 
     /**

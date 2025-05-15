@@ -226,6 +226,10 @@ export function fixtureFork() {
   return fixtureDeployedMulticollateral(1);
 }
 
+export function fixtureFork2() {
+  return fixtureDeployedMulticollateral(1, undefined, 1);
+}
+
 const bucket1TPsToAddCase2 = [
   {
     index: 0,
