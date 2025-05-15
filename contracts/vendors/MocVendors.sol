@@ -19,6 +19,7 @@ contract MocVendors is MocUpgradable {
     event VendorMarkupChanged(address indexed vendorAddress_, uint256 newMarkup_);
     // ------- Custom Errors -------
     error NotVendorsGuardian(address sender_);
+    error DelegateRevoked();
 
     // -----------------------------
     // ---------- Structs ----------
@@ -38,6 +39,8 @@ contract MocVendors is MocUpgradable {
     address public vendorsGuardianAddress;
     // addition markup pct applied on each operation when operating through a vendor
     mapping(address vendor => MarkupData markupData) public vendorMarkupData;
+    // true if the vendor has revoked the delegate for the vendors guardian to set the markup
+    mapping(address vendor => bool delegateRevoked) public delegateRevoked;
 
     // ------- Initializer -------
 
@@ -112,21 +115,25 @@ contract MocVendors is MocUpgradable {
 
     /**
      * @notice vendor sets its own markup
+     * @dev revokes the delegate for the vendors guardian to set the markup
      * @param newMarkup_ new markup applied to vendor [PREC]
      */
     function setMarkup(uint64 newMarkup_) external {
+        if (!delegateRevoked[msg.sender]) delegateRevoked[msg.sender] = true;
         _setMarkup(msg.sender, newMarkup_);
     }
 
     /**
-     * @notice guardian sets a vendor markup.
+     * @notice governor or vendors guardian set a vendor markup.
      * @dev governor or vendors guardian can set a vendor markup
+     *  If the vendor has already revoked the delegate for the vendors guardian, it will not be able to set a new markup
      * @param vendorAddress_ vendor address to change markup
      * @param newMarkup_ new markup applied to vendor [PREC]
      */
     function setVendorMarkup(address vendorAddress_, uint64 newMarkup_) external {
-        if (msg.sender != vendorsGuardianAddress && !governor.isAuthorizedChanger(msg.sender))
-            revert NotVendorsGuardian(msg.sender);
+        bool isVendorsGuardian = msg.sender == vendorsGuardianAddress;
+        if (!isVendorsGuardian && !governor.isAuthorizedChanger(msg.sender)) revert NotVendorsGuardian(msg.sender);
+        if (isVendorsGuardian && delegateRevoked[vendorAddress_]) revert DelegateRevoked();
         _setMarkup(vendorAddress_, newMarkup_);
     }
 

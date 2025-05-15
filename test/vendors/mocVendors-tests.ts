@@ -1,5 +1,5 @@
 import { getNamedAccounts, ethers } from "hardhat";
-import { ContractTransactionResponse } from "ethers";
+import { ContractRunner, ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { expect } from "chai";
 import { pEth, time, timedDescribe, tpParams } from "../helpers/utils";
@@ -10,6 +10,7 @@ import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 let mocVendors: MocVendors;
 let vendor: Address;
 let vendorsGuardian: Address;
+let vendorsGuardianSigner: ContractRunner;
 let governorMock: GovernorMock;
 let tx: ContractTransactionResponse;
 
@@ -19,6 +20,7 @@ timedDescribe("Feature: MocCARC20 vendors", function () {
       const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams);
       ({ mocVendors } = await fixtureDeploy());
       ({ otherUser: vendorsGuardian, vendor } = await getNamedAccounts());
+      vendorsGuardianSigner = await ethers.getSigner(vendorsGuardian);
 
       await mocVendors.setVendorsGuardianAddress(vendorsGuardian);
       const governorAddress = await mocVendors.governor();
@@ -35,7 +37,7 @@ timedDescribe("Feature: MocCARC20 vendors", function () {
     });
     describe("WHEN vendors guardian sets a vendor markup", function () {
       before(async function () {
-        tx = await mocVendors.connect(await ethers.getSigner(vendorsGuardian)).setVendorMarkup(vendor, pEth(0.9));
+        tx = await mocVendors.connect(vendorsGuardianSigner).setVendorMarkup(vendor, pEth(0.9));
       });
       it("THEN VendorMarkupChanged event is emitted", async function () {
         await expect(tx).to.emit(mocVendors, "VendorMarkupChanged").withArgs(vendor, pEth(0.9));
@@ -54,6 +56,12 @@ timedDescribe("Feature: MocCARC20 vendors", function () {
       });
       it("THEN VendorMarkupChanged event is emitted", async function () {
         await expect(tx).to.emit(mocVendors, "VendorMarkupChanged").withArgs(vendor, pEth(0.2));
+      });
+      it("THEN vendors guardian is not authorized anymore", async function () {
+        expect(await mocVendors.delegateRevoked(vendor)).to.be.true;
+        await expect(
+          mocVendors.connect(vendorsGuardianSigner).setVendorMarkup(vendor, pEth(0.9)),
+        ).to.be.revertedWithCustomError(mocVendors, "DelegateRevoked");
       });
       it("THEN markup is not set immediately", async function () {
         assertPrec(await mocVendors.vendorMarkup(vendor), pEth(0.9));

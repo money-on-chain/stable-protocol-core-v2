@@ -183,7 +183,7 @@ export const fixtureDeployedMulticollateral = async (
   }
 
   // initialize vendor with 10% markup
-  await mocVendors.connect(await ethers.getSigner(vendor)).setMarkup(pEth(0.1));
+  await mocVendors.setVendorMarkup(vendor, pEth(0.1));
   await time.increase(await mocVendors.COOLDOWN());
 
   return {
