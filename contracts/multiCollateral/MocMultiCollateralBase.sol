@@ -107,7 +107,7 @@ abstract contract MocMultiCollateralBase is MocUpgradable, ReentrancyGuardUpgrad
         BucketParams calldata params_,
         IMocSwapper[] calldata mocSwappers_
     ) external onlyAuthorizedChanger {
-        if (bucketIndex[bucket_].exists) revert BucketAlreadyExists();
+        if (bucketIndex[bucket_].exists || bucketIndex[bucket_].liquidated) revert BucketAlreadyExists();
         uint256 bucketsAmount = buckets.length;
         if (mocSwappers_.length != bucketsAmount) revert InvalidParams();
 

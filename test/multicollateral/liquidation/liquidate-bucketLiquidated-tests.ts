@@ -154,6 +154,21 @@ timedDescribe("Feature: multicollateral bucket liquidated", () => {
             expect(index).to.be.equal(0);
             expect(exists).to.be.false;
           });
+          it("THEN bucket 0 cannot be added again", async () => {
+            await expect(
+              mocMultiCollateralGuard.addBucket(
+                mocCore0,
+                {
+                  acCoinbasePriceProvider: mocCore0,
+                  maxACtoSwapProvider: mocCore0,
+                  rtcThrld: 0,
+                  microLiquidationThrld: 0,
+                  penaltyRate: 0,
+                },
+                [],
+              ),
+            ).to.be.revertedWithCustomError(mocMultiCollateralGuard, ERRORS.BUCKET_ALREADY_EXISTS);
+          });
           it("THEN bucket 2 is bucket 0", async () => {
             const { index, exists } = await mocMultiCollateralGuard.bucketIndex(mocCore2);
             expect(index).to.be.equal(0);
