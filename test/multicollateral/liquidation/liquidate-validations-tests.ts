@@ -7,6 +7,7 @@ import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
 import { ERRORS, pEth, timedDescribe } from "../../helpers/utils";
 import { MocMultiCollateralGuard } from "../../../typechain";
 import { fixtureLiquidation } from "../fixture";
+import { addSwappers } from "./utils";
 
 timedDescribe("Feature: multicollateral liquidate validations", () => {
   let mocFunctions = new Array<any>(3);
@@ -49,6 +50,8 @@ timedDescribe("Feature: multicollateral liquidate validations", () => {
       ]);
 
       await mocMultiCollateralGuard.execute(alice);
+
+      await addSwappers(mocMultiCollateralGuard, buckets);
 
       // enable liquidation
       await buckets[0].mocImpl.setLiqEnabled(true);

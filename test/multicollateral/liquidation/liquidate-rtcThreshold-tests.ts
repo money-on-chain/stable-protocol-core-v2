@@ -8,16 +8,14 @@ import { mocFunctionsRC20 } from "../../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
 import { Balance, CONSTANTS, ERRORS, pEth, timedDescribe } from "../../helpers/utils";
 import {
-  IWrapper__factory,
   MocMultiCollateralGuard,
   PriceProviderMock__factory,
   DataProviderMock,
-  DataProviderMock__factory,
   V3SwapRouterMock__factory,
-  MocSwapperV3__factory,
   V3SwapRouterMock,
 } from "../../../typechain";
 import { fixtureLiquidation } from "../fixture";
+import { addSwappers } from "./utils";
 
 // bucket 1 and 2 are above the rtc threshold, so when bucket 0 starts the liquidation
 // the amount of tokens rebalanced are limited to their rtc threshold
@@ -36,6 +34,7 @@ timedDescribe("Feature: multicollateral liquidate using RTC threshold", () => {
   let mocCore2: Address;
   let signer: ContractRunner | null | undefined;
   let swapRouter: V3SwapRouterMock;
+  let maxACtoSwapProvider: DataProviderMock;
   const execute = false;
   const BASEFEE = 1;
 
@@ -73,17 +72,14 @@ timedDescribe("Feature: multicollateral liquidate using RTC threshold", () => {
       await mocMultiCollateralGuard.execute(alice);
       [signer] = await ethers.getSigners();
 
-      const mocSwapperV3 = MocSwapperV3__factory.connect(
-        await mocMultiCollateralGuard.mocSwappers(
-          buckets[0].mocImpl.target.toString(),
-          buckets[1].mocImpl.target.toString(),
-        ),
-        signer,
-      );
+      const {
+        coinbaseRC20Wrapper,
+        maxACtoSwapProvider: swapProvider,
+        mocSwapperV3,
+      } = await addSwappers(mocMultiCollateralGuard, buckets);
+      maxACtoSwapProvider = swapProvider;
 
       // set price and add liquidity to the swap router
-      const coinbaseRC20Wrapper = IWrapper__factory.connect(await mocSwapperV3.coinbaseWrapper(), signer);
-
       swapRouter = V3SwapRouterMock__factory.connect(await mocSwapperV3.swapRouter(), signer);
       await coinbaseRC20Wrapper.deposit({ value: pEth(2000) });
       await coinbaseRC20Wrapper.transfer(swapRouter.target.toString(), pEth(2000));
@@ -149,11 +145,8 @@ timedDescribe("Feature: multicollateral liquidate using RTC threshold", () => {
         assertPrec(qACExecFee, "0.111111111111111111");
       });
       describe("AND maxACtoSwap is set to 300", () => {
-        let maxACtoSwapProvider: DataProviderMock;
         before(async () => {
           // bucket 0 maxACtoSwapProvider
-          const maxACtoSwapProviderAddress = await mocMultiCollateralGuard.maxACtoSwapProvider(await mocCore0);
-          maxACtoSwapProvider = DataProviderMock__factory.connect(maxACtoSwapProviderAddress, signer);
           await maxACtoSwapProvider.poke(pEth(300));
         });
         after(async () => {

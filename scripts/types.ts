@@ -142,8 +142,6 @@ export type DeployParameters = {
   liquidationParams: {
     // bucket AC to coinbase price provider
     acCoinbasePriceProviderAddress: Address;
-    // peek the max amount of AC that can be rebalanced on a single operation
-    maxACtoSwapProviderAddress: Address;
     // target coverage to reach during a micro liquidation [PREC]
     rtcThrld: bigint;
     // thrld_ to trigger the micro liquidation [PREC]

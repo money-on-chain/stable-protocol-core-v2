@@ -144,7 +144,6 @@ const baseDeployParams = {
   },
   liquidationParams: {
     acCoinbasePriceProviderAddress: "",
-    maxACtoSwapProviderAddress: "",
     rtcThrld: (PCT_BASE * 18n) / 10n, // 1.8
     microLiquidationThrld: (PCT_BASE * 13n) / 10n, // 1.3
     penaltyRate: (PCT_BASE * 7n) / 1000n, // 0.7%

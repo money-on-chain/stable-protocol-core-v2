@@ -5,7 +5,6 @@ import { MocUpgradable } from "../governance/MocUpgradable.sol";
 import { MocOperations } from "../core/MocOperations.sol";
 import { IMocSwapper } from "../interfaces/IMocSwapper.sol";
 import { IPriceProvider } from "../interfaces/IPriceProvider.sol";
-import { IDataProvider } from "../interfaces/IDataProvider.sol";
 /* solhint-disable-next-line max-line-length */
 import { ReentrancyGuardUpgradeable } from "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol";
 
@@ -14,8 +13,6 @@ import { ReentrancyGuardUpgradeable } from "@openzeppelin/contracts-upgradeable/
 struct BucketParams {
     // bucket AC to coinbase price provider
     IPriceProvider acCoinbasePriceProvider;
-    // peek the max amount of AC that can be rebalanced on a single operation
-    IDataProvider maxACtoSwapProvider;
     // target coverage to reach during a micro liquidation [PREC]
     uint256 rtcThrld;
     // threshold to trigger the micro liquidation [PREC]
@@ -63,7 +60,6 @@ abstract contract MocMultiCollateralBase is MocUpgradable, ReentrancyGuardUpgrad
      * @param bucket_ address of the mocOperations implementation to interact with
      * @param params_ params of bucket to add or edit:
      *      acCoinbasePriceProvider bucket AC to coinbase price provider
-     *      maxACtoSwapProvider peek the max amount of AC that can be rebalanced on a single operation
      *      rtcThrld target coverage to reach during a micro liquidation [PREC]
      *      microLiquidationThrld threshold to trigger the micro liquidation [PREC]
      *      penaltyRate additional pct of AC sent to the target bucket during a micro liquidation [PREC]
@@ -92,7 +88,6 @@ abstract contract MocMultiCollateralBase is MocUpgradable, ReentrancyGuardUpgrad
      * @param bucket_ address of the mocOperations implementation to interact with
      * @param params_ params of bucket to add:
      *      acCoinbasePriceProvider bucket AC to coinbase price provider
-     *      maxACtoSwapProvider peek the max amount of AC that can be rebalanced on a single operation
      *      rtcThrld target coverage to reach during a micro liquidation [PREC]
      *      microLiquidationThrld threshold to trigger the micro liquidation [PREC]
      *      penaltyRate additional pct of AC sent to the target bucket during a micro liquidation [PREC]
@@ -126,7 +121,6 @@ abstract contract MocMultiCollateralBase is MocUpgradable, ReentrancyGuardUpgrad
      * @param bucket_ address of the mocOperations implementation to interact with
      * @param params_ params of bucket to edit:
      *      acCoinbasePriceProvider bucket AC to coinbase price provider
-     *      maxACtoSwapProvider peek the max amount of AC that can be rebalanced on a single operation
      *      rtcThrld target coverage to reach during a micro liquidation [PREC]
      *      microLiquidationThrld threshold to trigger the micro liquidation [PREC]
      *      penaltyRate additional pct of AC sent to the target bucket during a micro liquidation [PREC]

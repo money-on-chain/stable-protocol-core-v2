@@ -4,8 +4,15 @@ import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { expect } from "chai";
 import { mocFunctionsRC20 } from "../../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
-import { Balance, CONSTANTS, pEth, timedDescribe } from "../../helpers/utils";
-import { DataProviderMock__factory, ERC20__factory, MocMultiCollateralGuard } from "../../../typechain";
+import { Balance, CONSTANTS, ERRORS, pEth, timedDescribe } from "../../helpers/utils";
+import {
+  ERC20__factory,
+  GovernorMock,
+  GovernorMock__factory,
+  MocMultiCollateralGuard,
+  MocSwapperV3,
+  MocSwapperV3__factory,
+} from "../../../typechain";
 import { fixtureFork } from "../../multicollateral/fixture";
 import { assertPrec } from "../../helpers/assertHelper";
 const helpers = require("@nomicfoundation/hardhat-network-helpers");
@@ -17,14 +24,17 @@ timedDescribe("Feature: MocSwappersV3 with uniswap - rsk fork", function () {
   let mocCore0: Address;
   let mocCore1: Address;
   let tp: Address;
+  let governorMock: GovernorMock;
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
   let deployer: Address;
   let mocSwapperV3Address: Address;
+  let mocSwapperV3: MocSwapperV3;
   const holderAddress = "0xD07d569322a93a47B62D71203e21f0AFf8246099"; // https://explorer.rootstock.io/address/0xD07d569322a93a47B62D71203e21f0AFf8246099
   const WRBTC = "0x542fDA317318eBF1d3DEAf76E0b632741A7e677d"; // https://explorer.rootstock.io/address/0x542fda317318ebf1d3deaf76e0b632741a7e677d
   const RIF = "0x2AcC95758f8b5F583470ba265EB685a8F45fC9D5"; // https://explorer.rootstock.io/address/0x2AcC95758f8b5F583470ba265EB685a8F45fC9D5
   const swapRouterV2 = "0x0B14ff67f0014046b4b99057Aec4509640b3947A"; // https://explorer.rootstock.io/address/0x0B14ff67f0014046b4b99057Aec4509640b3947A
   const fee = 3000;
+  const RBTC = CONSTANTS.ZERO_ADDRESS;
 
   describe("GIVEN 2 Moc implementations deployed on rsk mainnet using RBTC and RIF as collateral", () => {
     async function baseSetup() {
@@ -46,6 +56,7 @@ timedDescribe("Feature: MocSwappersV3 with uniswap - rsk fork", function () {
       ]);
 
       buckets[0].collateralAsset = ERC20__factory.connect(await buckets[0].mocImpl.acToken(), signer);
+      governorMock = GovernorMock__factory.connect(await buckets[0].mocImpl.governor(), signer);
 
       // RIF does not have increaseAllowance function, we must do it by approve
       const useAllowance = false;
@@ -75,19 +86,20 @@ timedDescribe("Feature: MocSwappersV3 with uniswap - rsk fork", function () {
       await mocMultiCollateralGuard.execute(deployer);
 
       // only swap 1 AC to don't empty the pool and get wrong conversions
-      // bucket 0 maxACtoSwapProvider
-      let maxACtoSwapProviderAddress = await mocMultiCollateralGuard.maxACtoSwapProvider(mocCore0);
-      let maxACtoSwapProvider = DataProviderMock__factory.connect(maxACtoSwapProviderAddress, signer);
-      await maxACtoSwapProvider.poke(pEth(1));
-
-      // bucket 1 maxACtoSwapProvider
-      maxACtoSwapProviderAddress = await mocMultiCollateralGuard.maxACtoSwapProvider(mocCore1);
-      maxACtoSwapProvider = DataProviderMock__factory.connect(maxACtoSwapProviderAddress, signer);
-      await maxACtoSwapProvider.poke(pEth(1));
+      const dataProviderMockFactory = await ethers.getContractFactory("DataProviderMock");
+      const providerSwappingRBTCtoRIF = (await dataProviderMockFactory.deploy(pEth(1))).target.toString();
+      const providerSwappingRIFtoRBTC = (await dataProviderMockFactory.deploy(pEth(1))).target.toString();
 
       // deploy MocSwapperV3
+      const erc1967ProxyFactory = await ethers.getContractFactory("ERC1967Proxy");
       const mocSwapperV3Factory = await ethers.getContractFactory("MocSwapperV3");
-      mocSwapperV3Address = (await mocSwapperV3Factory.deploy(swapRouterV2, WRBTC, fee)).target.toString();
+      const mocSwapperV3Impl = await mocSwapperV3Factory.deploy();
+      let erc1967Proxy = await erc1967ProxyFactory.deploy(mocSwapperV3Impl.target, "0x");
+      mocSwapperV3 = MocSwapperV3__factory.connect(erc1967Proxy.target.toString(), signer);
+      await mocSwapperV3.initialize(governorMock.target, await buckets[0].mocImpl.pauser(), swapRouterV2, WRBTC);
+      await mocSwapperV3.setPool(RBTC, RIF, fee, providerSwappingRBTCtoRIF);
+      await mocSwapperV3.setPool(RIF, RBTC, fee, providerSwappingRIFtoRBTC);
+      mocSwapperV3Address = mocSwapperV3.target.toString();
     }
 
     describe("WHEN TP prices fall on bucket 0 making coverage go below the rebalance threshold", () => {
@@ -141,6 +153,16 @@ timedDescribe("Feature: MocSwappersV3 with uniswap - rsk fork", function () {
             assertPrec((rbtcSwapped * BigInt(1e18)) / rifSwapped, "0.000000499385647126");
           });
         });
+      });
+    });
+    describe("WHEN a not authorized changer tries to set a pool", () => {
+      it("THEN tx reverts", async () => {
+        await loadFixture(baseSetup);
+        await governorMock.setIsAuthorized(false);
+        await expect(mocSwapperV3.setPool(RBTC, RIF, fee, RBTC)).to.be.revertedWithCustomError(
+          mocSwapperV3,
+          ERRORS.NOT_AUTH_CHANGER,
+        );
       });
     });
     after(async () => {

@@ -7,6 +7,7 @@ import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
 import { CONSTANTS, ERRORS, pEth, timedDescribe } from "../../helpers/utils";
 import { MocMultiCollateralGuard } from "../../../typechain";
 import { fixtureLiquidation } from "../fixture";
+import { addSwappers } from "./utils";
 
 timedDescribe("Feature: multicollateral micro liquidation validations", function () {
   let mocFunctions = new Array<any>(3);
@@ -46,6 +47,7 @@ timedDescribe("Feature: multicollateral micro liquidation validations", function
       ]);
 
       await mocMultiCollateralGuard.execute(alice);
+      await addSwappers(mocMultiCollateralGuard, buckets);
     });
     describe("WHEN MocCore rebalance functions caller is not MultiCollateralGuard", () => {
       it("THEN tx reverts because caller is not MultiCollateralGuard", async () => {

@@ -7,14 +7,9 @@ import { assertPrec } from "../../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
 import { Balance, ERRORS, pEth, timedDescribe } from "../../helpers/utils";
-import {
-  MocMultiCollateralGuard,
-  MocSwapperV3__factory,
-  V3SwapRouterMock,
-  V3SwapRouterMock__factory,
-} from "../../../typechain";
+import { MocMultiCollateralGuard, V3SwapRouterMock, V3SwapRouterMock__factory } from "../../../typechain";
 import { fixtureLiquidation } from "../fixture";
-import { calcBucketScore } from "./utils";
+import { addSwappers, calcBucketScore } from "./utils";
 
 timedDescribe("Feature: multicollateral micro liquidation from coinbase to RC20", function () {
   let mocFunctions = new Array<any>(3);
@@ -65,13 +60,8 @@ timedDescribe("Feature: multicollateral micro liquidation from coinbase to RC20"
       await mocMultiCollateralGuard.execute(alice);
       const [signer] = await ethers.getSigners();
 
-      const mocSwapperV3 = MocSwapperV3__factory.connect(
-        await mocMultiCollateralGuard.mocSwappers(
-          buckets[0].mocImpl.target.toString(),
-          buckets[1].mocImpl.target.toString(),
-        ),
-        signer,
-      );
+      const { mocSwapperV3 } = await addSwappers(mocMultiCollateralGuard, buckets);
+
       swapRouter = V3SwapRouterMock__factory.connect(await mocSwapperV3.swapRouter(), signer);
       await buckets[0].collateralAsset.transfer(swapRouter.target.toString(), pEth(2000));
       await swapRouter.setPrice(pEth(2)); // 1 Coinbase == 2 RC20

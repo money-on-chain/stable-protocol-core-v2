@@ -9,16 +9,13 @@ import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
 import { Balance, ERRORS, pEth, timedDescribe } from "../../helpers/utils";
 import {
   DataProviderMock,
-  DataProviderMock__factory,
-  IWrapper__factory,
   MocMultiCollateralGuard,
   PriceProviderMock__factory,
-  MocSwapperV3__factory,
   V3SwapRouterMock__factory,
   V3SwapRouterMock,
 } from "../../../typechain";
 import { fixtureLiquidation } from "../fixture";
-import { calcBucketScore } from "./utils";
+import { addSwappers, calcBucketScore } from "./utils";
 
 timedDescribe("Feature: multicollateral micro liquidation from RC20 to coinbase", function () {
   let mocFunctions = new Array<any>(3);
@@ -34,6 +31,7 @@ timedDescribe("Feature: multicollateral micro liquidation from RC20 to coinbase"
   let mocCore1: Address;
   let signer: ContractRunner;
   let swapRouter: V3SwapRouterMock;
+  let maxACtoSwapProvider: DataProviderMock;
   const execute = false;
   const BASEFEE = 1;
 
@@ -70,17 +68,13 @@ timedDescribe("Feature: multicollateral micro liquidation from RC20 to coinbase"
       await mocMultiCollateralGuard.execute(alice);
       [signer] = await ethers.getSigners();
 
-      const mocSwapperV3 = MocSwapperV3__factory.connect(
-        await mocMultiCollateralGuard.mocSwappers(
-          buckets[0].mocImpl.target.toString(),
-          buckets[1].mocImpl.target.toString(),
-        ),
-        signer,
-      );
-
+      const {
+        coinbaseRC20Wrapper,
+        maxACtoSwapProvider: swapProvider,
+        mocSwapperV3,
+      } = await addSwappers(mocMultiCollateralGuard, buckets);
+      maxACtoSwapProvider = swapProvider;
       // set price and add liquidity to the swap router
-      const coinbaseRC20Wrapper = IWrapper__factory.connect(await mocSwapperV3.coinbaseWrapper(), signer);
-
       swapRouter = V3SwapRouterMock__factory.connect(await mocSwapperV3.swapRouter(), signer);
       await coinbaseRC20Wrapper.deposit({ value: pEth(2000) });
       await coinbaseRC20Wrapper.transfer(swapRouter.target.toString(), pEth(2000));
@@ -259,11 +253,8 @@ timedDescribe("Feature: multicollateral micro liquidation from RC20 to coinbase"
             assertPrec(qACExecFee, "0.011111111111111111");
           });
           describe("AND maxACtoSwap is set to 300", () => {
-            let maxACtoSwapProvider: DataProviderMock;
             before(async () => {
               // bucket 0 maxACtoSwapProvider
-              const maxACtoSwapProviderAddress = await mocMultiCollateralGuard.maxACtoSwapProvider(await mocCore0);
-              maxACtoSwapProvider = DataProviderMock__factory.connect(maxACtoSwapProviderAddress, signer);
               await maxACtoSwapProvider.poke(pEth(300));
             });
             after(async () => {

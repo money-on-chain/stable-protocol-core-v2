@@ -334,7 +334,6 @@ export const deployCARC20 = async (
   );
 
   let acCoinbasePriceProviderAddress = liquidationParams.acCoinbasePriceProviderAddress;
-  let maxACtoSwapProviderAddress = liquidationParams.maxACtoSwapProviderAddress;
   // for tests we deploy a AC coinbase and max AC to swap mocked providers
   if (hre.network.tags.testing) {
     const deploy = async (artifact: string, contract: string, args?: any[]) => {
@@ -350,9 +349,6 @@ export const deployCARC20 = async (
     acCoinbasePriceProviderAddress = await deploy("ACCoinbasePriceProviderMock", "PriceProviderMock", [
       ethers.parseEther("1"),
     ]);
-    maxACtoSwapProviderAddress = await deploy("MaxACtoSwapProviderMock", "DataProviderMock", [
-      ethers.parseEther("10000"), // 10k
-    ]);
   }
 
   await waitForTxConfirmation(
@@ -360,7 +356,6 @@ export const deployCARC20 = async (
       mocCARC20.address,
       {
         acCoinbasePriceProvider: acCoinbasePriceProviderAddress,
-        maxACtoSwapProvider: maxACtoSwapProviderAddress,
         rtcThrld: liquidationParams.rtcThrld,
         microLiquidationThrld: liquidationParams.microLiquidationThrld,
         penaltyRate: liquidationParams.penaltyRate,

@@ -8,14 +8,9 @@ import { assertPrec } from "../../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
 import { ERRORS, ERROR_SELECTOR, pEth, timedDescribe } from "../../helpers/utils";
-import {
-  V3SwapRouterMock__factory,
-  IWrapper__factory,
-  MocMultiCollateralGuard,
-  PriceProviderMock__factory,
-  MocSwapperV3__factory,
-} from "../../../typechain";
+import { V3SwapRouterMock__factory, MocMultiCollateralGuard, PriceProviderMock__factory } from "../../../typechain";
 import { fixtureLiquidation } from "../fixture";
+import { addSwappers } from "./utils";
 
 timedDescribe("Feature: multicollateral bucket liquidated", () => {
   let mocFunctions = new Array<any>(3);
@@ -64,17 +59,9 @@ timedDescribe("Feature: multicollateral bucket liquidated", () => {
       await mocMultiCollateralGuard.execute(alice);
       const [signer] = await ethers.getSigners();
 
-      const mocSwapperV3 = MocSwapperV3__factory.connect(
-        await mocMultiCollateralGuard.mocSwappers(
-          buckets[0].mocImpl.target.toString(),
-          buckets[1].mocImpl.target.toString(),
-        ),
-        signer,
-      );
+      const { coinbaseRC20Wrapper, mocSwapperV3 } = await addSwappers(mocMultiCollateralGuard, buckets);
 
       // set price and add liquidity to the swap router
-      const coinbaseRC20Wrapper = IWrapper__factory.connect(await mocSwapperV3.coinbaseWrapper(), signer);
-
       const swapRouter = V3SwapRouterMock__factory.connect(await mocSwapperV3.swapRouter(), signer);
       await coinbaseRC20Wrapper.deposit({ value: pEth(20000) });
       await coinbaseRC20Wrapper.transfer(swapRouter.target.toString(), pEth(20000));
@@ -160,7 +147,6 @@ timedDescribe("Feature: multicollateral bucket liquidated", () => {
                 mocCore0,
                 {
                   acCoinbasePriceProvider: mocCore0,
-                  maxACtoSwapProvider: mocCore0,
                   rtcThrld: 0,
                   microLiquidationThrld: 0,
                   penaltyRate: 0,

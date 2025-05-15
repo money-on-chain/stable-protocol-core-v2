@@ -44,7 +44,6 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
       await mocMultiCollateralGuard.setLiquidationExecCost(0);
       await mocMultiCollateralGuard.editBucket(mocImpl.target.toString(), {
         acCoinbasePriceProvider: CONSTANTS.ZERO_ADDRESS,
-        maxACtoSwapProvider: CONSTANTS.ZERO_ADDRESS,
         rtcThrld: 0n,
         microLiquidationThrld: 0n,
         penaltyRate: 0n,
@@ -85,7 +84,6 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
           await priceProviders[1].poke(pEth(0.3));
           await mocMultiCollateralGuard.editBucket(mocImpl.target.toString(), {
             acCoinbasePriceProvider: CONSTANTS.ZERO_ADDRESS,
-            maxACtoSwapProvider: CONSTANTS.ZERO_ADDRESS,
             rtcThrld: 0n,
             microLiquidationThrld: pEth(1.8),
             penaltyRate: 0n,

@@ -34,7 +34,6 @@ contract AddBucketChangerTemplate is IChangeContract, MocHelper {
      * @param bucket_ Address of the bucket to be added
      * @param bucketParams_ params of bucket to add:
      *      acCoinbasePriceProvider bucket AC to coinbase price provider
-     *      maxACtoSwapProvider peek the max amount of AC that can be rebalanced on a single operation
      *      rtcThrld target coverage to reach during a micro liquidation [PREC]
      *      microLiquidationThrld threshold to trigger the micro liquidation [PREC]
      *      penaltyRate additional pct of AC sent to the target bucket during a micro liquidation [PREC]

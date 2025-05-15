@@ -2,6 +2,8 @@
 pragma solidity 0.8.24;
 
 interface IMocSwapper {
+    error MissingProviderData(address dataProviderAddress_);
+
     /**
      * @notice wrap coinbase and swap it for another RC20
      * @param tokenOut_ RC20 token to receive
@@ -31,4 +33,16 @@ interface IMocSwapper {
         uint256 amountOutMin_,
         address recipient_
     ) external returns (uint256 amountOut);
+
+    /**
+     * @notice get the safe maximum amount of tokens to swap
+     * @dev this function is used to prevent critical losses by a pool liquidity manipulation
+     * @param tokenIn_ token to send
+     * @param tokenOut_ token to receive
+     * @return maxAmountToSwap maximum amount of tokens to swap
+     */
+    function getSafeMaxAmountToSwap(
+        address tokenIn_,
+        address tokenOut_
+    ) external view returns (uint256 maxAmountToSwap);
 }
