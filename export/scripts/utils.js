@@ -236,7 +236,6 @@ const deployCARC20 = async (hre, mocCARC20Variant, ctVariant, extraInitParams = 
     await (0, exports.waitForTxConfirmation)(mocQueue.registerBucket(mocCARC20.address));
     const mocMultiCollateralGuard = await hardhat_1.ethers.getContractAt("MocMultiCollateralGuard", deployedMocMultiCollateralGuard.address, signer);
     let acCoinbasePriceProviderAddress = liquidationParams.acCoinbasePriceProviderAddress;
-    let maxACtoSwapProviderAddress = liquidationParams.maxACtoSwapProviderAddress;
     // for tests we deploy a AC coinbase and max AC to swap mocked providers
     if (hre.network.tags.testing) {
         const deploy = async (artifact, contract, args) => {
@@ -252,13 +251,9 @@ const deployCARC20 = async (hre, mocCARC20Variant, ctVariant, extraInitParams = 
         acCoinbasePriceProviderAddress = await deploy("ACCoinbasePriceProviderMock", "PriceProviderMock", [
             hardhat_1.ethers.parseEther("1"),
         ]);
-        maxACtoSwapProviderAddress = await deploy("MaxACtoSwapProviderMock", "DataProviderMock", [
-            hardhat_1.ethers.parseEther("10000"), // 10k
-        ]);
     }
     await (0, exports.waitForTxConfirmation)(mocMultiCollateralGuard.addBucket(mocCARC20.address, {
         acCoinbasePriceProvider: acCoinbasePriceProviderAddress,
-        maxACtoSwapProvider: maxACtoSwapProviderAddress,
         rtcThrld: liquidationParams.rtcThrld,
         microLiquidationThrld: liquidationParams.microLiquidationThrld,
         penaltyRate: liquidationParams.penaltyRate,

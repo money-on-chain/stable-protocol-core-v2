@@ -82,7 +82,6 @@ export type DeployParameters = {
     };
     liquidationParams: {
         acCoinbasePriceProviderAddress: Address;
-        maxACtoSwapProviderAddress: Address;
         rtcThrld: bigint;
         microLiquidationThrld: bigint;
         penaltyRate: bigint;
