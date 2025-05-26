@@ -78,11 +78,9 @@ contract MocMultiCollateralGuard is MocRebalancer {
         for (uint256 i = 0; i < pACtpsTo_.length; i = unchecked_inc(i)) {
             address tpAddress = address(bucketTo_.tpTokens(i));
             (uint256 index, ) = baseBucket_.peggedTokenIndex(tpAddress);
-            // TODO: review if it is enough with AVG or we need the median
             // [PREC] = [PREC] * [PREC] / [PREC]
             nf += _divPrec(pACtpsTo_[i], pACtpsBaseBucket_[index]);
         }
-        // TODO: review, if bucket doesn't have any TP this will revert because division by zero
         // [PREC] = [PREC] / [N]
         nf /= pACtpsTo_.length;
         return nf;
@@ -156,7 +154,6 @@ contract MocMultiCollateralGuard is MocRebalancer {
     ) internal view returns (uint256 combinedCglb) {
         uint256 num;
         uint256 den;
-        // TODO: in an bulk execution scenario, only one bucket at a time would change. Optimize caching values
         for (uint256 j = 0; j < buckets_.length; j = unchecked_inc(j)) {
             MocOperations bucket = buckets_[j];
             (uint256 bucketCglb, uint256 bucketLckAC) = bucket.calcCglbAndLckAC(bucketsPACtps_[j]);
@@ -231,7 +228,6 @@ contract MocMultiCollateralGuard is MocRebalancer {
         uint256 localTCAvailableToRedeem;
         int256 lckACemaAdjustedSigned;
         uint256 pTCacNormalized;
-        // TODO: in an bulk execution scenario, only one bucket at a time would change. Optimize caching values
         for (uint256 j = 0; j < buckets_.length; j = unchecked_inc(j)) {
             MocOperations currBucket = buckets_[j];
             // [PREC]² = [PREC] * [PREC]
@@ -269,7 +265,6 @@ contract MocMultiCollateralGuard is MocRebalancer {
     ) internal view returns (uint256 realTPAvailableToMint) {
         int256 localTPAvailableToMintSigned;
         int256 realTPAvailableToMintSigned;
-        // TODO: in an bulk execution scenario, only one bucket at a time would change. Optimize caching values
         for (uint256 j = 0; j < buckets_.length; j = unchecked_inc(j)) {
             MocOperations currBucket = buckets_[j];
             if (currBucket != bucket_) {

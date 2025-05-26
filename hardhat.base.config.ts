@@ -120,7 +120,6 @@ const baseDeployParams = {
     tcInterestCollectorAddress: "0x27a00Af444928D689DDec7B4D17c0E4a8c9d407F",
     maxAbsoluteOpProviderAddress: "0x26A00AF444928d689ddec7b4d17c0E4A8C9D4061",
     maxOpDiffProviderAddress: "0x26A00AF444928d689ddec7b4d17c0E4A8C9D4061",
-    coinbaseFailedTransferFallback: "0x28A00Af444928D689DDeC7B4d17c0E4a8C9D407f",
   },
   queueParams: {
     minOperWaitingBlk: 1n,
@@ -145,7 +144,6 @@ const baseDeployParams = {
   },
   liquidationParams: {
     acCoinbasePriceProviderAddress: "",
-    maxACtoSwapProviderAddress: "",
     rtcThrld: (PCT_BASE * 18n) / 10n, // 1.8
     microLiquidationThrld: (PCT_BASE * 13n) / 10n, // 1.3
     penaltyRate: (PCT_BASE * 7n) / 1000n, // 0.7%

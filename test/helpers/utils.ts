@@ -64,7 +64,7 @@ export function mocInitialize(
   mocCoreExpansion: Address,
   mocVendors: Address,
   mocQueue: Address,
-  extraArgs: { acTokenAddress?: Address; transferMaxGas?: BigNumberish; coinbaseFailedTransferFallback?: Address },
+  extraArgs: { acTokenAddress?: Address; transferMaxGas?: BigNumberish },
 ) {
   return ({
     mocGovernorAddress = mocAddresses.governorAddress,
@@ -785,3 +785,9 @@ export type MoCFunctions = {
   executeQueue: Function;
   execWrap: Function;
 };
+
+export enum FailType {
+  notFail,
+  failWithFalse,
+  failWithRevert,
+}

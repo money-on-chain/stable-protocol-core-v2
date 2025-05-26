@@ -17,7 +17,7 @@ import {
   MocCACoinbase__factory,
   MocRC20__factory,
 } from "../../typechain";
-import { CONSTANTS, deployAndAddPeggedTokens, deployBucket, pEth, tpParams } from "../helpers/utils";
+import { CONSTANTS, deployAndAddPeggedTokens, deployBucket, pEth, time, tpParams } from "../helpers/utils";
 
 export const fixtureDeployedMulticollateral = async (
   amountPegTokens: number,
@@ -84,16 +84,6 @@ export const fixtureDeployedMulticollateral = async (
   const mocVendors: MocVendors = MocVendors__factory.connect(await mocCARC20.mocVendors(), signer);
   const feeToken = ERC20Mock__factory.connect(await mocCARC20.feeToken(), signer);
   const feeTokenPriceProvider = PriceProviderMock__factory.connect(await mocCARC20.feeTokenPriceProvider(), signer);
-  const coinbaseRC20WrapperAddress = (
-    await (await ethers.getContractFactory("WrapperMock")).deploy()
-  ).target.toString();
-  const v3SwapRouterAddress = (await (await ethers.getContractFactory("V3SwapRouterMock")).deploy()).target.toString();
-  const mocSwapperV3Address = (
-    await (
-      await ethers.getContractFactory("MocSwapperV3")
-    ).deploy(v3SwapRouterAddress, coinbaseRC20WrapperAddress, CONSTANTS.SWAP_FEE)
-  ).target.toString();
-
   const acToken = ERC20Mock__factory.connect(await mocCARC20.acToken(), signer);
   // Fill users accounts with balance so that they can operate
   await Promise.all([deployer, alice, bob, charlie].map(address => acToken.mint(address, pEth(1000000000000))));
@@ -132,13 +122,12 @@ export const fixtureDeployedMulticollateral = async (
   // use same liquidation params for all the buckets
   const liqParams = {
     acCoinbasePriceProvider: await mocMultiCollateralGuard.acCoinbasePriceProvider(mocCARC20.target.toString()),
-    maxACtoSwapProvider: await mocMultiCollateralGuard.maxACtoSwapProvider(mocCARC20.target.toString()),
     rtcThrld: await mocMultiCollateralGuard.rtcThrld(mocCARC20.target.toString()),
     microLiquidationThrld: await mocMultiCollateralGuard.microLiquidationThrld(mocCARC20.target.toString()),
     penaltyRate: await mocMultiCollateralGuard.penaltyRate(mocCARC20.target.toString()),
   };
 
-  const mocSwappers = [mocSwapperV3Address];
+  const mocSwappers = [CONSTANTS.ZERO_ADDRESS]; // simplify deployment, mocSwappers are correctly set in rebalance tests
   // add MoC Coinbase bucket to the MultiCollateralGuard
   await mocMultiCollateralGuard.addBucket(mocCACoinbase.target.toString(), liqParams, mocSwappers);
   // Assign RRC20 mocMultiCollateralGuard to coinbase bucket, as by default, deployment uses it's own
@@ -176,14 +165,15 @@ export const fixtureDeployedMulticollateral = async (
       mocCollateralToken: tcToken,
     });
 
-    // same mocSwapper for each existent bucket
-    mocSwappers.push(mocSwapperV3Address),
-      // add new MoC bucket to the MultiCollateralGuard
-      await mocMultiCollateralGuard.addBucket(mocCARC20.target.toString(), liqParams, mocSwappers);
+    // simplify deployment, mocSwappers are correctly set in rebalance tests
+    mocSwappers.push(CONSTANTS.ZERO_ADDRESS);
+    // add new MoC bucket to the MultiCollateralGuard
+    await mocMultiCollateralGuard.addBucket(mocCARC20.target.toString(), liqParams, mocSwappers);
   }
 
   // initialize vendor with 10% markup
-  await mocVendors.connect(await ethers.getSigner(vendor)).setMarkup(pEth(0.1));
+  await mocVendors.setVendorMarkup(vendor, pEth(0.1));
+  await time.increase(await mocVendors.COOLDOWN());
 
   return {
     mocBucketContracts,
@@ -234,6 +224,10 @@ export function fixtureLiquidation() {
 
 export function fixtureFork() {
   return fixtureDeployedMulticollateral(1);
+}
+
+export function fixtureFork2() {
+  return fixtureDeployedMulticollateral(1, undefined, 1);
 }
 
 const bucket1TPsToAddCase2 = [

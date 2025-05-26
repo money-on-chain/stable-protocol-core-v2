@@ -106,8 +106,6 @@ export type DeployParameters = {
     maxAbsoluteOpProviderAddress: Address;
     // max operation difference provider address
     maxOpDiffProviderAddress: Address;
-    // address who receives the funds when the coinbase unlock fails(only for coinbase flavor)
-    coinbaseFailedTransferFallback?: Address;
   };
   queueParams: {
     // min amount of blocks the Operation should wait in the Queue before execution
@@ -144,8 +142,6 @@ export type DeployParameters = {
   liquidationParams: {
     // bucket AC to coinbase price provider
     acCoinbasePriceProviderAddress: Address;
-    // peek the max amount of AC that can be rebalanced on a single operation
-    maxACtoSwapProviderAddress: Address;
     // target coverage to reach during a micro liquidation [PREC]
     rtcThrld: bigint;
     // thrld_ to trigger the micro liquidation [PREC]

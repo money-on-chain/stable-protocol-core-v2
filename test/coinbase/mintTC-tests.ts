@@ -100,12 +100,14 @@ timedDescribe("Feature: MocCoinbase mint TC", function () {
           it("THEN Operations fails with Unhandled Error as non payable contract cannot receive the surplus AC", async () => {
             await expect(execTx).to.emit(mocQueue, "UnhandledError").withArgs(operId, ERROR_SELECTOR.TRANSFER_FAILED);
           });
-          it("THEN AC cannot be returned", async () => {
-            assertPrec(prevACBalance, await mocFunctions.assetBalanceOf(deployer));
+          it("THEN ACUnlockFailed event is emitted", async function () {
+            await expect(execTx).to.emit(mocQueue, "ACUnlockFailed").withArgs(operId, nonPayable, qACSent);
           });
-          it("THEN AC is sent to the failedTransferFallback address", async () => {
-            const failedTransferFallback = await mocImpl.coinbaseFailedTransferFallback();
-            assertPrec(qACSent, await mocFunctions.assetBalanceOf(failedTransferFallback));
+          it("THEN AC is locked on mocCore and tracked on mocQueue", async () => {
+            assertPrec(prevACBalance, await mocFunctions.assetBalanceOf(deployer));
+            assertPrec(await mocQueue.senderLockedFunds(nonPayable), qACSent);
+            assertPrec(await mocQueue.totalLockedFunds(), qACSent);
+            assertPrec(await mocImpl.qACLockedInPending(), qACSent);
           });
         });
       });

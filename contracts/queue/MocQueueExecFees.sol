@@ -137,6 +137,12 @@ abstract contract MocQueueExecFees is MocUpgradable {
     ) external view returns (uint256 qACmax, uint256 currentExecFee) {
         currentExecFee = getExecFee(operType_);
         if (qACTotal_ < currentExecFee) revert WrongExecutionFee(currentExecFee);
+        // for redeem operations, the coinbase overpaid is not used, so we need to revert if it is too high
+        if (operType_ == OperType.redeemTC || operType_ == OperType.redeemTP || operType_ == OperType.redeemTCandTP) {
+            // If the value sent is 10x higher than network required, we assumed user error
+            if (qACTotal_ > currentExecFee * 10) revert WrongExecutionFee(currentExecFee);
+            return (0, qACTotal_);
+        }
         qACmax = qACTotal_ - currentExecFee;
     }
 

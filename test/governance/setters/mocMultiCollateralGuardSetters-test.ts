@@ -20,7 +20,6 @@ describe("Feature: Verify all MocMultiCollateralGuard config settings are protec
     const baseBucket = await mocMultiCollateralGuard.buckets(0);
     liqParams = {
       acCoinbasePriceProvider: await mocMultiCollateralGuard.acCoinbasePriceProvider(baseBucket),
-      maxACtoSwapProvider: await mocMultiCollateralGuard.maxACtoSwapProvider(baseBucket),
       rtcThrld: await mocMultiCollateralGuard.rtcThrld(baseBucket),
       microLiquidationThrld: await mocMultiCollateralGuard.microLiquidationThrld(baseBucket),
       penaltyRate: await mocMultiCollateralGuard.penaltyRate(baseBucket),

@@ -6,7 +6,17 @@ import { MocCACoinbase, MocMultiCollateralGuard, MocQueue, MocRC20, NonPayableMo
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { redeemTPBehavior } from "../behaviors/redeemTP.behavior";
 import { redeemTPQueueBehavior } from "../behaviors/queue/redeemTPQueue.behavior";
-import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, timedDescribe, tpParams, noVendor } from "../helpers/utils";
+import {
+  Balance,
+  ERROR_SELECTOR,
+  OperId,
+  OperType,
+  pEth,
+  timedDescribe,
+  tpParams,
+  noVendor,
+  ERRORS,
+} from "../helpers/utils";
 import { assertPrec } from "../helpers/assertHelper";
 import { fixtureDeployedMocCoinbase } from "./fixture";
 
@@ -42,6 +52,18 @@ timedDescribe("Feature: MocCoinbase redeem TP", function () {
       } = this.mocContracts);
     });
     redeemTPQueueBehavior();
+
+    describe("WHEN an user tries to register an operation, sending far more execution fees than expected", function () {
+      it("THEN Tx fails with wrong execution fee", async function () {
+        const queueTx = mocFunctions.redeemTP({
+          from: deployer,
+          qTP: 10,
+          execute: false,
+          netParams: { value: 5e10 },
+        });
+        await expect(queueTx).to.be.revertedWithCustomError(mocQueue, ERRORS.WRONG_EXEC_FEES);
+      });
+    });
 
     describe("AND a non payable contract", () => {
       let nonPayable: NonPayableMock;

@@ -5,21 +5,52 @@ import { Address } from "hardhat-deploy/types";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
 import { redeemTCandTPBehavior } from "../behaviors/redeemTCandTP.behavior";
 import { redeemTCandTPQueueBehavior } from "../behaviors/queue/redeemTCandTPQueue.behavior";
-import { Balance, ERROR_SELECTOR, OperId, OperType, pEth, timedDescribe, tpParams, noVendor } from "../helpers/utils";
+import {
+  Balance,
+  ERROR_SELECTOR,
+  OperId,
+  OperType,
+  pEth,
+  timedDescribe,
+  tpParams,
+  noVendor,
+  loadFixture,
+  ERRORS,
+} from "../helpers/utils";
 import { MocCACoinbase, MocMultiCollateralGuard, MocQueue, MocRC20, NonPayableMock } from "../../typechain";
 import { assertPrec } from "../helpers/assertHelper";
 import { fixtureDeployedMocCoinbase } from "./fixture";
 
 timedDescribe("Feature: MocCoinbase redeem TC and TP", function () {
+  let mocFunctions: any;
+  let mocQueue: MocQueue;
+  let deployer: Address;
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock", function () {
     async function setup() {
+      ({ deployer } = await getNamedAccounts());
       const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, "MocQueueMock");
       const mocContracts = await fixtureDeploy();
-      const mocFunctions = await mocFunctionsCoinbase(mocContracts);
+      mocFunctions = await mocFunctionsCoinbase(mocContracts);
+      ({ mocQueue } = mocContracts);
       return { mocContracts, mocFunctions };
     }
     redeemTCandTPBehavior(setup);
+
+    describe("WHEN an user tries to register an operation, sending far more execution fees than expected", function () {
+      it("THEN Tx fails with wrong execution fee", async function () {
+        await loadFixture(setup);
+        const queueTx = mocFunctions.redeemTCandTP({
+          from: deployer,
+          qTC: 10,
+          qTP: 10,
+          execute: false,
+          netParams: { value: 5e10 },
+        });
+        await expect(queueTx).to.be.revertedWithCustomError(mocQueue, ERRORS.WRONG_EXEC_FEES);
+      });
+    });
   });
+
   describe("GIVEN a MocCoinbase implementation deployed behind MocQueue", function () {
     let mocImpl: MocCACoinbase;
     let mocCollateralToken: MocRC20;

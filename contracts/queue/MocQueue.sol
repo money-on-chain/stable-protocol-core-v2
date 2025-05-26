@@ -33,6 +33,7 @@ contract MocQueue is MocQueueExecFees {
     // ------- Events -------
     event OperationError(uint256 operId_, bytes4 errorCode_, string msg_);
     event UnhandledError(uint256 operId_, bytes reason_);
+    event ACUnlockFailed(uint256 operId_, address indexed sender_, uint256 qAC_);
 
     event OperationQueued(address indexed bucket_, uint256 operId_, OperType operType_);
     event OperationExecuted(address indexed executor, uint256 indexed operId_);
@@ -191,6 +192,10 @@ contract MocQueue is MocQueueExecFees {
     // max amount of blocks the Operation should wait in the Queue. Even if there is no price update
     // it can be executed after this amount of blocks
     uint256 public maxOperWaitingBlk;
+    // track sender's locked funds on the bucket when they cannot be recovered after a failed operation
+    mapping(address sender => uint256 lockedFunds) public senderLockedFunds;
+    // total locked funds on the bucket when they cannot be recovered after a failed operation
+    uint256 public totalLockedFunds;
 
     // ------- Modifiers -------
     /// @notice functions with this modifier can be called only by MocMultiCollateralGuard contract
@@ -488,6 +493,27 @@ contract MocQueue is MocQueueExecFees {
     }
 
     /**
+     * @notice unlocks AC in pending, handling any error
+     * @dev AC transfers may fail in rare edge cases, including:
+     *      1. For coinbase: if the sender is a contract without fallback function
+     *      2. For RC20: if the token is paused or the sender is blacklisted
+     *  To avoid blocking the execution of the queue, these errors are caught and handled.
+     *  In such cases, the funds remain locked in the bucket and can later be addressed
+     *  by governance depending on the specific situation.
+     * @param bucket_ bucket that is intended to operate
+     * @param operId_ operation id
+     * @param sender_ sender that is intended to unlock
+     * @param qAC_ amount of AC to unlock
+     */
+    function _unlockACInPending(MocOperations bucket_, uint256 operId_, address sender_, uint256 qAC_) internal {
+        try bucket_.unlockACInPending(sender_, qAC_) {} catch {
+            emit ACUnlockFailed(operId_, sender_, qAC_);
+            senderLockedFunds[sender_] += qAC_;
+            totalLockedFunds += qAC_;
+        }
+    }
+
+    /**
      * @notice Executes mint TC handling any error
      * @param bucket_ bucket that is intended to operate
      * @param operId_ operation id
@@ -508,7 +534,7 @@ contract MocQueue is MocQueueExecFees {
             } else emit UnhandledError(operId_, returnData);
 
             // On a failed Operation, we unlock user funds
-            bucket_.unlockACInPending(params.sender, params.qACmax);
+            _unlockACInPending(bucket_, operId_, params.sender, params.qACmax);
         }
     }
 
@@ -563,7 +589,8 @@ contract MocQueue is MocQueueExecFees {
                 emit OperationError(operId_, errorSelector, LOW_COVERAGE);
             } else emit UnhandledError(operId_, returnData);
 
-            bucket_.unlockACInPending(params.sender, params.qACmax);
+            // On a failed Operation, we unlock user funds
+            _unlockACInPending(bucket_, operId_, params.sender, params.qACmax);
         }
     }
 
@@ -622,7 +649,7 @@ contract MocQueue is MocQueueExecFees {
             } else emit UnhandledError(operId_, returnData);
 
             // On a failed Operation, we unlock user funds
-            bucket_.unlockACInPending(params.sender, params.qACmax);
+            _unlockACInPending(bucket_, operId_, params.sender, params.qACmax);
         }
     }
 
@@ -696,7 +723,7 @@ contract MocQueue is MocQueueExecFees {
 
             // On a failed Operation, we unlock user funds
             bucket_.unlockTCInPending(params.sender, params.qTC);
-            bucket_.unlockACInPending(params.sender, params.qACmax);
+            _unlockACInPending(bucket_, operId_, params.sender, params.qACmax);
         }
     }
 
@@ -731,7 +758,7 @@ contract MocQueue is MocQueueExecFees {
 
             // On a failed Operation, we unlock user funds
             bucket_.unlockTPInPending(params.sender, IERC20Upgradeable(params.tp), params.qTP);
-            bucket_.unlockACInPending(params.sender, params.qACmax);
+            _unlockACInPending(bucket_, operId_, params.sender, params.qACmax);
         }
     }
 
@@ -766,7 +793,7 @@ contract MocQueue is MocQueueExecFees {
 
             // On a failed Operation, we unlock user funds
             bucket_.unlockTPInPending(params.sender, IERC20Upgradeable(params.tpFrom), params.qTP);
-            bucket_.unlockACInPending(params.sender, params.qACmax);
+            _unlockACInPending(bucket_, operId_, params.sender, params.qACmax);
         }
     }
 

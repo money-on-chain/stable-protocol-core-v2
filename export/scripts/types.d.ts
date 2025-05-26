@@ -58,7 +58,6 @@ export type DeployParameters = {
         tcInterestCollectorAddress: Address;
         maxAbsoluteOpProviderAddress: Address;
         maxOpDiffProviderAddress: Address;
-        coinbaseFailedTransferFallback?: Address;
     };
     queueParams: {
         minOperWaitingBlk: bigint;
@@ -83,7 +82,6 @@ export type DeployParameters = {
     };
     liquidationParams: {
         acCoinbasePriceProviderAddress: Address;
-        maxACtoSwapProviderAddress: Address;
         rtcThrld: bigint;
         microLiquidationThrld: bigint;
         penaltyRate: bigint;

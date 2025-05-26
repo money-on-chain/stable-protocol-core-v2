@@ -18,7 +18,7 @@ import {
   MocMultiCollateralGuard,
   MocMultiCollateralGuard__factory,
 } from "../../typechain";
-import { deployAndAddPeggedTokens, pEth, deployMocQueue } from "../helpers/utils";
+import { deployAndAddPeggedTokens, pEth, deployMocQueue, time } from "../helpers/utils";
 
 export type MoCCoinbaseContracts = {
   mocImpl: MocCACoinbase;
@@ -87,7 +87,8 @@ export const fixtureDeployedMocCoinbase = memoizee(
         mocQueue = MocQueue__factory.connect(await mocImpl.mocQueue(), signer);
       }
 
-      await mocVendors.connect(await ethers.getSigner(vendor)).setMarkup(pEth(0.1));
+      await mocVendors.setVendorMarkup(vendor, pEth(0.1));
+      await time.increase(await mocVendors.COOLDOWN());
 
       return {
         mocImpl,

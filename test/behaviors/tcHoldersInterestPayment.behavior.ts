@@ -98,6 +98,14 @@ const tcHoldersInterestPaymentBehavior = function () {
           });
         });
       });
+      describe("WHEN TC interest rate is updated with a value grater than 1%", function () {
+        it("THEN tx fails by invalidValue", async function () {
+          await expect(mocImpl.setTCInterestRate(pEth(0.011))).to.be.revertedWithCustomError(
+            mocImpl,
+            ERRORS.INVALID_VALUE,
+          );
+        });
+      });
       describe("AND TC interest payment is disabled setting tcInterestRate in 0", function () {
         before(async function () {
           await mocImpl.setTCInterestRate(0);

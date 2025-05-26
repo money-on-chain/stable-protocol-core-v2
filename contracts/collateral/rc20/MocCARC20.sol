@@ -11,6 +11,8 @@ import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 /**
  * @title MocCARC20: Moc Collateral Asset RC20
  * @notice Moc protocol implementation using a RC20 as Collateral Asset.
+ * @dev WARNING: Fee-on-transfer tokens are NOT supported as collateral.
+ *  Using them may result in incorrect accounting or loss of funds, ensure that AC token has standard ERC20 behaviors.
  */
 contract MocCARC20 is MocOperations {
     // ------- Structs -------
@@ -79,16 +81,6 @@ contract MocCARC20 is MocOperations {
         if (amount_ > 0) {
             SafeERC20.safeTransfer(_acToken, to_, amount_);
         }
-    }
-
-    /**
-     * @inheritdoc MocOperations
-     */
-    function unlockACInPending(address owner_, uint256 qACToUnlock_) external override onlyMocQueue {
-        unchecked {
-            qACLockedInPending -= qACToUnlock_;
-        }
-        acTransfer(owner_, qACToUnlock_);
     }
 
     /**

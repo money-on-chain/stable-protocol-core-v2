@@ -1,10 +1,19 @@
 import { getNamedAccounts, ethers, network } from "hardhat";
 import { Address } from "hardhat-deploy/types";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
+import { expect } from "chai";
 import { mocFunctionsRC20 } from "../../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
-import { Balance, CONSTANTS, pEth, timedDescribe } from "../../helpers/utils";
-import { DataProviderMock__factory, ERC20__factory, MocMultiCollateralGuard } from "../../../typechain";
+import { Balance, CONSTANTS, ERRORS, pEth, timedDescribe } from "../../helpers/utils";
+import {
+  ERC20__factory,
+  GovernorMock,
+  GovernorMock__factory,
+  MocMultiCollateralGuard,
+  MocSwapperV3__factory,
+  MocSwapperV4,
+  MocSwapperV4__factory,
+} from "../../../typechain";
 import { fixtureFork } from "../../multicollateral/fixture";
 import { assertPrec } from "../../helpers/assertHelper";
 const helpers = require("@nomicfoundation/hardhat-network-helpers");
@@ -17,9 +26,11 @@ timedDescribe("Feature: MocSwappersV3 & V4 with uniswap - arbitrum fork", functi
   let mocCore1: Address;
   let tp: Address;
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
+  let governorMock: GovernorMock;
   let deployer: Address;
   let mocSwapperV3Address: Address;
   let mocSwapperV4Address: Address;
+  let mocSwapperV4: MocSwapperV4;
   const holderAddress = "0x2d070ed1321871841245D8EE5B84bD2712644322"; // https://arbiscan.io/address/0x2d070ed1321871841245D8EE5B84bD2712644322
   const WETH = "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1"; // https://arbiscan.io/address/0x82aF49447D8a07e3bd95BD0d56f35241523fBab1
   const DAI = "0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1"; // https://arbiscan.io/address/0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1
@@ -27,6 +38,7 @@ timedDescribe("Feature: MocSwappersV3 & V4 with uniswap - arbitrum fork", functi
   const universalRouter = "0xa51afafe0263b40edaef0df8781ea9aa03e381a3"; // https://arbiscan.io/address/0xa51afafe0263b40edaef0df8781ea9aa03e381a3
   const permit2 = "0x000000000022D473030F116dDEE9F6B43aC78BA3"; // https://arbiscan.io/address/0x000000000022D473030F116dDEE9F6B43aC78BA3
   const hooks = CONSTANTS.ZERO_ADDRESS;
+  const ETH = CONSTANTS.ZERO_ADDRESS;
   const fee = 3000;
   const tickSpacing = 60;
 
@@ -52,6 +64,7 @@ timedDescribe("Feature: MocSwappersV3 & V4 with uniswap - arbitrum fork", functi
       ]);
 
       buckets[0].collateralAsset = ERC20__factory.connect(await buckets[0].mocImpl.acToken(), signer);
+      governorMock = GovernorMock__factory.connect(await buckets[0].mocImpl.governor(), signer);
 
       mocFunctions[0] = await mocFunctionsRC20({ ...buckets[0], ...mocContracts });
       mocFunctions[1] = await mocFunctionsCoinbase({ ...buckets[1], ...mocContracts });
@@ -76,24 +89,29 @@ timedDescribe("Feature: MocSwappersV3 & V4 with uniswap - arbitrum fork", functi
       await mocMultiCollateralGuard.execute(deployer);
 
       // only swap 1 AC to don't empty the pool and get wrong conversions
-      // bucket 0 maxACtoSwapProvider
-      let maxACtoSwapProviderAddress = await mocMultiCollateralGuard.maxACtoSwapProvider(mocCore0);
-      let maxACtoSwapProvider = DataProviderMock__factory.connect(maxACtoSwapProviderAddress, signer);
-      await maxACtoSwapProvider.poke(pEth(1));
+      const dataProviderMockFactory = await ethers.getContractFactory("DataProviderMock");
+      const providerSwappingETHtoDAI = (await dataProviderMockFactory.deploy(pEth(1))).target.toString();
+      const providerSwappingDAItoETH = (await dataProviderMockFactory.deploy(pEth(1))).target.toString();
 
-      // bucket 1 maxACtoSwapProvider
-      maxACtoSwapProviderAddress = await mocMultiCollateralGuard.maxACtoSwapProvider(mocCore1);
-      maxACtoSwapProvider = DataProviderMock__factory.connect(maxACtoSwapProviderAddress, signer);
-      await maxACtoSwapProvider.poke(pEth(1));
-
+      const erc1967ProxyFactory = await ethers.getContractFactory("ERC1967Proxy");
       // deploy MocSwapperV3
       const mocSwapperV3Factory = await ethers.getContractFactory("MocSwapperV3");
-      mocSwapperV3Address = (await mocSwapperV3Factory.deploy(swapRouterV2, WETH, fee)).target.toString();
+      const mocSwapperV3Impl = await mocSwapperV3Factory.deploy();
+      let erc1967Proxy = await erc1967ProxyFactory.deploy(mocSwapperV3Impl.target, "0x");
+      const mocSwapperV3 = MocSwapperV3__factory.connect(erc1967Proxy.target.toString(), signer);
+      await mocSwapperV3.initialize(governorMock.target, await buckets[0].mocImpl.pauser(), swapRouterV2, WETH);
+      await mocSwapperV3.setPool(ETH, DAI, fee, providerSwappingETHtoDAI);
+      await mocSwapperV3.setPool(DAI, ETH, fee, providerSwappingDAItoETH);
+      mocSwapperV3Address = mocSwapperV3.target.toString();
       // deploy MocSwapperV4
       const mocSwapperV4Factory = await ethers.getContractFactory("MocSwapperV4");
-      mocSwapperV4Address = (
-        await mocSwapperV4Factory.deploy(universalRouter, permit2, fee, tickSpacing, hooks)
-      ).target.toString();
+      const mocSwapperV4Impl = await mocSwapperV4Factory.deploy();
+      erc1967Proxy = await erc1967ProxyFactory.deploy(mocSwapperV4Impl.target, "0x");
+      mocSwapperV4 = MocSwapperV4__factory.connect(erc1967Proxy.target.toString(), signer);
+      await mocSwapperV4.initialize(governorMock.target, await buckets[0].mocImpl.pauser(), universalRouter, permit2);
+      await mocSwapperV4.setPool(ETH, DAI, fee, tickSpacing, hooks, providerSwappingETHtoDAI);
+      await mocSwapperV4.setPool(DAI, ETH, fee, tickSpacing, hooks, providerSwappingDAItoETH);
+      mocSwapperV4Address = mocSwapperV4.target.toString();
     }
 
     describe("WHEN TP prices fall on bucket 0 making coverage go below the rebalance threshold", () => {
@@ -101,6 +119,7 @@ timedDescribe("Feature: MocSwappersV3 & V4 with uniswap - arbitrum fork", functi
         before(async () => {
           await loadFixture(baseSetup);
           await buckets[0].priceProviders[tp].poke(pEth(0.11));
+          await buckets[1].priceProviders[tp].poke(pEth(1000000)); // increase price to do not revert by qACmin
           await mocMultiCollateralGuard.setMocSwapper(mocCore0, mocCore1, mocSwapperV3Address);
         });
         describe("AND micro liquidation is executed", () => {
@@ -120,7 +139,7 @@ timedDescribe("Feature: MocSwappersV3 & V4 with uniswap - arbitrum fork", functi
         before(async () => {
           await loadFixture(baseSetup);
           await buckets[0].priceProviders[tp].poke(pEth(0.11));
-
+          await buckets[1].priceProviders[tp].poke(pEth(1000000)); // increase price to do not revert by qACmin
           await mocMultiCollateralGuard.setMocSwapper(mocCore0, mocCore1, mocSwapperV4Address);
         });
         describe("AND micro liquidation is executed", () => {
@@ -142,7 +161,6 @@ timedDescribe("Feature: MocSwappersV3 & V4 with uniswap - arbitrum fork", functi
         before(async () => {
           await loadFixture(baseSetup);
           await buckets[1].priceProviders[tp].poke(pEth(0.11));
-
           await mocMultiCollateralGuard.setMocSwapper(mocCore0, mocCore1, mocSwapperV3Address);
         });
         describe("AND micro liquidation is executed", () => {
@@ -162,7 +180,6 @@ timedDescribe("Feature: MocSwappersV3 & V4 with uniswap - arbitrum fork", functi
         before(async () => {
           await loadFixture(baseSetup);
           await buckets[1].priceProviders[tp].poke(pEth(0.11));
-
           await mocMultiCollateralGuard.setMocSwapper(mocCore0, mocCore1, mocSwapperV4Address);
         });
         describe("AND micro liquidation is executed", () => {
@@ -177,6 +194,16 @@ timedDescribe("Feature: MocSwappersV3 & V4 with uniswap - arbitrum fork", functi
             assertPrec((ethSwapped * BigInt(1e18)) / daiSwapped, "0.000921068728525374");
           });
         });
+      });
+    });
+    describe("WHEN a not authorized changer tries to set a pool", () => {
+      it("THEN tx reverts", async () => {
+        await loadFixture(baseSetup);
+        await governorMock.setIsAuthorized(false);
+        await expect(mocSwapperV4.setPool(ETH, DAI, fee, tickSpacing, hooks, DAI)).to.be.revertedWithCustomError(
+          mocSwapperV4,
+          ERRORS.NOT_AUTH_CHANGER,
+        );
       });
     });
     after(async () => {

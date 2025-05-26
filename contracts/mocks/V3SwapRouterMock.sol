@@ -7,6 +7,7 @@ import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.s
 
 contract V3SwapRouterMock {
     uint256 public price = 1 ether;
+    uint256 public lastAmountOutMinimum;
 
     function exactInputSingle(
         IV3SwapRouter.ExactInputSingleParams calldata params
@@ -14,8 +15,7 @@ contract V3SwapRouterMock {
         SafeERC20.safeTransferFrom(IERC20(params.tokenIn), msg.sender, address(this), params.amountIn);
 
         amountOut = (params.amountIn * price) / 10 ** 18;
-        // solhint-disable-next-line gas-custom-errors
-        require(amountOut >= params.amountOutMinimum, "AOM");
+        lastAmountOutMinimum = params.amountOutMinimum;
 
         SafeERC20.safeTransfer(IERC20(params.tokenOut), params.recipient, amountOut);
     }

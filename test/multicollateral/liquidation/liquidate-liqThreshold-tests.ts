@@ -7,14 +7,9 @@ import { assertPrec } from "../../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
 import { CONSTANTS, ERRORS, pEth, timedDescribe } from "../../helpers/utils";
-import {
-  IWrapper__factory,
-  MocMultiCollateralGuard,
-  PriceProviderMock__factory,
-  V3SwapRouterMock__factory,
-  MocSwapperV3__factory,
-} from "../../../typechain";
+import { MocMultiCollateralGuard, PriceProviderMock__factory, V3SwapRouterMock__factory } from "../../../typechain";
 import { fixtureLiquidation } from "../fixture";
+import { addSwappers } from "./utils";
 
 // bucket 1 and 2 are below the rtc threshold, so when bucket 0 starts the liquidation
 // the amount of tokens rebalanced are limited to their liquidation threshold.
@@ -68,16 +63,7 @@ timedDescribe("Feature: multicollateral liquidate using liquidation threshold", 
       await mocMultiCollateralGuard.execute(alice);
       const [signer] = await ethers.getSigners();
 
-      const mocSwapperV3 = MocSwapperV3__factory.connect(
-        await mocMultiCollateralGuard.mocSwappers(
-          buckets[0].mocImpl.target.toString(),
-          buckets[1].mocImpl.target.toString(),
-        ),
-        signer,
-      );
-
-      // set price and add liquidity to the swap router
-      const coinbaseRC20Wrapper = IWrapper__factory.connect(await mocSwapperV3.coinbaseWrapper(), signer);
+      const { coinbaseRC20Wrapper, mocSwapperV3 } = await addSwappers(mocMultiCollateralGuard, buckets);
 
       const swapRouter = V3SwapRouterMock__factory.connect(await mocSwapperV3.swapRouter(), signer);
       await coinbaseRC20Wrapper.deposit({ value: pEth(2000) });

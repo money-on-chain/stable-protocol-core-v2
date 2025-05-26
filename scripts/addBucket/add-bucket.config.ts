@@ -75,7 +75,6 @@ export const addBucketConfig: AddBucketParams = {
   },
   liquidationParams: {
     acCoinbasePriceProviderAddress: "",
-    maxACtoSwapProviderAddress: "",
     rtcThrld: (ONE * 18n) / 10n, // 1.8
     microLiquidationThrld: (ONE * 13n) / 10n, // 1.3
     penaltyRate: (ONE * 7n) / 1000n, // 0.7%

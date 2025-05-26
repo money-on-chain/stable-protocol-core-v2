@@ -23,7 +23,7 @@ const deployFunc = async (hre) => {
     const deployedMocMultiCollateralGuard = await deployments.getOrNull("MocMultiCollateralGuardCoinbaseProxy");
     if (!deployedMocMultiCollateralGuard)
         throw new Error("No MocMultiCollateralGuard deployed.");
-    let { pauserAddress, feeTokenAddress, feeTokenPriceProviderAddress, mocFeeFlowAddress, mocAppreciationBeneficiaryAddress, tcInterestCollectorAddress, maxAbsoluteOpProviderAddress, maxOpDiffProviderAddress, coinbaseFailedTransferFallback, } = mocAddresses;
+    let { pauserAddress, feeTokenAddress, feeTokenPriceProviderAddress, mocFeeFlowAddress, mocAppreciationBeneficiaryAddress, tcInterestCollectorAddress, maxAbsoluteOpProviderAddress, maxOpDiffProviderAddress, } = mocAddresses;
     const { governorAddress, interimGovernor } = await (0, utils_1.getGovernorAddresses)(hre);
     // for tests we deploy a FeeToken mock and its price provider
     if (hre.network.tags.testing) {
@@ -81,7 +81,6 @@ const deployFunc = async (hre) => {
                     mocVendors: deployedMocVendors.address,
                 },
                 transferMaxGas: coreParams.transferMaxGas,
-                coinbaseFailedTransferFallback,
             },
         ],
     });
@@ -105,7 +104,6 @@ const deployFunc = async (hre) => {
     await mocQueue.registerBucket(mocCACoinbase.address);
     const mocMultiCollateralGuard = await hardhat_1.ethers.getContractAt("MocMultiCollateralGuard", deployedMocMultiCollateralGuard.address, signer);
     let acCoinbasePriceProviderAddress = liquidationParams.acCoinbasePriceProviderAddress;
-    let maxACtoSwapProviderAddress = liquidationParams.maxACtoSwapProviderAddress;
     // for tests we deploy a AC coinbase and max AC to swap mocked providers
     if (hre.network.tags.testing) {
         const deploy = async (artifact, contract, args) => {
@@ -121,13 +119,9 @@ const deployFunc = async (hre) => {
         acCoinbasePriceProviderAddress = await deploy("ACCoinbasePriceProviderMock", "PriceProviderMock", [
             hardhat_1.ethers.parseEther("1"),
         ]);
-        maxACtoSwapProviderAddress = await deploy("MaxACtoSwapProviderMock", "DataProviderMock", [
-            hardhat_1.ethers.parseEther("10000"), // 10k
-        ]);
     }
     await (0, utils_1.waitForTxConfirmation)(mocMultiCollateralGuard.addBucket(mocCACoinbase.address, {
         acCoinbasePriceProvider: acCoinbasePriceProviderAddress,
-        maxACtoSwapProvider: maxACtoSwapProviderAddress,
         rtcThrld: liquidationParams.rtcThrld,
         microLiquidationThrld: liquidationParams.microLiquidationThrld,
         penaltyRate: liquidationParams.penaltyRate,
