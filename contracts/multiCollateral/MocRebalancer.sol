@@ -281,7 +281,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
      * @param originBucket_ origen bucket to rebalance
      * @param targetBucket_ target bucket to rebalance
      * @param targetTP_ target TP to rebalance
-     * @param thrld_ threshold to limit the amount of TP available to mint on target bucket
+     * @param targetBucketThrld_ threshold to limit the amount of TP available to mint on target bucket
      * @param isMicroLiquidation_ true if it is a micro liquidation
      * @param baseGasPrice_ base gas price you want the execFee calculation to use
      * @return mocSwapper swapper contract to use
@@ -296,7 +296,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         MocOperations originBucket_,
         MocOperations targetBucket_,
         address targetTP_,
-        uint256 thrld_,
+        uint256 targetBucketThrld_,
         bool isMicroLiquidation_,
         uint256 baseGasPrice_
     )
@@ -325,18 +325,19 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         // Calculate the max amount of TP to rebalance
         qTPToRebalance = Math.min(
             originBucket_.getNTP(targetTP_),
-            _calcTPAvailableTargetBucket(targetBucket_, targetBucketPACtp, thrld_)
+            _calcTPAvailableTargetBucket(targetBucket_, targetBucketPACtp, targetBucketThrld_)
         );
 
         if (isMicroLiquidation_) {
+            uint256 originBucketThrld = rtcThrld[originBucket_];
             // [N] = [N] * [PREC] / [PREC]
             qACExecFee = _divPrec(microLiquidationExecCost * baseGasPrice_, acCoinbasePrice);
             // [PREC] = [PREC] + [PREC]
             uint256 onePlusPR = ONE + penaltyRate[originBucket_];
             // calculates the amount of AC to reach the target RTC coverage
             // [N] = [PREC] * [N] + [N] * [PREC] - [N] * [PREC] / [PREC] - [PREC]
-            uint256 qACOnTP = (thrld_ * lckAC + qACExecFee * PRECISION - totalACavailable * PRECISION) /
-                (thrld_ - onePlusPR);
+            uint256 qACOnTP = (originBucketThrld * lckAC + qACExecFee * PRECISION - totalACavailable * PRECISION) /
+                (originBucketThrld - onePlusPR);
 
             // [N] = [N] * [PREC] / [PREC]
             uint256 maxACAvailableOnTP = _divPrec(qTPToRebalance, pACtp);

@@ -65,6 +65,14 @@ timedDescribe("Feature: multicollateral micro liquidation from coinbase to RC20"
       swapRouter = V3SwapRouterMock__factory.connect(await mocSwapperV3.swapRouter(), signer);
       await buckets[0].collateralAsset.transfer(swapRouter.target.toString(), pEth(2000));
       await swapRouter.setPrice(pEth(2)); // 1 Coinbase == 2 RC20
+
+      // use a different rtcThrld for target bucket to rebalance
+      await mocMultiCollateralGuard.editBucket(mocCore0, {
+        acCoinbasePriceProvider: await mocMultiCollateralGuard.acCoinbasePriceProvider(mocCore0),
+        rtcThrld: pEth(1.2),
+        microLiquidationThrld: await mocMultiCollateralGuard.microLiquidationThrld(mocCore0),
+        penaltyRate: await mocMultiCollateralGuard.penaltyRate(mocCore0),
+      });
     });
     describe("WHEN bucket 1 AC price falls making coverage go below the micro liquidation threshold", function () {
       let targetBucket: Address;
