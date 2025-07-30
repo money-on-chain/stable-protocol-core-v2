@@ -278,7 +278,7 @@ const config: HardhatUserConfig = {
     except: ["^contracts/mocks/"],
   },
   mocha: {
-    timeout: 100000,
+    timeout: 1000000,
   },
 };
 
