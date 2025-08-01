@@ -357,6 +357,7 @@ export const deployCARC20 = async (
       mocCARC20.address,
       {
         acCoinbasePriceProvider: acCoinbasePriceProviderAddress,
+        rebalanceExecFeeRecipient: ethers.Wallet.createRandom(),
         rtcThrld: liquidationParams.rtcThrld,
         microLiquidationThrld: liquidationParams.microLiquidationThrld,
         penaltyRate: liquidationParams.penaltyRate,

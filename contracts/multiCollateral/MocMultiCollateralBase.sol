@@ -11,8 +11,10 @@ import { ReentrancyGuardUpgradeable } from "@openzeppelin/contracts-upgradeable/
 // ------- External Structs -------
 
 struct BucketParams {
-    // bucket AC to coinbase price provider
+    // bucket AC to coinbase price provider. Not used for coinbase bucket
     IPriceProvider acCoinbasePriceProvider;
+    // bucket rebalance execution fee recipient. Not used for coinbase bucket
+    address rebalanceExecFeeRecipient;
     // target coverage to reach during a micro liquidation [PREC]
     uint256 rtcThrld;
     // threshold to trigger the micro liquidation [PREC]
@@ -59,7 +61,8 @@ abstract contract MocMultiCollateralBase is MocUpgradable, ReentrancyGuardUpgrad
      * @notice set rebalance params. Used when a bucket is added or edited
      * @param bucket_ address of the mocOperations implementation to interact with
      * @param params_ params of bucket to add or edit:
-     *      acCoinbasePriceProvider bucket AC to coinbase price provider
+     *      acCoinbasePriceProvider bucket AC to coinbase price provider. Not used for coinbase bucket
+     *      rebalanceExecFeeRecipient bucket rebalance execution fee recipient. Not used for coinbase bucket
      *      rtcThrld target coverage to reach during a micro liquidation [PREC]
      *      microLiquidationThrld threshold to trigger the micro liquidation [PREC]
      *      penaltyRate additional pct of AC sent to the target bucket during a micro liquidation [PREC]
@@ -120,7 +123,8 @@ abstract contract MocMultiCollateralBase is MocUpgradable, ReentrancyGuardUpgrad
      * @notice modifies a bucket
      * @param bucket_ address of the mocOperations implementation to interact with
      * @param params_ params of bucket to edit:
-     *      acCoinbasePriceProvider bucket AC to coinbase price provider
+     *      acCoinbasePriceProvider bucket AC to coinbase price provider. Not used for coinbase bucket
+     *      rebalanceExecFeeRecipient bucket rebalance execution fee recipient. Not used for coinbase bucket
      *      rtcThrld target coverage to reach during a micro liquidation [PREC]
      *      microLiquidationThrld threshold to trigger the micro liquidation [PREC]
      *      penaltyRate additional pct of AC sent to the target bucket during a micro liquidation [PREC]

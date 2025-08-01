@@ -73,6 +73,7 @@ timedDescribe("Feature: multicollateral micro liquidation from coinbase to RC20"
       await mocMultiCollateralGuard.editBucket(mocCore0, {
         acCoinbasePriceProvider: await mocMultiCollateralGuard.acCoinbasePriceProvider(mocCore0),
         rtcThrld: pEth(1.2),
+        rebalanceExecFeeRecipient: await mocMultiCollateralGuard.rebalanceExecFeeRecipient(mocCore0),
         microLiquidationThrld: await mocMultiCollateralGuard.microLiquidationThrld(mocCore0),
         penaltyRate: await mocMultiCollateralGuard.penaltyRate(mocCore0),
       });
@@ -140,7 +141,7 @@ timedDescribe("Feature: multicollateral micro liquidation from coinbase to RC20"
         before(async () => {
           execFeeRecipientBalanceIncrement = await mocFunctions[1].acBalanceOf(coinbaseExecFeeRecipient);
           await setNextBlockBaseFeePerGas(BASEFEE);
-          execTX = await mocMultiCollateralGuard.execMicroLiquidation(mocCore1, alice, { gasPrice: BASEFEE });
+          execTX = await mocMultiCollateralGuard.execMicroLiquidation(mocCore1, { gasPrice: BASEFEE });
           await execTX.wait();
           await setNextBlockBaseFeePerGas(0);
           execFeeRecipientBalanceIncrement =
@@ -209,7 +210,7 @@ timedDescribe("Feature: multicollateral micro liquidation from coinbase to RC20"
         });
         describe("WHEN trying to execute micro liquidation again", () => {
           it("THEN tx reverts because micro liquidation threshold is not reached", async () => {
-            await expect(mocMultiCollateralGuard.execMicroLiquidation(mocCore1, alice)).to.be.revertedWithCustomError(
+            await expect(mocMultiCollateralGuard.execMicroLiquidation(mocCore1)).to.be.revertedWithCustomError(
               mocMultiCollateralGuard,
               ERRORS.MICRO_LIQUIDATION_NOT_AVAILABLE,
             );

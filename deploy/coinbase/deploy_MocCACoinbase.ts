@@ -161,6 +161,7 @@ const deployFunc: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
       mocCACoinbase.address,
       {
         acCoinbasePriceProvider: acCoinbasePriceProviderAddress,
+        rebalanceExecFeeRecipient: await ethers.Wallet.createRandom(),
         rtcThrld: liquidationParams.rtcThrld,
         microLiquidationThrld: liquidationParams.microLiquidationThrld,
         penaltyRate: liquidationParams.penaltyRate,

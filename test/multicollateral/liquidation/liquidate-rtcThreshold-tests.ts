@@ -6,7 +6,7 @@ import { loadFixture, setNextBlockBaseFeePerGas } from "@nomicfoundation/hardhat
 import { assertPrec } from "../../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
-import { Balance, CONSTANTS, ERRORS, pEth, timedDescribe } from "../../helpers/utils";
+import { CONSTANTS, ERRORS, pEth, timedDescribe } from "../../helpers/utils";
 import {
   MocMultiCollateralGuard,
   PriceProviderMock__factory,
@@ -165,15 +165,12 @@ timedDescribe("Feature: multicollateral liquidate using RTC threshold", () => {
         });
       });
       describe("AND the liquidation is executed", () => {
-        let executorACBalanceIncrement: Balance;
         let execTX: ContractTransactionResponse;
         before(async () => {
-          executorACBalanceIncrement = await mocFunctions[0].acBalanceOf(alice);
           await setNextBlockBaseFeePerGas(BASEFEE);
-          execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, alice, { gasPrice: BASEFEE });
+          execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, { gasPrice: BASEFEE });
           await execTX.wait();
           await setNextBlockBaseFeePerGas(0);
-          executorACBalanceIncrement = (await mocFunctions[0].acBalanceOf(alice)) - executorACBalanceIncrement;
         });
         it("THEN a PartialLiquidationExecuted event is emitted", async () => {
           await expect(execTX)
@@ -195,8 +192,10 @@ timedDescribe("Feature: multicollateral liquidate using RTC threshold", () => {
           // coverage => 13.38 / 13.125 = 1.019
           assertPrec(await buckets[0].mocImpl.getCglb(), "1.019051386874148308");
         });
-        it("THEN executor AC 0 balance increase by 0.11", async () => {
-          assertPrec(executorACBalanceIncrement, "0.111111111111111111");
+        it("THEN exec fee recipient balance increase by 0.11", async () => {
+          const rebalanceExecFeeRecipient = await mocMultiCollateralGuard.rebalanceExecFeeRecipient(mocCore0);
+          const execFeeRecipientBalanceIncrement = await mocFunctions[0].acBalanceOf(rebalanceExecFeeRecipient);
+          assertPrec(execFeeRecipientBalanceIncrement, "0.111111111111111111");
         });
         it("THEN bucket 0 nTP 0 is 0", async () => {
           assertPrec(await buckets[0].mocImpl.getNTP(tp0), 0);
@@ -238,7 +237,7 @@ timedDescribe("Feature: multicollateral liquidate using RTC threshold", () => {
         describe("AND the liquidation is executed again", () => {
           before(async () => {
             await setNextBlockBaseFeePerGas(BASEFEE);
-            execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, alice, { gasPrice: BASEFEE });
+            execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, { gasPrice: BASEFEE });
             await execTX.wait();
             await setNextBlockBaseFeePerGas(0);
           });
@@ -277,7 +276,7 @@ timedDescribe("Feature: multicollateral liquidate using RTC threshold", () => {
           });
           describe("AND the liquidation is executed again", () => {
             it("THEN tx reverts because does not exist", async () => {
-              await expect(mocMultiCollateralGuard.execLiquidation(mocCore0, alice)).to.be.revertedWithCustomError(
+              await expect(mocMultiCollateralGuard.execLiquidation(mocCore0)).to.be.revertedWithCustomError(
                 mocMultiCollateralGuard,
                 ERRORS.BUCKET_DOES_NOT_EXIST,
               );

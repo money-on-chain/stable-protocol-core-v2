@@ -63,7 +63,7 @@ timedDescribe("Feature: multicollateral micro liquidation validations", function
     });
     describe("WHEN trying to execute rebalance on a bucket that has not been set", function () {
       it("THEN tx reverts because bucket does not exist", async function () {
-        await expect(mocMultiCollateralGuard.execMicroLiquidation(alice, alice)).to.be.revertedWithCustomError(
+        await expect(mocMultiCollateralGuard.execMicroLiquidation(alice)).to.be.revertedWithCustomError(
           mocMultiCollateralGuard,
           ERRORS.BUCKET_DOES_NOT_EXIST,
         );
@@ -71,7 +71,7 @@ timedDescribe("Feature: multicollateral micro liquidation validations", function
     });
     describe("WHEN trying to execute rebalance", () => {
       it("THEN tx reverts because micro liquidation threshold is not reached", async () => {
-        await expect(mocMultiCollateralGuard.execMicroLiquidation(mocCore0, alice)).to.be.revertedWithCustomError(
+        await expect(mocMultiCollateralGuard.execMicroLiquidation(mocCore0)).to.be.revertedWithCustomError(
           mocMultiCollateralGuard,
           ERRORS.MICRO_LIQUIDATION_NOT_AVAILABLE,
         );
@@ -89,7 +89,7 @@ timedDescribe("Feature: multicollateral micro liquidation validations", function
         it("THEN tx reverts because buckets are below liquidation", async () => {
           for (let bucket of buckets) {
             await expect(
-              mocMultiCollateralGuard.execMicroLiquidation(bucket.mocImpl.target.toString(), alice),
+              mocMultiCollateralGuard.execMicroLiquidation(bucket.mocImpl.target.toString()),
             ).to.be.revertedWithCustomError(mocMultiCollateralGuard, ERRORS.MICRO_LIQUIDATION_NOT_AVAILABLE);
           }
         });

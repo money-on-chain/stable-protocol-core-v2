@@ -23,6 +23,7 @@ import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.s
  *
  */
 abstract contract MocRebalancer is MocMultiCollateralBase {
+    address private constant COINBASE = address(0);
     // ------- Custom Errors -------
     error MissingProviderPrice(address priceProviderAddress_);
     error MicroLiquidationNotAvailable();
@@ -56,8 +57,10 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
     event CoinbaseExecFeePaymentFailed(uint256 executionFee_);
 
     // ------- Storage Rebalance -------
-    // bucket AC to coinbase price provider
+    // bucket AC to coinbase price provider. Not used for coinbase bucket
     mapping(MocOperations bucket => IPriceProvider acCoinbasePriceProvider) public acCoinbasePriceProvider;
+    // bucket rebalance execution fee recipient. Not used for coinbase bucket
+    mapping(MocOperations bucket => address rebalanceExecFeeRecipient) public rebalanceExecFeeRecipient;
     // MocSwapper contracts for the originBucketAC / targetBucketAC pool
     mapping(MocOperations originBucket => mapping(MocOperations targetBucket => IMocSwapper mocSwapper))
         public mocSwappers;
@@ -109,6 +112,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
     ) internal override {
         // bucket AC to coinbase price provider
         acCoinbasePriceProvider[bucket_] = IPriceProvider(params_.acCoinbasePriceProvider);
+        rebalanceExecFeeRecipient[bucket_] = params_.rebalanceExecFeeRecipient;
         // target coverage to reach during a micro liquidation [PREC]
         rtcThrld[bucket_] = params_.rtcThrld;
         // threshold to trigger the micro liquidation [PREC]
@@ -338,7 +342,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         tokenIn = originBucket_.acToken();
         tokenOut = targetBucket_.acToken();
         uint256 maxACtoSwap = mocSwapper.getSafeMaxAmountToSwap(tokenIn, tokenOut);
-        uint256 acCoinbasePrice = _peekACCoinbasePrice(originBucket_);
+        uint256 acCoinbasePrice = tokenIn != COINBASE ? _peekACCoinbasePrice(originBucket_) : ONE;
         uint256 pACtp = originBucket_.getPACtp(targetTP_);
         uint256 targetBucketPACtp = targetBucket_.getPACtp(targetTP_);
         uint256 totalACavailable = originBucket_.getTotalACavailable();
@@ -422,7 +426,6 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
      * @param qTPtoRebalance_ amount of TP to rebalance
      * @param qACmin_ minimum amount of AC to receive on the swap
      * @param qACExecFee_ amount of AC for execution fee
-     * @param executionFeeRecipient_ address who receives all the execution fee
      * @return qACOut amount of AC sent to target bucket
      */
     function _rebalanceBuckets(
@@ -435,19 +438,18 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         uint256 qACtoSwap_,
         uint256 qTPtoRebalance_,
         uint256 qACmin_,
-        uint256 qACExecFee_,
-        address executionFeeRecipient_
+        uint256 qACExecFee_
     ) internal returns (uint256 qACOut) {
         // subtract TP and AC from the origin bucket. AC is sent to this address
         originBucket_.rebalance(targetTP_, qTPtoRebalance_, qACtoSwap_ + qACExecFee_);
 
-        if (tokenIn_ == address(0)) {
+        if (tokenIn_ == COINBASE) {
             qACOut = mocSwapper_.swapCoinbase{ value: qACtoSwap_ }(tokenOut_, qACmin_, address(targetBucket_));
             _coinbaseExecFeeTransfer(qACExecFee_);
         } else {
             SafeERC20.safeApprove(IERC20(tokenIn_), address(mocSwapper_), qACtoSwap_);
             qACOut = mocSwapper_.swapRC20(tokenIn_, tokenOut_, qACtoSwap_, qACmin_, address(targetBucket_));
-            SafeERC20.safeTransfer(IERC20(tokenIn_), executionFeeRecipient_, qACExecFee_);
+            SafeERC20.safeTransfer(IERC20(tokenIn_), rebalanceExecFeeRecipient[originBucket_], qACExecFee_);
         }
 
         // add TP to the target bucket
@@ -593,13 +595,9 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
     /**
      * @notice execute micro liquidation on `originBucket_`
      * @param originBucket_ origin bucket to rebalance
-     * @param executionFeeRecipient_ address who receives all the execution fee
      */
     // slither-disable-next-line reentrancy-no-eth
-    function execMicroLiquidation(
-        MocOperations originBucket_,
-        address executionFeeRecipient_
-    ) external notPaused nonReentrant {
+    function execMicroLiquidation(MocOperations originBucket_) external notPaused nonReentrant {
         BucketIndex storage iBucket = bucketIndex[originBucket_];
         if (!iBucket.exists) revert BucketDoesNotExist();
         // Before evaluating micro liquidation, we need to make sure injected collateral is accounted
@@ -637,8 +635,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
             qACToSwap,
             qTPToRebalance,
             qACmin,
-            qACExecFee,
-            executionFeeRecipient_
+            qACExecFee
         );
 
         emit MicroLiquidationExecuted(
@@ -656,13 +653,9 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
     /**
      * @notice execute liquidation if threshold has been reached and liq is enabled on `originBucket_`
      * @param originBucket_ origin bucket to evaluate liquidation
-     * @param executionFeeRecipient_ address who receives all the execution fee
      */
     // slither-disable-next-line reentrancy-no-eth
-    function execLiquidation(
-        MocOperations originBucket_,
-        address executionFeeRecipient_
-    ) external notPaused nonReentrant {
+    function execLiquidation(MocOperations originBucket_) external notPaused nonReentrant {
         BucketIndex storage iBucket = bucketIndex[originBucket_];
         if (!iBucket.exists) revert BucketDoesNotExist();
         // Before evaluating liquidation, we need to make sure injected collateral is accounted
@@ -702,8 +695,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
                 qACToSwap,
                 qTPToRebalance,
                 qACmin,
-                qACExecFee,
-                executionFeeRecipient_
+                qACExecFee
             );
             emit PartialLiquidationExecuted(
                 msg.sender,
