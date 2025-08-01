@@ -1,12 +1,12 @@
 import { expect } from "chai";
-import { getNamedAccounts, ethers } from "hardhat";
+import hre, { getNamedAccounts, ethers } from "hardhat";
 import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { loadFixture, setNextBlockBaseFeePerGas } from "@nomicfoundation/hardhat-network-helpers";
 import { assertPrec } from "../../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
-import { Balance, ERRORS, pEth, timedDescribe } from "../../helpers/utils";
+import { Balance, ERRORS, getNetworkDeployParams, pEth, timedDescribe } from "../../helpers/utils";
 import { MocMultiCollateralGuard, V3SwapRouterMock, V3SwapRouterMock__factory } from "../../../typechain";
 import { fixtureLiquidation } from "../fixture";
 import { addSwappers, calcBucketScore } from "./utils";
@@ -26,6 +26,9 @@ timedDescribe("Feature: multicollateral micro liquidation from coinbase to RC20"
   let swapRouter: V3SwapRouterMock;
   const execute = false;
   const BASEFEE = 1;
+  const {
+    multiCollateralParams: { coinbaseExecFeeRecipient },
+  } = getNetworkDeployParams(hre);
 
   describe("GIVEN 3 Moc implementations deployed", function () {
     before(async () => {
@@ -57,7 +60,7 @@ timedDescribe("Feature: multicollateral micro liquidation from coinbase to RC20"
         mocFunctions[2].mintTP({ from, tp: tp1, qTP: 52.5, execute }), // 30 AC
       ]);
 
-      await mocMultiCollateralGuard.execute(alice);
+      await mocMultiCollateralGuard.execute();
       const [signer] = await ethers.getSigners();
 
       const { mocSwapperV3 } = await addSwappers(mocMultiCollateralGuard, buckets);
@@ -132,15 +135,16 @@ timedDescribe("Feature: multicollateral micro liquidation from coinbase to RC20"
         assertPrec(qACExecFee, 0.01);
       });
       describe("AND the micro liquidation is executed", () => {
-        let executorACBalanceIncrement: Balance;
+        let execFeeRecipientBalanceIncrement: Balance;
         let execTX: ContractTransactionResponse;
         before(async () => {
-          executorACBalanceIncrement = await mocFunctions[1].acBalanceOf(alice);
+          execFeeRecipientBalanceIncrement = await mocFunctions[1].acBalanceOf(coinbaseExecFeeRecipient);
           await setNextBlockBaseFeePerGas(BASEFEE);
           execTX = await mocMultiCollateralGuard.execMicroLiquidation(mocCore1, alice, { gasPrice: BASEFEE });
           await execTX.wait();
           await setNextBlockBaseFeePerGas(0);
-          executorACBalanceIncrement = (await mocFunctions[1].acBalanceOf(alice)) - executorACBalanceIncrement;
+          execFeeRecipientBalanceIncrement =
+            (await mocFunctions[1].acBalanceOf(coinbaseExecFeeRecipient)) - execFeeRecipientBalanceIncrement;
         });
         it("THEN a MicroLiquidationExecuted event is emitted", async () => {
           await expect(execTX)
@@ -164,8 +168,8 @@ timedDescribe("Feature: multicollateral micro liquidation from coinbase to RC20"
             1,
           );
         });
-        it("THEN executor AC 1 balance increase by 0.01", async () => {
-          assertPrec(executorACBalanceIncrement, 0.01);
+        it("THEN exec fee recipient balance increase by 0.01", async () => {
+          assertPrec(execFeeRecipientBalanceIncrement, 0.01);
         });
         it("THEN bucket 1 nTP 0 is 8127.13 = 23500 - 15372.86", async () => {
           assertPrec(await buckets[1].mocImpl.getNTP(tp0), "8127.137452711223203066");

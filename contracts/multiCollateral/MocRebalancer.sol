@@ -30,7 +30,6 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
     error NoTargetBucketAvailableToRebalance();
     error BucketNotLiquidated();
     error CoinbaseRebalanceTransferFailed();
-    error ExecutionFeePaymentFailed();
 
     // ------- Events -------
     event MicroLiquidationExecuted(
@@ -54,6 +53,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         uint256 qACExecFee_
     );
     event BucketLiquidated(address indexed originBucket);
+    event CoinbaseExecFeePaymentFailed(uint256 executionFee_);
 
     // ------- Storage Rebalance -------
     // bucket AC to coinbase price provider
@@ -76,19 +76,26 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
     // coinbase liquidation execution fee. Paid from the liquidated bucket to the executor
     uint256 public liquidationExecCost;
 
+    // ------- Storage Execution Fees -------
+    // address who receives all the coinbase execution fees(queue and coinbase bucket rebalancing executions)
+    address payable public coinbaseExecFeeRecipient;
+
     // ------- Initializer -------
     /**
      * @notice contract initializer
      * @param microLiquidationExecCost_ coinbase micro liquidation execution fee. Paid from the
      *  rebalanced bucket to the executor
      * @param liquidationExecCost_ coinbase liquidation execution fee. Paid from the liquidated bucket to the executor
+     * @param coinbaseExecFeeRecipient_ address who receives all the coinbase execution fees
      */
     function __MocRebalancer_init(
         uint256 microLiquidationExecCost_,
-        uint256 liquidationExecCost_
+        uint256 liquidationExecCost_,
+        address payable coinbaseExecFeeRecipient_
     ) internal onlyInitializing {
         microLiquidationExecCost = microLiquidationExecCost_;
         liquidationExecCost = liquidationExecCost_;
+        coinbaseExecFeeRecipient = coinbaseExecFeeRecipient_;
     }
 
     // ------- Internal Functions -------
@@ -112,6 +119,21 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         for (uint256 j = 0; j < mocSwappers_.length; j = unchecked_inc(j)) {
             mocSwappers[buckets[j]][bucket_] = mocSwappers_[j];
             mocSwappers[bucket_][buckets[j]] = mocSwappers_[j];
+        }
+    }
+
+    /**
+     * @notice transfers the execution fee to the coinbaseExecFeeRecipient
+     * @dev emit CoinbaseExecFeePaymentFailed if the transfer fails
+     * @param executionFee_ amount of execution fee to transfer
+     */
+    function _coinbaseExecFeeTransfer(uint256 executionFee_) internal {
+        if (executionFee_ > 0) {
+            // solhint-disable-next-line avoid-low-level-calls
+            (bool success, ) = coinbaseExecFeeRecipient.call{ value: executionFee_ }("");
+            // transfer failures are expected to be exceptional. In such cases, an event is emitted
+            // and the funds remain in the contract, to be recovered later through governance.
+            if (!success) emit CoinbaseExecFeePaymentFailed(executionFee_);
         }
     }
 
@@ -421,9 +443,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
 
         if (tokenIn_ == address(0)) {
             qACOut = mocSwapper_.swapCoinbase{ value: qACtoSwap_ }(tokenOut_, qACmin_, address(targetBucket_));
-            // solhint-disable-next-line avoid-low-level-calls
-            (bool success, ) = executionFeeRecipient_.call{ value: qACExecFee_ }("");
-            if (!success) revert ExecutionFeePaymentFailed();
+            _coinbaseExecFeeTransfer(qACExecFee_);
         } else {
             SafeERC20.safeApprove(IERC20(tokenIn_), address(mocSwapper_), qACtoSwap_);
             qACOut = mocSwapper_.swapRC20(tokenIn_, tokenOut_, qACtoSwap_, qACmin_, address(targetBucket_));

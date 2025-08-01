@@ -94,7 +94,7 @@ timedDescribe("Feature: MocSwappersV3MultiHop with uniswap - rsk fork", function
         mocFunctions[1].mintTP({ from: docHolderAddress, tp, qTP: 1, execute: false }),
         mocFunctions[2].mintTP({ from: docHolderAddress, tp, qTP: 1, execute: false }),
       ]);
-      await mocMultiCollateralGuard.execute(deployer);
+      await mocMultiCollateralGuard.execute();
 
       // only swap 1 AC to don't empty the pool and get wrong conversions
       const dataProviderMockFactory = await ethers.getContractFactory("DataProviderMock");

@@ -58,7 +58,7 @@ timedDescribe("Feature: multicollateral liquidate using no threshold", () => {
         mocFunctions[2].mintTP({ from, tp: tp1, qTP: 52.5, execute }), // 30 AC
       ]);
 
-      await mocMultiCollateralGuard.execute(alice);
+      await mocMultiCollateralGuard.execute();
       const [signer] = await ethers.getSigners();
 
       const { coinbaseRC20Wrapper, mocSwapperV3 } = await addSwappers(mocMultiCollateralGuard, buckets);

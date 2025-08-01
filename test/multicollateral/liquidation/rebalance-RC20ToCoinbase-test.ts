@@ -65,7 +65,7 @@ timedDescribe("Feature: multicollateral micro liquidation from RC20 to coinbase"
         mocFunctions[2].mintTP({ from, tp: tp1, qTP: 52.5, execute }), // 30 AC
       ]);
 
-      await mocMultiCollateralGuard.execute(alice);
+      await mocMultiCollateralGuard.execute();
       [signer] = await ethers.getSigners();
 
       const {

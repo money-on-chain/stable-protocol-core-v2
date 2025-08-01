@@ -98,7 +98,7 @@ timedDescribe("Feature: MocSwappersV4MultiHop with uniswap - arbitrum fork", fun
         mocFunctions[1].mintTP({ from: daiHolderAddress, tp, qTP: 1, execute: false }),
         mocFunctions[2].mintTP({ from: daiHolderAddress, tp, qTP: 1, execute: false }),
       ]);
-      await mocMultiCollateralGuard.execute(deployer);
+      await mocMultiCollateralGuard.execute();
 
       // only swap 1 AC to don't empty the pool and get wrong conversions
       const dataProviderMockFactory = await ethers.getContractFactory("DataProviderMock");

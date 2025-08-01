@@ -138,6 +138,8 @@ export type DeployParameters = {
     microLiquidationExecCost: bigint;
     // coinbase liquidation execution fee. Paid from the liquidated bucket to the executor
     liquidationExecCost: bigint;
+    // address who receives all the coinbase execution fees
+    coinbaseExecFeeRecipient: Address;
   };
   liquidationParams: {
     // bucket AC to coinbase price provider

@@ -25,7 +25,6 @@ const swapTCforTPQueueBehavior = function (setup: BaseSetupFunction) {
   let tps: MocRC20[];
   let mocQueue: MocQueue;
   let operId: OperId;
-  let executor: Address;
   let alice: Address;
   let bob: Address;
   let assertACResult: any;
@@ -34,13 +33,16 @@ const swapTCforTPQueueBehavior = function (setup: BaseSetupFunction) {
   let prevACBalance: Balance;
   const TP_0 = 0;
   const {
-    execCostParams: { swapTCforTPExecCost },
-  } = getNetworkDeployParams(hre).queueParams;
+    queueParams: {
+      execCostParams: { swapTCforTPExecCost },
+    },
+    multiCollateralParams: { coinbaseExecFeeRecipient },
+  } = getNetworkDeployParams(hre);
   describe("Feature: swap Collateral Token for Pegged Token", function () {
     async function baseSetup() {
       ({ mocFunctions, mocContracts } = await loadFixture(setup));
       ({ mocImpl, mocQueue, mocPeggedTokens: tps } = mocContracts);
-      ({ alice, bob, deployer: executor } = await getNamedAccounts());
+      ({ alice, bob } = await getNamedAccounts());
       assertACResult = mocFunctions.assertACResult(-swapTCforTPExecCost);
     }
     describe("GIVEN Alice has 20 TC", function () {
@@ -93,10 +95,10 @@ const swapTCforTPQueueBehavior = function (setup: BaseSetupFunction) {
           });
         });
         describe("WHEN the operation is executed", function () {
-          let executorBalanceBefore: Balance;
+          let execFeeRecipientBalanceBefore: Balance;
           before(async function () {
             await loadFixture(registerSwapTCSetup);
-            executorBalanceBefore = await ethersGetBalance(executor);
+            execFeeRecipientBalanceBefore = await ethersGetBalance(coinbaseExecFeeRecipient);
             await mocFunctions.executeQueue();
           });
           it("THEN Alice TC balance doesn't change", async function () {
@@ -108,11 +110,11 @@ const swapTCforTPQueueBehavior = function (setup: BaseSetupFunction) {
           it("THEN AC balance locked is 0 AC", async function () {
             assertPrec(await mocImpl.qACLockedInPending(), 0);
           });
-          it("THEN queue executor receives the corresponding execution fees", async function () {
+          it("THEN the execFeeRecipient receives the corresponding execution fees", async function () {
             const mocQueueBalance = await ethersGetBalance(mocQueue.target.toString());
             expect(mocQueueBalance).to.be.equal(0);
-            const executorBalanceAfter = await ethersGetBalance(executor);
-            expect(executorBalanceAfter).to.be.equal(swapTCforTPExecCost + executorBalanceBefore);
+            const execFeeRecipientBalanceAfter = await ethersGetBalance(coinbaseExecFeeRecipient);
+            expect(execFeeRecipientBalanceAfter).to.be.equal(swapTCforTPExecCost + execFeeRecipientBalanceBefore);
           });
         });
         describe("AND Pegged Token has been revaluated leaving the protocol below coverage", function () {

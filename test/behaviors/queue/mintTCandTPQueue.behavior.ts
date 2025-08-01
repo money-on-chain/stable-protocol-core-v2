@@ -35,8 +35,11 @@ const mintTCandTPQueueBehavior = function (setup: BaseSetupFunction) {
   let prevACBalance: Balance;
   const TP_0 = 0;
   const {
-    execCostParams: { mintTCandTPExecCost },
-  } = getNetworkDeployParams(hre).queueParams;
+    queueParams: {
+      execCostParams: { mintTCandTPExecCost },
+    },
+    multiCollateralParams: { coinbaseExecFeeRecipient },
+  } = getNetworkDeployParams(hre);
   describe("Feature: joint Mint TC and TP operation", function () {
     async function mintTCAndTPOperationSetup() {
       ({ mocFunctions, mocContracts } = await loadFixture(setup));
@@ -106,20 +109,20 @@ const mintTCandTPQueueBehavior = function (setup: BaseSetupFunction) {
         });
       });
       describe("AND queue execution is evaluated", function () {
-        let executorBalanceBefore: Balance;
+        let execFeeRecipientBalanceBefore: Balance;
         before(async function () {
           await loadFixture(registerMintSetup);
-          executorBalanceBefore = await ethersGetBalance(deployer);
+          execFeeRecipientBalanceBefore = await ethersGetBalance(coinbaseExecFeeRecipient);
           await mocFunctions.executeQueue();
         });
         it("THEN AC balance locked is 0 AC", async function () {
           assertPrec(await mocImpl.qACLockedInPending(), 0);
         });
-        it("THEN queue executor receives the corresponding execution fees", async function () {
+        it("THEN the execFeeRecipient receives the corresponding execution fees", async function () {
           const mocQueueBalance = await ethersGetBalance(mocQueue.target.toString());
           expect(mocQueueBalance).to.be.equal(0);
-          const executorBalanceAfter = await ethersGetBalance(deployer);
-          expect(executorBalanceAfter).to.be.equal(mintTCandTPExecCost + executorBalanceBefore);
+          const execFeeRecipientBalanceAfter = await ethersGetBalance(coinbaseExecFeeRecipient);
+          expect(execFeeRecipientBalanceAfter).to.be.equal(mintTCandTPExecCost + execFeeRecipientBalanceBefore);
         });
       });
     });
