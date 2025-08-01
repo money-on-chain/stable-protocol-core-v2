@@ -29,9 +29,8 @@ timedDescribe("Feature: MocCoinbase swap TP for TC", function () {
     let mocMultiCollateralGuard: MocMultiCollateralGuard;
     let mocFunctions: any;
     let deployer: Address;
-    let feeRecipient: Address;
     async function setup() {
-      ({ deployer, otherUser: feeRecipient } = await getNamedAccounts());
+      ({ deployer } = await getNamedAccounts());
       const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, "MocQueueBasefeeMock");
 
       const mocContracts = await fixtureDeploy();
@@ -85,7 +84,7 @@ timedDescribe("Feature: MocCoinbase swap TP for TC", function () {
           beforeEach(async () => {
             prevTPBalance = await mocFunctions.tpBalanceOf(0, nonPayable.target.toString());
             prevACBalance = await mocFunctions.assetBalanceOf(deployer);
-            execTx = await mocMultiCollateralGuard.execute(feeRecipient);
+            execTx = await mocMultiCollateralGuard.execute();
           });
           it("THEN Operations fails with Unhandled Error as non payable contract cannot receive the surplus AC", async () => {
             await expect(execTx).to.emit(mocQueue, "UnhandledError").withArgs(operId, ERROR_SELECTOR.TRANSFER_FAILED);

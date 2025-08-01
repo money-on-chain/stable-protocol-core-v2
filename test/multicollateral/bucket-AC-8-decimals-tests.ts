@@ -78,7 +78,7 @@ timedDescribe("Feature: multicollateral bucket AC 8 decimals", function () {
           mocFunctions[1].mintTC(opArgs),
           mocFunctions[2].mintTC(opArgs),
         ]);
-        executionTx = await mocMultiCollateralGuard.execute(alice);
+        executionTx = await mocMultiCollateralGuard.execute();
       });
       it("THEN a TCMinted event is emitted by each bucket", async function () {
         const qAC = 100;
@@ -116,7 +116,7 @@ timedDescribe("Feature: multicollateral bucket AC 8 decimals", function () {
             mocFunctions[1].mintTP(opArgs),
             mocFunctions[2].mintTP(opArgs),
           ]);
-          executionTx = await mocMultiCollateralGuard.execute(alice);
+          executionTx = await mocMultiCollateralGuard.execute();
         });
         it("THEN a TPMinted event is emitted by each bucket", async function () {
           const qAC = 10;
@@ -160,7 +160,7 @@ timedDescribe("Feature: multicollateral bucket AC 8 decimals", function () {
                 mocFunctions[1].redeemTP(opArgs),
                 mocFunctions[2].redeemTP(opArgs),
               ]);
-              executionTx = await mocMultiCollateralGuard.execute(alice);
+              executionTx = await mocMultiCollateralGuard.execute();
             });
             it("THEN a TPRedeemed event is emitted by each bucket", async function () {
               const qAC = 0.5;
@@ -202,7 +202,7 @@ timedDescribe("Feature: multicollateral bucket AC 8 decimals", function () {
                   mocFunctions[1].redeemTC(opArgs),
                   mocFunctions[2].redeemTC(opArgs),
                 ]);
-                executionTx = await mocMultiCollateralGuard.execute(alice);
+                executionTx = await mocMultiCollateralGuard.execute();
               });
               it("THEN a TCRedeemed event is emitted by each bucket", async function () {
                 const pTCac = await buckets[0].mocImpl.getPTCac();

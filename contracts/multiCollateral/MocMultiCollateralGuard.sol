@@ -40,6 +40,7 @@ contract MocMultiCollateralGuard is MocRebalancer {
      * @param microLiquidationExecCost_ coinbase micro liquidation execution fee. Paid from the
      *  rebalanced bucket to the executor
      * @param liquidationExecCost_ coinbase liquidation execution fee. Paid from the liquidated bucket to the executor
+     * @param coinbaseExecFeeRecipient_ address who receives all the coinbase execution fees
      * @param maxOperPerBatch_ max amount of Operations that can be executed on a single batch
      * @param useMaxLastPublicationBlock_ use max last publication block to trigger the queue execution
      */
@@ -48,12 +49,13 @@ contract MocMultiCollateralGuard is MocRebalancer {
         address pauser_,
         uint256 microLiquidationExecCost_,
         uint256 liquidationExecCost_,
+        address payable coinbaseExecFeeRecipient_,
         uint256 maxOperPerBatch_,
         bool useMaxLastPublicationBlock_
     ) external initializer {
         __MocUpgradable_init(governor_, pauser_);
         __ReentrancyGuard_init();
-        __MocRebalancer_init(microLiquidationExecCost_, liquidationExecCost_);
+        __MocRebalancer_init(microLiquidationExecCost_, liquidationExecCost_, coinbaseExecFeeRecipient_);
         maxOperPerBatch = maxOperPerBatch_;
         useMaxLastPublicationBlock = useMaxLastPublicationBlock_;
     }
@@ -90,17 +92,12 @@ contract MocMultiCollateralGuard is MocRebalancer {
      * @notice transfer coinbase execution fee to the recipient
      * @dev reverts if coinbase transfer fails
      * @param executionFee_ amount to transfer
-     * @param executionFeeRecipient_ recipient address
      */
-    function _payExecutionFee(uint256 executionFee_, address executionFeeRecipient_) internal {
-        if (executionFee_ > 0) {
-            // if execution fees were increased before the execution, the balance could not be enough
-            // to pay the required, so, the recipient will receive everything that the contract has
-            if (executionFee_ > address(this).balance) executionFee_ = address(this).balance;
-            // solhint-disable-next-line avoid-low-level-calls
-            (bool success, ) = executionFeeRecipient_.call{ value: executionFee_ }("");
-            if (!success) revert ExecutionFeePaymentFailed();
-        }
+    function _payExecutionFee(uint256 executionFee_) internal {
+        // if execution fees were increased before the execution, the balance could not be enough
+        // to pay the required, so, the recipient will receive everything that the contract has
+        if (executionFee_ > address(this).balance) executionFee_ = address(this).balance;
+        _coinbaseExecFeeTransfer(executionFee_);
     }
 
     /**
@@ -604,9 +601,8 @@ contract MocMultiCollateralGuard is MocRebalancer {
      * @notice Processes Operations on every bucket's queue
      * @dev does not revert on Operation failure, throws events according to
      * the Oper type and result
-     * @param executionFeeRecipient_ address who receives all the execution fee
      */
-    function execute(address payable executionFeeRecipient_) external notPaused nonReentrant {
+    function execute() external notPaused nonReentrant {
         MocOperations[] memory bucketsArray = buckets;
         uint256 bucketsCounter;
         uint256 totalExecutionFee;
@@ -628,19 +624,15 @@ contract MocMultiCollateralGuard is MocRebalancer {
                 bucketsCounter += 1;
             }
         }
-        _payExecutionFee(totalExecutionFee, executionFeeRecipient_);
+        _payExecutionFee(totalExecutionFee);
     }
 
     /**
      * @notice Processes Operations on a liquidated bucket
      * @dev does not revert on Operation failure, throws events according to
      * the Oper type and result
-     * @param executionFeeRecipient_ address who receives all the execution fee
      */
-    function executeLiquidatedBucket(
-        MocOperations liquidatedBucket_,
-        address payable executionFeeRecipient_
-    ) external notPaused nonReentrant {
+    function executeLiquidatedBucket(MocOperations liquidatedBucket_) external notPaused nonReentrant {
         if (!bucketIndex[liquidatedBucket_].liquidated) revert BucketNotLiquidated();
         if (MocQueue(liquidatedBucket_.mocQueue()).isEmpty()) revert BucketEmpty();
 
@@ -650,7 +642,7 @@ contract MocMultiCollateralGuard is MocRebalancer {
             0 /*blocksSinceLastPublication; allow to execute everything*/
         );
 
-        _payExecutionFee(totalExecutionFee, executionFeeRecipient_);
+        _payExecutionFee(totalExecutionFee);
     }
 
     /**
@@ -687,6 +679,14 @@ contract MocMultiCollateralGuard is MocRebalancer {
      */
     function setUseMaxLastPublicationBlock(bool useMaxLastPublicationBlock_) external onlyAuthorizedChanger {
         useMaxLastPublicationBlock = useMaxLastPublicationBlock_;
+    }
+
+    /**
+     * @notice sets the address of the coinbase execution fee recipient
+     * @param coinbaseExecFeeRecipient_ address of the coinbase execution fee recipient
+     */
+    function setCoinbaseExecFeeRecipient(address payable coinbaseExecFeeRecipient_) external onlyAuthorizedChanger {
+        coinbaseExecFeeRecipient = coinbaseExecFeeRecipient_;
     }
 
     // @notice used to receive executions fee payment

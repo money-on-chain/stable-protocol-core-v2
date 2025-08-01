@@ -115,15 +115,11 @@ const executeQueue =
   (mocMultiCollateralGuard: MocMultiCollateralGuard) =>
   async ({
     from,
-    recipient,
     startFromBucket = 0,
   }: { from?: Address; recipient?: Address; startFromBucket?: number | "any" } = {}) => {
     let signer;
     if (!from) {
       from = (await getNamedAccounts()).deployer;
-    }
-    if (!recipient) {
-      recipient = (await getNamedAccounts()).deployer;
     }
     signer = await ethers.getSigner(from);
     // This helps the tests to be more deterministic, as they'll all start execution on the same bucket
@@ -135,7 +131,7 @@ const executeQueue =
         if (blocksToMine) await mineNBlocks(blocksToMine);
       }
     }
-    return mocMultiCollateralGuard.connect(signer).execute(recipient);
+    return mocMultiCollateralGuard.connect(signer).execute();
   };
 
 const execWrap = mocMultiCollateralGuard => (execFee, f) => async args => {

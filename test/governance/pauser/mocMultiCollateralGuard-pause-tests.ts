@@ -32,10 +32,10 @@ timedDescribe("Feature: MocMultiCollateralGuard Pausing", function () {
         await mocMultiCollateralGuard.pause();
       });
       it("THEN it fails when a user tries to execute operations", async function () {
-        await expectPauseRevert(mocMultiCollateralGuard.execute(alice));
+        await expectPauseRevert(mocMultiCollateralGuard.execute());
       });
       it("THEN it fails when a user tries to execute operations on a liquidated bucket", async function () {
-        await expectPauseRevert(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target, alice));
+        await expectPauseRevert(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target));
       });
       it("THEN it fails when a user tries to execute a micro liquidation", async function () {
         await expectPauseRevert(mocMultiCollateralGuard.execMicroLiquidation(mocImpl.target, alice));

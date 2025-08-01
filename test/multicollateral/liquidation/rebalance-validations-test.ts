@@ -46,7 +46,7 @@ timedDescribe("Feature: multicollateral micro liquidation validations", function
         await mocFunctions[2].mintTP({ from, tp: tp0, qTP: 23500, execute }),
       ]);
 
-      await mocMultiCollateralGuard.execute(alice);
+      await mocMultiCollateralGuard.execute();
       await addSwappers(mocMultiCollateralGuard, buckets);
     });
     describe("WHEN MocCore rebalance functions caller is not MultiCollateralGuard", () => {

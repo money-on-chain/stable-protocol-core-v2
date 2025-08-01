@@ -49,7 +49,7 @@ timedDescribe("Feature: multicollateral liquidate validations", () => {
         await mocFunctions[2].mintTP({ from, tp: tp0, qTP: 23500, execute }),
       ]);
 
-      await mocMultiCollateralGuard.execute(alice);
+      await mocMultiCollateralGuard.execute();
 
       await addSwappers(mocMultiCollateralGuard, buckets);
 
@@ -82,7 +82,7 @@ timedDescribe("Feature: multicollateral liquidate validations", () => {
     });
     describe("WHEN executeLiquidatedBucket is called for bucket 0", () => {
       it("THEN tx reverts because bucket is not liquidated", async () => {
-        await expect(mocMultiCollateralGuard.executeLiquidatedBucket(mocCore0, alice)).to.be.revertedWithCustomError(
+        await expect(mocMultiCollateralGuard.executeLiquidatedBucket(mocCore0)).to.be.revertedWithCustomError(
           mocMultiCollateralGuard,
           ERRORS.BUCKET_NOT_LIQUIDATED,
         );

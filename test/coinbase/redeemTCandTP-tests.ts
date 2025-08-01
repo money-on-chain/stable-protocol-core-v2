@@ -116,7 +116,7 @@ timedDescribe("Feature: MocCoinbase redeem TC and TP", function () {
           beforeEach(async () => {
             prevTCBalance = await mocFunctions.tcBalanceOf(nonPayable.target.toString());
             prevTPBalance = await mocFunctions.tpBalanceOf(0, nonPayable.target.toString());
-            execTx = await mocMultiCollateralGuard.execute(deployer);
+            execTx = await mocMultiCollateralGuard.execute();
           });
           it("THEN Operations fails with Unhandled Error as non payable contract cannot receive coinbase", async () => {
             await expect(execTx).to.emit(mocQueue, "UnhandledError").withArgs(operId, ERROR_SELECTOR.TRANSFER_FAILED);

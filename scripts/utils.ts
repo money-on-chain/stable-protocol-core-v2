@@ -132,6 +132,7 @@ export const deployMultiCollateralGuard = (artifactBaseName: string) => async (h
       mocAddresses.pauserAddress,
       multiCollateralParams.microLiquidationExecCost,
       multiCollateralParams.liquidationExecCost,
+      multiCollateralParams.coinbaseExecFeeRecipient,
       multiCollateralParams.maxOperPerBatch,
       multiCollateralParams.useMaxLastPublicationBlock,
     ],

@@ -56,7 +56,7 @@ timedDescribe("Feature: multicollateral bucket liquidated", () => {
         mocFunctions[2].mintTP({ from, tp: tp1, qTP: 52.5, execute }), // 30 AC
       ]);
 
-      await mocMultiCollateralGuard.execute(alice);
+      await mocMultiCollateralGuard.execute();
       const [signer] = await ethers.getSigners();
 
       const { coinbaseRC20Wrapper, mocSwapperV3 } = await addSwappers(mocMultiCollateralGuard, buckets);
@@ -194,7 +194,7 @@ timedDescribe("Feature: multicollateral bucket liquidated", () => {
             });
             describe("WHEN executeLiquidatedBucket is called for bucket 0", () => {
               before(async () => {
-                execTX = await mocMultiCollateralGuard.executeLiquidatedBucket(mocCore0, alice);
+                execTX = await mocMultiCollateralGuard.executeLiquidatedBucket(mocCore0);
               });
               it("THEN bucket 0 enqueued operations are executed and funds returned", async () => {
                 // AC, TC and TP locked on bucket 0 are 0
@@ -234,7 +234,7 @@ timedDescribe("Feature: multicollateral bucket liquidated", () => {
               });
               describe("AND queue is executed", () => {
                 before(async () => {
-                  await mocMultiCollateralGuard.execute(alice);
+                  await mocMultiCollateralGuard.execute();
                 });
                 it("THEN operations succeed", async () => {
                   assertPrec(await mocFunctions[1].tcBalanceOf(alice), 1500 + 100 + 100);

@@ -46,11 +46,11 @@ timedDescribe("Feature: multicollateral invalid prices handle error", () => {
         await mocFunctions[1].mintTP({ from, tp: tp0, qTP: 23500, execute }),
       ]);
 
-      await mocMultiCollateralGuard.execute(alice);
+      await mocMultiCollateralGuard.execute();
     });
     describe("WHEN TP 1 has no valid prices on bucket 1", () => {
       const expectMissingProviderEvent = async () => {
-        const tx = await mocMultiCollateralGuard.execute(alice);
+        const tx = await mocMultiCollateralGuard.execute();
         await expect(tx)
           .to.emit(buckets[0].mocQueue, "UnhandledError")
           .withArgs(

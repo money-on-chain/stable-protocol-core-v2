@@ -69,7 +69,7 @@ timedDescribe("Feature: multicollateral liquidate using RTC threshold", () => {
         mocFunctions[2].mintTP({ from, tp: tp1, qTP: 52.5, execute }), // 30 AC
       ]);
 
-      await mocMultiCollateralGuard.execute(alice);
+      await mocMultiCollateralGuard.execute();
       [signer] = await ethers.getSigners();
 
       const {
