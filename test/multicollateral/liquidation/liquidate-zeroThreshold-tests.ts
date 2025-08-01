@@ -112,7 +112,7 @@ timedDescribe("Feature: multicollateral liquidate using no threshold", () => {
           let execTX: ContractTransactionResponse;
           before(async () => {
             await setNextBlockBaseFeePerGas(BASEFEE);
-            execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, alice, { gasPrice: BASEFEE });
+            execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, { gasPrice: BASEFEE });
             await execTX.wait();
             await setNextBlockBaseFeePerGas(0);
           });

@@ -122,11 +122,11 @@ timedDescribe("Feature: multicollateral bucket liquidated", () => {
           before(async () => {
             await setNextBlockBaseFeePerGas(BASEFEE);
             // First liquidation will move all the TP0 and part of the AC to other bucket, but won't clear it completely
-            execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, alice, { gasPrice: BASEFEE });
+            execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, { gasPrice: BASEFEE });
             await execTX.wait();
             // Second liquidation will move all the TP1, empty the bucket AC and so, actually liquidate it
             await setNextBlockBaseFeePerGas(BASEFEE);
-            execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, alice, { gasPrice: BASEFEE });
+            execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, { gasPrice: BASEFEE });
             await execTX.wait();
             await setNextBlockBaseFeePerGas(0);
           });
@@ -147,6 +147,7 @@ timedDescribe("Feature: multicollateral bucket liquidated", () => {
                 mocCore0,
                 {
                   acCoinbasePriceProvider: mocCore0,
+                  rebalanceExecFeeRecipient: ethers.Wallet.createRandom(),
                   rtcThrld: 0,
                   microLiquidationThrld: 0,
                   penaltyRate: 0,
