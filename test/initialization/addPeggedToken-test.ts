@@ -1,5 +1,5 @@
 import { expect } from "chai";
-import { BigNumberish, ContractTransactionResponse } from "ethers";
+import { BigNumberish, ZeroAddress, ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { ERRORS, deployPeggedToken, deployPriceProvider, pEth, timedDescribe, tpParamsDefault } from "../helpers/utils";
 import { MocCARC20, MocRC20, PriceProviderMock } from "../../typechain";
@@ -45,16 +45,11 @@ timedDescribe("Feature: MocCARC20 add Pegged Token", function () {
       mocPeggedToken = await deployPeggedToken({ adminAddress: mocImpl.target.toString(), governorAddress });
       priceProvider = await deployPriceProvider(pEth(1));
     });
-    describe("WHEN a Pegged Token is added with a deprecated price provider", () => {
-      let deprecatedPriceProvider: PriceProviderMock;
-      beforeEach(async () => {
-        deprecatedPriceProvider = await deployPriceProvider(pEth(1));
-        await deprecatedPriceProvider.deprecatePriceProvider();
-      });
+    describe("WHEN a Pegged Token is added with a non conforming price provider", () => {
       it("THEN tx fails because address is invalid", async () => {
-        await expect(
-          mocAddPeggedToken(mocImpl)({ priceProviderAddress: deprecatedPriceProvider.target.toString() }),
-        ).to.be.revertedWithCustomError(mocImpl, ERRORS.MISSING_PROVIDER_PRICE);
+        await expect(mocAddPeggedToken(mocImpl)({ priceProviderAddress: ZeroAddress.toString() })).to.be.revertedWith(
+          "Address: low-level delegate call failed",
+        );
       });
     });
     describe("WHEN a Pegged Token is added with valid parameters", () => {
