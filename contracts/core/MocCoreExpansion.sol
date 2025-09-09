@@ -66,14 +66,10 @@ contract MocCoreExpansion is MocCommons {
 
         /**
          * Price providers may not be valid at the time of adding a
-         * pegged token, so we initialize the last token price used manually
+         * pegged token, so we initialize the last token price with a fixed value.
          * This value should be realistic, otherwise it would momentarily affect the
          * successFee calculation when the protocol starts operating.
-         * We only make sure the priceProvider conforms to the peek interface.
          */
-        try priceProvider.peek() {} catch {
-            revert InvalidAddress();
-        }
         pACtpLstop.push(peggedTokenParams_.tpEma);
         // emit the event
         emit PeggedTokenChange(newTPindex, address(tpToken_), peggedTokenParams_);
@@ -102,14 +98,7 @@ contract MocCoreExpansion is MocCommons {
         PeggedTokenIndex memory ptIndex = peggedTokenIndex[address(tpToken_)];
         if (!ptIndex.exists) revert InvalidAddress();
         uint256 i = ptIndex.index;
-        // if being edited, verifies it is a conforming priceProvider
-        if (peggedTokenParams_.priceProviderAddress != address(pegContainer[i].priceProvider)) {
-            IPriceProvider priceProvider = IPriceProvider(peggedTokenParams_.priceProviderAddress);
-            try priceProvider.peek() {} catch {
-                revert InvalidAddress();
-            }
-            pegContainer[i].priceProvider = priceProvider;
-        }
+        pegContainer[i].priceProvider = IPriceProvider(peggedTokenParams_.priceProviderAddress);
         // set target coverage
         tpCtarg[i] = peggedTokenParams_.tpCtarg;
         // set mint fee pct

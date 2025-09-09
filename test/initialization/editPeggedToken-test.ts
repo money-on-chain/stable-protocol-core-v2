@@ -1,5 +1,5 @@
 import { expect } from "chai";
-import { BigNumberish, ContractTransactionResponse, ZeroAddress } from "ethers";
+import { BigNumberish, ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { ERRORS, timedDescribe, tpParamsDefault } from "../helpers/utils";
 import { MocCARC20, MocRC20, PriceProviderMock } from "../../typechain";
@@ -41,13 +41,6 @@ timedDescribe("Feature: MocCARC20 edit Pegged Token", function () {
   describe("GIVEN a MocCARC20 implementation with two PeggedToken", () => {
     beforeEach(async () => {
       ({ mocImpl, mocPeggedTokens, priceProviders } = await fixtureDeployedMocRC20(2)());
-    });
-    describe("WHEN a Pegged Token price provided edited using a non-conforming price provider", () => {
-      it("THEN tx fails because address is invalid", async () => {
-        await expect(mocEditPeggedToken(mocImpl)({ priceProviderAddress: ZeroAddress.toString() })).to.be.revertedWith(
-          "Address: low-level delegate call failed",
-        );
-      });
     });
     describe("WHEN edit Pegged Token is invoked with an invalid pegged address", () => {
       it("THEN tx fails because address is is not indexed", async () => {
