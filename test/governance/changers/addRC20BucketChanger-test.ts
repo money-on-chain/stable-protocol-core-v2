@@ -33,6 +33,7 @@ const deployChanger = async (
   // use same liquidation params for all the buckets
   const liqParams = {
     acCoinbasePriceProvider: await mocMultiCollateralGuard.acCoinbasePriceProvider(baseBucket),
+    rebalanceExecFeeRecipient: await mocMultiCollateralGuard.rebalanceExecFeeRecipient(baseBucket),
     rtcThrld: await mocMultiCollateralGuard.rtcThrld(baseBucket),
     microLiquidationThrld: await mocMultiCollateralGuard.microLiquidationThrld(baseBucket),
     penaltyRate: await mocMultiCollateralGuard.penaltyRate(baseBucket),
@@ -138,6 +139,7 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
         const newBucketAddress = buckets[2].target.toString();
         const liqParams = {
           acCoinbasePriceProvider: await mocMultiCollateralGuard.acCoinbasePriceProvider(newBucketAddress),
+          rebalanceExecFeeRecipient: await mocMultiCollateralGuard.rebalanceExecFeeRecipient(newBucketAddress),
           rtcThrld: await mocMultiCollateralGuard.rtcThrld(newBucketAddress),
           microLiquidationThrld: await mocMultiCollateralGuard.microLiquidationThrld(newBucketAddress),
           penaltyRate: await mocMultiCollateralGuard.penaltyRate(newBucketAddress),

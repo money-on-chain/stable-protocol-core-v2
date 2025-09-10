@@ -94,7 +94,7 @@ timedDescribe("Feature: MocSwappersV3MultiHop with uniswap - rsk fork", function
         mocFunctions[1].mintTP({ from: docHolderAddress, tp, qTP: 1, execute: false }),
         mocFunctions[2].mintTP({ from: docHolderAddress, tp, qTP: 1, execute: false }),
       ]);
-      await mocMultiCollateralGuard.execute(deployer);
+      await mocMultiCollateralGuard.execute();
 
       // only swap 1 AC to don't empty the pool and get wrong conversions
       const dataProviderMockFactory = await ethers.getContractFactory("DataProviderMock");
@@ -131,7 +131,7 @@ timedDescribe("Feature: MocSwappersV3MultiHop with uniswap - rsk fork", function
         before(async () => {
           mocCore0ACBalance = await mocFunctions[0].acBalanceOf(mocCore0);
           mocCore2ACBalance = await mocFunctions[2].acBalanceOf(mocCore2);
-          await mocMultiCollateralGuard.execMicroLiquidation(mocCore0, deployer);
+          await mocMultiCollateralGuard.execMicroLiquidation(mocCore0);
         });
         it("THEN BPRO is swapped for DOC at a price of 1 DOC = 0.0000088 BPRO", async () => {
           const bproSwapped = mocCore0ACBalance - (await mocFunctions[0].acBalanceOf(mocCore0));
@@ -156,7 +156,7 @@ timedDescribe("Feature: MocSwappersV3MultiHop with uniswap - rsk fork", function
         before(async () => {
           mocCore0ACBalance = await mocFunctions[0].acBalanceOf(mocCore0);
           mocCore2ACBalance = await mocFunctions[2].acBalanceOf(mocCore2);
-          await mocMultiCollateralGuard.execMicroLiquidation(mocCore2, deployer);
+          await mocMultiCollateralGuard.execMicroLiquidation(mocCore2);
         });
         it("THEN DOC is swapped for BPRO at a price of 1 BPRO = 117749.59 DOC", async () => {
           const docSwapped = mocCore2ACBalance - (await mocFunctions[2].acBalanceOf(mocCore2));
@@ -179,7 +179,7 @@ timedDescribe("Feature: MocSwappersV3MultiHop with uniswap - rsk fork", function
         before(async () => {
           mocCore1ACBalance = await mocFunctions[1].acBalanceOf(mocCore1);
           mocCore2ACBalance = await mocFunctions[2].acBalanceOf(mocCore2);
-          await mocMultiCollateralGuard.execMicroLiquidation(mocCore1, deployer);
+          await mocMultiCollateralGuard.execMicroLiquidation(mocCore1);
         });
         it("THEN RBTC is swapped for DOC at a price of 1 DOC = 0.00001 RBTC", async () => {
           const rbtcSwapped = mocCore1ACBalance - (await mocFunctions[1].acBalanceOf(mocCore1));
@@ -204,7 +204,7 @@ timedDescribe("Feature: MocSwappersV3MultiHop with uniswap - rsk fork", function
         before(async () => {
           mocCore1ACBalance = await mocFunctions[1].acBalanceOf(mocCore1);
           mocCore2ACBalance = await mocFunctions[2].acBalanceOf(mocCore2);
-          await mocMultiCollateralGuard.execMicroLiquidation(mocCore2, deployer);
+          await mocMultiCollateralGuard.execMicroLiquidation(mocCore2);
         });
         it("THEN DOC is swapped for RBTC at a price of 1 RBTC = 95445.96 DOC", async () => {
           const docSwapped = mocCore2ACBalance - (await mocFunctions[2].acBalanceOf(mocCore2));

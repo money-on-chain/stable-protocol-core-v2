@@ -53,7 +53,7 @@ timedDescribe("Feature: MocCoinbase gas attack", function () {
       // register one redeemTC operation
       await redeemTCViaFallback();
       await fallback.setIterations(0);
-      referenceExecTx = await mocMultiCollateralGuard.execute(deployer);
+      referenceExecTx = await mocMultiCollateralGuard.execute();
       referenceGasUsed = (await referenceExecTx.wait())?.gasUsed || 0n;
     });
     describe("AND a fallback contract with a redeemTC operation registered", () => {

@@ -10,13 +10,12 @@ timedDescribe("Feature: MocMultiCollateralGuard Pausing", function () {
     let pauser: Address;
     let mocImpl: MocCARC20;
     let mocMultiCollateralGuard: MocMultiCollateralGuard;
-    let alice: Address;
 
     const expectPauseRevert = async (result: any) =>
       expect(result).to.be.revertedWithCustomError(mocMultiCollateralGuard, ERRORS.NOT_WHEN_PAUSED);
 
     before(async function () {
-      ({ deployer: pauser, alice } = await getNamedAccounts());
+      ({ deployer: pauser } = await getNamedAccounts());
       const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, "MocQueueBasefeeMock");
       const mocContracts = await fixtureDeploy();
 
@@ -32,16 +31,16 @@ timedDescribe("Feature: MocMultiCollateralGuard Pausing", function () {
         await mocMultiCollateralGuard.pause();
       });
       it("THEN it fails when a user tries to execute operations", async function () {
-        await expectPauseRevert(mocMultiCollateralGuard.execute(alice));
+        await expectPauseRevert(mocMultiCollateralGuard.execute());
       });
       it("THEN it fails when a user tries to execute operations on a liquidated bucket", async function () {
-        await expectPauseRevert(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target, alice));
+        await expectPauseRevert(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target));
       });
       it("THEN it fails when a user tries to execute a micro liquidation", async function () {
-        await expectPauseRevert(mocMultiCollateralGuard.execMicroLiquidation(mocImpl.target, alice));
+        await expectPauseRevert(mocMultiCollateralGuard.execMicroLiquidation(mocImpl.target));
       });
       it("THEN it fails when a user tries to execute a liquidation", async function () {
-        await expectPauseRevert(mocMultiCollateralGuard.execLiquidation(mocImpl.target, alice));
+        await expectPauseRevert(mocMultiCollateralGuard.execLiquidation(mocImpl.target));
       });
     });
   });

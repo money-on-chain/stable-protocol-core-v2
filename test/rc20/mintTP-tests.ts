@@ -51,7 +51,7 @@ timedDescribe("Feature: MocCARC20 mint TP", function () {
         beforeEach(async () => {
           prevACBalance = await mocFunctions.assetBalanceOf(deployer);
           await collateralAsset.forceTransferToFail(FailType.failWithRevert);
-          execTx = await mocMultiCollateralGuard.execute(deployer);
+          execTx = await mocMultiCollateralGuard.execute();
         });
         it("THEN Operations fails with InsufficientQTPtoMint, and Operation Error event is emitted", async function () {
           await expect(execTx)

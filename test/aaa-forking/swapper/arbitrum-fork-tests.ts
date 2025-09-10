@@ -86,7 +86,7 @@ timedDescribe("Feature: MocSwappersV3 & V4 with uniswap - arbitrum fork", functi
         mocFunctions[1].mintTP({ from: holderAddress, tp, qTP: 10, execute: false }),
       ]);
 
-      await mocMultiCollateralGuard.execute(deployer);
+      await mocMultiCollateralGuard.execute();
 
       // only swap 1 AC to don't empty the pool and get wrong conversions
       const dataProviderMockFactory = await ethers.getContractFactory("DataProviderMock");
@@ -126,7 +126,7 @@ timedDescribe("Feature: MocSwappersV3 & V4 with uniswap - arbitrum fork", functi
           let mocCore1ACBalance: Balance;
           before(async () => {
             mocCore1ACBalance = await mocFunctions[1].acBalanceOf(mocCore1);
-            await mocMultiCollateralGuard.execMicroLiquidation(mocCore0, deployer);
+            await mocMultiCollateralGuard.execMicroLiquidation(mocCore0);
           });
           it("THEN DAI is swapped for ETH at a price of 1914.10", async () => {
             const daiSwapped = pEth(1);
@@ -146,7 +146,7 @@ timedDescribe("Feature: MocSwappersV3 & V4 with uniswap - arbitrum fork", functi
           let mocCore1ACBalance: Balance;
           before(async () => {
             mocCore1ACBalance = await mocFunctions[1].acBalanceOf(mocCore1);
-            await mocMultiCollateralGuard.execMicroLiquidation(mocCore0, deployer);
+            await mocMultiCollateralGuard.execMicroLiquidation(mocCore0);
           });
           it("THEN DAI is swapped for ETH at a price of 1918.87", async () => {
             const daiSwapped = pEth(1);
@@ -167,7 +167,7 @@ timedDescribe("Feature: MocSwappersV3 & V4 with uniswap - arbitrum fork", functi
           let mocCore0ACBalance: Balance;
           before(async () => {
             mocCore0ACBalance = await mocFunctions[0].acBalanceOf(mocCore0);
-            await mocMultiCollateralGuard.execMicroLiquidation(mocCore1, deployer);
+            await mocMultiCollateralGuard.execMicroLiquidation(mocCore1);
           });
           it("THEN ETH is swapped for DAI at a price of 0.0005", async () => {
             const ethSwapped = pEth(1);
@@ -186,7 +186,7 @@ timedDescribe("Feature: MocSwappersV3 & V4 with uniswap - arbitrum fork", functi
           let mocCore0ACBalance: Balance;
           before(async () => {
             mocCore0ACBalance = await mocFunctions[0].acBalanceOf(mocCore0);
-            await mocMultiCollateralGuard.execMicroLiquidation(mocCore1, deployer);
+            await mocMultiCollateralGuard.execMicroLiquidation(mocCore1);
           });
           it("THEN ETH is swapped for DAI at a price of 0.0009", async () => {
             const ethSwapped = pEth(1);

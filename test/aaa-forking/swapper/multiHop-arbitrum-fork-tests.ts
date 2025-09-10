@@ -98,7 +98,7 @@ timedDescribe("Feature: MocSwappersV4MultiHop with uniswap - arbitrum fork", fun
         mocFunctions[1].mintTP({ from: daiHolderAddress, tp, qTP: 1, execute: false }),
         mocFunctions[2].mintTP({ from: daiHolderAddress, tp, qTP: 1, execute: false }),
       ]);
-      await mocMultiCollateralGuard.execute(deployer);
+      await mocMultiCollateralGuard.execute();
 
       // only swap 1 AC to don't empty the pool and get wrong conversions
       const dataProviderMockFactory = await ethers.getContractFactory("DataProviderMock");
@@ -151,7 +151,7 @@ timedDescribe("Feature: MocSwappersV4MultiHop with uniswap - arbitrum fork", fun
         before(async () => {
           mocCore0ACBalance = await mocFunctions[0].acBalanceOf(mocCore0);
           mocCore2ACBalance = await mocFunctions[2].acBalanceOf(mocCore2);
-          await mocMultiCollateralGuard.execMicroLiquidation(mocCore0, deployer);
+          await mocMultiCollateralGuard.execMicroLiquidation(mocCore0);
         });
         it("THEN CRV is swapped for DAI at a price of 1 DAI = 1.513 CRV", async () => {
           const crvSwapped = mocCore0ACBalance - (await mocFunctions[0].acBalanceOf(mocCore0));
@@ -174,7 +174,7 @@ timedDescribe("Feature: MocSwappersV4MultiHop with uniswap - arbitrum fork", fun
         before(async () => {
           mocCore0ACBalance = await mocFunctions[0].acBalanceOf(mocCore0);
           mocCore2ACBalance = await mocFunctions[2].acBalanceOf(mocCore2);
-          await mocMultiCollateralGuard.execMicroLiquidation(mocCore2, deployer);
+          await mocMultiCollateralGuard.execMicroLiquidation(mocCore2);
         });
         it("THEN DAI is swapped for CRV at a price of 1 CRV = 0.668 DAI", async () => {
           const daiSwapped = mocCore2ACBalance - (await mocFunctions[2].acBalanceOf(mocCore2));
@@ -197,7 +197,7 @@ timedDescribe("Feature: MocSwappersV4MultiHop with uniswap - arbitrum fork", fun
         before(async () => {
           mocCore1ACBalance = await mocFunctions[1].acBalanceOf(mocCore1);
           mocCore2ACBalance = await mocFunctions[2].acBalanceOf(mocCore2);
-          await mocMultiCollateralGuard.execMicroLiquidation(mocCore1, deployer);
+          await mocMultiCollateralGuard.execMicroLiquidation(mocCore1);
         });
         it("THEN ETH is swapped for DAI at a price of 1 DAI = 0.0008 ETH", async () => {
           const ethSwapped = mocCore1ACBalance - (await mocFunctions[1].acBalanceOf(mocCore1));
@@ -222,7 +222,7 @@ timedDescribe("Feature: MocSwappersV4MultiHop with uniswap - arbitrum fork", fun
         before(async () => {
           mocCore1ACBalance = await mocFunctions[1].acBalanceOf(mocCore1);
           mocCore2ACBalance = await mocFunctions[2].acBalanceOf(mocCore2);
-          await mocMultiCollateralGuard.execMicroLiquidation(mocCore2, deployer);
+          await mocMultiCollateralGuard.execMicroLiquidation(mocCore2);
         });
         it("THEN DAI is swapped for ETH at a price of 1 ETH = 1766.28 DAI", async () => {
           const daiSwapped = mocCore2ACBalance - (await mocFunctions[2].acBalanceOf(mocCore2));

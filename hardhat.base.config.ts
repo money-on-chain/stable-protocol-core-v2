@@ -141,6 +141,7 @@ const baseDeployParams = {
     useMaxLastPublicationBlock: true,
     microLiquidationExecCost: PCT_BASE / 100n, // 0.01 ether
     liquidationExecCost: PCT_BASE / 10n, // 0.1 ether
+    coinbaseExecFeeRecipient: "0x28A00Af444928D689ddEC7B4D17c0e4a8c9d4061",
   },
   liquidationParams: {
     acCoinbasePriceProviderAddress: "",

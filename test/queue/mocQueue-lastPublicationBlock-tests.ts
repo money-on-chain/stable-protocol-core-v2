@@ -126,7 +126,7 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
           });
           describe("WHEN queue is executed", () => {
             before(async () => {
-              const queueTx = await mocMultiCollateralGuard.execute(alice, { gasLimit });
+              const queueTx = await mocMultiCollateralGuard.execute({ gasLimit });
               await waitTx(queueTx);
             });
             it("THEN op1 and 2 were executed, op 3 was on the queue less than min blocks and op4 was enqueued after last price update", async () => {
@@ -135,7 +135,7 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
             describe("AND queue is executed after minOperWaitingBlk", () => {
               before(async () => {
                 await mineNBlocks(minOperWaitingBlk);
-                await waitTx(await mocMultiCollateralGuard.execute(alice, { gasLimit }));
+                await waitTx(await mocMultiCollateralGuard.execute({ gasLimit }));
               });
               it("THEN op 3 was executed, op4 is still pending", async () => {
                 assertPrec(await mocFunctions[0].tcBalanceOf(alice), 3);
@@ -146,7 +146,7 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
               describe("AND queue is executed after maxOperWaitingBlk", () => {
                 before(async () => {
                   await mineNBlocks(maxOperWaitingBlk);
-                  await waitTx(await mocMultiCollateralGuard.execute(alice, { gasLimit }));
+                  await waitTx(await mocMultiCollateralGuard.execute({ gasLimit }));
                 });
                 it("THEN op 4 was executed, queue is empty", async () => {
                   assertPrec(await mocFunctions[0].tcBalanceOf(alice), 4);
@@ -186,7 +186,7 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
         });
         describe("WHEN queue is executed", () => {
           before(async () => {
-            const execTx = await mocMultiCollateralGuard.execute(alice, { gasLimit });
+            const execTx = await mocMultiCollateralGuard.execute({ gasLimit });
             await waitTx(execTx);
           });
           it("THEN all operations remain in the queue", async () => {
@@ -216,7 +216,7 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
           });
           describe("WHEN queue is executed", () => {
             before(async () => {
-              await waitTx(await mocMultiCollateralGuard.execute(alice, { gasLimit }));
+              await waitTx(await mocMultiCollateralGuard.execute({ gasLimit }));
             });
             it("THEN op1 and 2 were executed, op 3 was on the queue less than min blocks and op4 was enqueued after last price update", async () => {
               assertPrec(await mocFunctions[1].tcBalanceOf(alice), 2);
@@ -224,7 +224,7 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
             describe("AND queue is executed after minOperWaitingBlk", () => {
               before(async () => {
                 await mineNBlocks(minOperWaitingBlk);
-                await waitTx(await mocMultiCollateralGuard.execute(alice, { gasLimit }));
+                await waitTx(await mocMultiCollateralGuard.execute({ gasLimit }));
               });
               it("THEN op 3 was executed, op4 is still pending", async () => {
                 assertPrec(await mocFunctions[1].tcBalanceOf(alice), 3);
@@ -235,7 +235,7 @@ timedDescribe("Feature: MocQueue execute using last publication block", () => {
               describe("AND queue is executed after maxOperWaitingBlk", () => {
                 before(async () => {
                   await mineNBlocks(maxOperWaitingBlk);
-                  await waitTx(await mocMultiCollateralGuard.execute(alice, { gasLimit }));
+                  await waitTx(await mocMultiCollateralGuard.execute({ gasLimit }));
                 });
                 it("THEN op 4 was executed, queue is empty", async () => {
                   assertPrec(await mocFunctions[1].tcBalanceOf(alice), 4);

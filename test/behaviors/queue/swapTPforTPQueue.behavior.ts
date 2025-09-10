@@ -23,7 +23,6 @@ const swapTPforTPQueueBehavior = function (setup: BaseSetupFunction) {
   let tps: MocRC20[];
   let mocQueue: MocQueue;
   let operId: OperId;
-  let executor: Address;
   let alice: Address;
   let bob: Address;
   let assertACResult: any;
@@ -32,14 +31,17 @@ const swapTPforTPQueueBehavior = function (setup: BaseSetupFunction) {
   let prevACBalance: Balance;
   const TP_0 = 0;
   const {
-    execCostParams: { swapTPforTPExecCost },
-  } = getNetworkDeployParams(hre).queueParams;
+    queueParams: {
+      execCostParams: { swapTPforTPExecCost },
+    },
+    multiCollateralParams: { coinbaseExecFeeRecipient },
+  } = getNetworkDeployParams(hre);
   describe("Feature: swap Pegged Token for another Pegged Token", function () {
     async function fixture() {
       let mocContracts;
       ({ mocFunctions, mocContracts } = await loadFixture(setup));
       ({ mocImpl, mocQueue, mocPeggedTokens: tps } = mocContracts);
-      ({ alice, bob, deployer: executor } = await getNamedAccounts());
+      ({ alice, bob } = await getNamedAccounts());
       assertACResult = mocFunctions.assertACResult(-swapTPforTPExecCost);
     }
     beforeEach(async function () {
@@ -86,9 +88,9 @@ const swapTPforTPQueueBehavior = function (setup: BaseSetupFunction) {
           assertPrec(await mocFunctions.tpBalanceOf(TP_0, mocImpl.target.toString()), 12);
         });
         describe("WHEN the operation is executed", function () {
-          let executorBalanceBefore: Balance;
+          let execFeeRecipientBalanceBefore: Balance;
           beforeEach(async function () {
-            executorBalanceBefore = await ethersGetBalance(executor);
+            execFeeRecipientBalanceBefore = await ethersGetBalance(coinbaseExecFeeRecipient);
             await mocFunctions.executeQueue();
           });
           it("THEN Alice TP balance doesn't change", async function () {
@@ -97,11 +99,11 @@ const swapTPforTPQueueBehavior = function (setup: BaseSetupFunction) {
           it("THEN Bucket TP balance is back to zero as tokes were burned", async function () {
             assertPrec(await mocFunctions.tpBalanceOf(TP_0, mocImpl.target.toString()), 0);
           });
-          it("THEN queue executor receives the corresponding execution fees", async function () {
+          it("THEN the execFeeRecipient receives the corresponding execution fees", async function () {
             const mocQueueBalance = await ethersGetBalance(mocQueue.target.toString());
             expect(mocQueueBalance).to.be.equal(0);
-            const executorBalanceAfter = await ethersGetBalance(executor);
-            expect(executorBalanceAfter).to.be.equal(swapTPforTPExecCost + executorBalanceBefore);
+            const execFeeRecipientBalanceAfter = await ethersGetBalance(coinbaseExecFeeRecipient);
+            expect(execFeeRecipientBalanceAfter).to.be.equal(swapTPforTPExecCost + execFeeRecipientBalanceBefore);
           });
         });
       });

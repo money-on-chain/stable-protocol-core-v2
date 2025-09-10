@@ -20,6 +20,7 @@ describe("Feature: Verify all MocMultiCollateralGuard config settings are protec
     const baseBucket = await mocMultiCollateralGuard.buckets(0);
     liqParams = {
       acCoinbasePriceProvider: await mocMultiCollateralGuard.acCoinbasePriceProvider(baseBucket),
+      rebalanceExecFeeRecipient: await mocMultiCollateralGuard.rebalanceExecFeeRecipient(baseBucket),
       rtcThrld: await mocMultiCollateralGuard.rtcThrld(baseBucket),
       microLiquidationThrld: await mocMultiCollateralGuard.microLiquidationThrld(baseBucket),
       penaltyRate: await mocMultiCollateralGuard.penaltyRate(baseBucket),
@@ -54,8 +55,14 @@ describe("Feature: Verify all MocMultiCollateralGuard config settings are protec
     });
     describe(`WHEN setLiquidationExecCost is invoked`, () => {
       it("THEN the new value is assigned", async function () {
-        await mocMultiCollateralGuard.setLiquidationExecCost(21);
-        expect(await mocMultiCollateralGuard.liquidationExecCost()).to.be.equal(21);
+        await mocMultiCollateralGuard.setLiquidationExecCost(22);
+        expect(await mocMultiCollateralGuard.liquidationExecCost()).to.be.equal(22);
+      });
+    });
+    describe(`WHEN setCoinbaseExecFeeRecipient is invoked`, () => {
+      it("THEN the new value is assigned", async function () {
+        await mocMultiCollateralGuard.setCoinbaseExecFeeRecipient(governorMock.target);
+        expect(await mocMultiCollateralGuard.coinbaseExecFeeRecipient()).to.be.equal(governorMock.target);
       });
     });
     describe(`WHEN setMocSwapper is invoked`, () => {
@@ -96,6 +103,11 @@ describe("Feature: Verify all MocMultiCollateralGuard config settings are protec
     describe("WHEN setLiquidationExecCost is invoked", () => {
       it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
         await expectRevertNotAuthorized(mocMultiCollateralGuard.setLiquidationExecCost(22));
+      });
+    });
+    describe("WHEN setCoinbaseExecFeeRecipient is invoked", () => {
+      it("THEN it fails, as it's protected by onlyAuthorizedChanger", async function () {
+        await expectRevertNotAuthorized(mocMultiCollateralGuard.setCoinbaseExecFeeRecipient(governorMock.target));
       });
     });
     describe(`WHEN setMocSwapper is invoked`, () => {

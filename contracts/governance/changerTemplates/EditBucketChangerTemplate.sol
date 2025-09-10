@@ -56,6 +56,7 @@ contract EditBucketChangerTemplate is IChangeContract, Ownable {
         // Only edits the microLiquidationThrld, all the other values are taken from the contracts itself
         bucketParams = BucketParams({
             acCoinbasePriceProvider: mocMultiCollateralGuard.acCoinbasePriceProvider(bucketToEdit),
+            rebalanceExecFeeRecipient: mocMultiCollateralGuard.rebalanceExecFeeRecipient(bucketToEdit),
             rtcThrld: mocMultiCollateralGuard.rtcThrld(bucketToEdit),
             microLiquidationThrld: microLiquidationThrld_, // param edited
             penaltyRate: mocMultiCollateralGuard.penaltyRate(bucketToEdit)

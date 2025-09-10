@@ -28,9 +28,8 @@ timedDescribe("Feature: MocCoinbase mint TP", function () {
     let mocMultiCollateralGuard: MocMultiCollateralGuard;
     let mocFunctions: any;
     let deployer: Address;
-    let feeRecipient: Address;
     beforeEach(async function () {
-      ({ deployer, otherUser: feeRecipient } = await getNamedAccounts());
+      ({ deployer } = await getNamedAccounts());
       const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams, "MocQueueBasefeeMock");
       this.mocContracts = await fixtureDeploy();
       this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
@@ -71,7 +70,7 @@ timedDescribe("Feature: MocCoinbase mint TP", function () {
           let prevACBalance: Balance;
           beforeEach(async () => {
             prevACBalance = await mocFunctions.assetBalanceOf(deployer);
-            execTx = await mocMultiCollateralGuard.execute(feeRecipient);
+            execTx = await mocMultiCollateralGuard.execute();
           });
           it("THEN Operations fails as there is not enough TP to mint, and Operation Error event is emitted", async function () {
             await expect(execTx)
@@ -111,7 +110,7 @@ timedDescribe("Feature: MocCoinbase mint TP", function () {
           let prevACBalance: Balance;
           beforeEach(async () => {
             prevACBalance = await mocFunctions.assetBalanceOf(deployer);
-            execTx = await mocMultiCollateralGuard.execute(feeRecipient);
+            execTx = await mocMultiCollateralGuard.execute();
           });
           it("THEN Operations fails with Unhandled Error as non payable contract cannot receive the surplus AC", async () => {
             await expect(execTx).to.emit(mocQueue, "UnhandledError").withArgs(operId, ERROR_SELECTOR.TRANSFER_FAILED);

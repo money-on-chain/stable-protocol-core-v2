@@ -44,6 +44,7 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
       await mocMultiCollateralGuard.setLiquidationExecCost(0);
       await mocMultiCollateralGuard.editBucket(mocImpl.target.toString(), {
         acCoinbasePriceProvider: CONSTANTS.ZERO_ADDRESS,
+        rebalanceExecFeeRecipient: ethers.Wallet.createRandom(),
         rtcThrld: 0n,
         microLiquidationThrld: 0n,
         penaltyRate: 0n,
@@ -59,7 +60,7 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
       describe("WHEN someone evaluates liquidation", function () {
         it("THEN it doesn't have any effect, as liquidation is disabled", async function () {
           await expect(
-            mocMultiCollateralGuard.execLiquidation(mocImpl.target.toString(), alice),
+            mocMultiCollateralGuard.execLiquidation(mocImpl.target.toString()),
           ).to.be.revertedWithCustomError(mocMultiCollateralGuard, ERRORS.LIQUIDATION_NOT_AVAILABLE);
         });
       });
@@ -74,7 +75,7 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
       describe("WHEN someone tries to execute micro liquidation", function () {
         it("THEN tx fails because micro liquidation is not available", async function () {
           await expect(
-            mocMultiCollateralGuard.execMicroLiquidation(mocImpl.target.toString(), alice),
+            mocMultiCollateralGuard.execMicroLiquidation(mocImpl.target.toString()),
           ).to.be.revertedWithCustomError(mocMultiCollateralGuard, ERRORS.MICRO_LIQUIDATION_NOT_AVAILABLE);
         });
       });
@@ -84,6 +85,7 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
           await priceProviders[1].poke(pEth(0.3));
           await mocMultiCollateralGuard.editBucket(mocImpl.target.toString(), {
             acCoinbasePriceProvider: CONSTANTS.ZERO_ADDRESS,
+            rebalanceExecFeeRecipient: ethers.Wallet.createRandom(),
             rtcThrld: 0n,
             microLiquidationThrld: pEth(1.8),
             penaltyRate: 0n,
@@ -92,7 +94,7 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
         describe("WHEN someone tries to execute micro Liquidation", function () {
           it("THEN tx fails because there is not another bucket available", async function () {
             await expect(
-              mocMultiCollateralGuard.execMicroLiquidation(mocImpl.target.toString(), alice),
+              mocMultiCollateralGuard.execMicroLiquidation(mocImpl.target.toString()),
             ).to.be.revertedWithCustomError(mocMultiCollateralGuard, ERRORS.BUCKET_NOT_AVAILABLE);
           });
         });
@@ -106,7 +108,7 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
             amount: 1000,
           });
           await expect(
-            mocMultiCollateralGuard.execLiquidation(mocImpl.target.toString(), alice),
+            mocMultiCollateralGuard.execLiquidation(mocImpl.target.toString()),
           ).to.be.revertedWithCustomError(mocMultiCollateralGuard, ERRORS.LIQUIDATION_NOT_AVAILABLE);
         });
       });
@@ -115,14 +117,14 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
         before(async function () {
           await baseSetup();
           await mocImpl.setLiqEnabled(true);
-          tx = await mocMultiCollateralGuard.execLiquidation(mocImpl.target.toString(), alice);
+          tx = await mocMultiCollateralGuard.execLiquidation(mocImpl.target.toString());
 
           await priceProviders[0].poke(pEth(1));
           await priceProviders[1].poke(pEth(1));
         });
         describe("WHEN liquidation is evaluated on a bucket that has not been set", function () {
           it("THEN tx reverts because bucket does not exist", async function () {
-            await expect(mocMultiCollateralGuard.execLiquidation(alice, alice)).to.be.revertedWithCustomError(
+            await expect(mocMultiCollateralGuard.execLiquidation(alice)).to.be.revertedWithCustomError(
               mocMultiCollateralGuard,
               ERRORS.BUCKET_DOES_NOT_EXIST,
             );
@@ -256,7 +258,7 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
       await priceProviders[0].poke(pEth(0.1));
       await priceProviders[1].poke(pEth(0.1));
       await mocImpl.setLiqEnabled(true);
-      await mocMultiCollateralGuard.execLiquidation(mocImpl.target.toString(), alice);
+      await mocMultiCollateralGuard.execLiquidation(mocImpl.target.toString());
       // Reset prices to avoid Low coverage failures
       await priceProviders[0].poke(pEth(1));
       await priceProviders[1].poke(pEth(1));
@@ -275,9 +277,7 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
         });
         describe("WHEN queue is executed", function () {
           it("THEN Operations fails with Unhandled Error", async function () {
-            await expectLiquidatedEvent(
-              mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString(), alice),
-            );
+            await expectLiquidatedEvent(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString()));
             // tokens are returned
             assertPrec(await mocImpl.qACLockedInPending(), 0);
           });
@@ -295,9 +295,7 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
         });
         describe("WHEN queue is executed", function () {
           it("THEN Operations fails with Unhandled Error", async function () {
-            await expectLiquidatedEvent(
-              mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString(), alice),
-            );
+            await expectLiquidatedEvent(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString()));
             // tokens are returned
             assertPrec(await mocFunctions.tcBalanceOf(mocImpl.target.toString()), 0);
           });
@@ -315,9 +313,7 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
         });
         describe("WHEN queue is executed", function () {
           it("THEN Operations fails with Unhandled Error", async function () {
-            await expectLiquidatedEvent(
-              mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString(), alice),
-            );
+            await expectLiquidatedEvent(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString()));
             // tokens are returned
             assertPrec(await mocImpl.qACLockedInPending(), 0);
           });
@@ -335,9 +331,7 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
         });
         describe("WHEN queue is executed", function () {
           it("THEN Operations fails with Unhandled Error", async function () {
-            await expectLiquidatedEvent(
-              mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString(), alice),
-            );
+            await expectLiquidatedEvent(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString()));
             // tokens are returned
             assertPrec(await mocFunctions.tpBalanceOf(0, mocImpl.target.toString()), 0);
           });
@@ -355,9 +349,7 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
         });
         describe("WHEN queue is executed", function () {
           it("THEN Operations fails with Unhandled Error", async function () {
-            await expectLiquidatedEvent(
-              mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString(), alice),
-            );
+            await expectLiquidatedEvent(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString()));
             // tokens are returned
             assertPrec(await mocFunctions.tpBalanceOf(0, mocImpl.target.toString()), 0);
           });
@@ -375,9 +367,7 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
         });
         describe("WHEN queue is executed", function () {
           it("THEN Operations fails with Unhandled Error", async function () {
-            await expectLiquidatedEvent(
-              mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString(), alice),
-            );
+            await expectLiquidatedEvent(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString()));
             // tokens are returned
             assertPrec(await mocFunctions.tpBalanceOf(0, mocImpl.target.toString()), 0);
           });
@@ -395,9 +385,7 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
         });
         describe("WHEN queue is executed", function () {
           it("THEN Operations fails with Unhandled Error", async function () {
-            await expectLiquidatedEvent(
-              mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString(), alice),
-            );
+            await expectLiquidatedEvent(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString()));
             // tokens are returned
             assertPrec(await mocFunctions.tcBalanceOf(mocImpl.target.toString()), 0);
           });
@@ -417,9 +405,7 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
         });
         describe("WHEN queue is executed", function () {
           it("THEN Operations fails with Unhandled Error", async function () {
-            await expectLiquidatedEvent(
-              mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString(), alice),
-            );
+            await expectLiquidatedEvent(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString()));
             // tokens are returned
             assertPrec(await mocFunctions.tcBalanceOf(mocImpl.target.toString()), 0);
             assertPrec(await mocFunctions.tpBalanceOf(0, mocImpl.target.toString()), 0);
@@ -438,9 +424,7 @@ const shouldBehaveLikeLiquidable = function (fixture: any, functions: any) {
         });
         describe("WHEN queue is executed", function () {
           it("THEN Operations fails with Unhandled Error", async function () {
-            await expectLiquidatedEvent(
-              mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString(), alice),
-            );
+            await expectLiquidatedEvent(mocMultiCollateralGuard.executeLiquidatedBucket(mocImpl.target.toString()));
             // tokens are returned
             assertPrec(await mocImpl.qACLockedInPending(), 0);
           });

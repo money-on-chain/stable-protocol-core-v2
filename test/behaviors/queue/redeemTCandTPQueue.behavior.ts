@@ -21,20 +21,22 @@ const redeemTCandTPQueueBehavior = function () {
   let tps: MocRC20[];
   let mocQueue: MocQueue;
   let operId: OperId;
-  let executor: Address;
   let alice: Address;
   let execTx: ContractTransactionResponse;
   let prevTCBalance: Balance;
   let prevTPBalance: Balance;
   const TP_0 = 0;
   const {
-    execCostParams: { redeemTCandTPExecCost },
-  } = getNetworkDeployParams(hre).queueParams;
+    queueParams: {
+      execCostParams: { redeemTCandTPExecCost },
+    },
+    multiCollateralParams: { coinbaseExecFeeRecipient },
+  } = getNetworkDeployParams(hre);
   describe("Feature: joint Redeem TC and TP operation", function () {
     beforeEach(async function () {
       mocFunctions = this.mocFunctions;
       ({ mocImpl, mocQueue, mocPeggedTokens: tps } = this.mocContracts);
-      ({ alice, deployer: executor } = await getNamedAccounts());
+      ({ alice } = await getNamedAccounts());
     });
     describe("GIVEN alice has 3000 TC, 23500 TP 0", function () {
       beforeEach(async function () {
@@ -80,9 +82,9 @@ const redeemTCandTPQueueBehavior = function () {
           assertPrec(await mocFunctions.tpBalanceOf(TP_0, mocImpl.target.toString()), 800);
         });
         describe("WHEN the operation is executed", function () {
-          let executorBalanceBefore: Balance;
+          let execFeeRecipientBalanceBefore: Balance;
           beforeEach(async function () {
-            executorBalanceBefore = await ethersGetBalance(executor);
+            execFeeRecipientBalanceBefore = await ethersGetBalance(coinbaseExecFeeRecipient);
             await mocFunctions.executeQueue();
           });
           it("THEN Alice TC balance doesn't change as all is redeemed", async function () {
@@ -95,11 +97,11 @@ const redeemTCandTPQueueBehavior = function () {
             assertPrec(await mocFunctions.tcBalanceOf(mocImpl.target.toString()), 0);
             assertPrec(await mocFunctions.tpBalanceOf(TP_0, mocImpl.target.toString()), 0);
           });
-          it("THEN queue executor receives the corresponding execution fees", async function () {
+          it("THEN the execFeeRecipient receives the corresponding execution fees", async function () {
             const mocQueueBalance = await ethersGetBalance(mocQueue.target.toString());
             expect(mocQueueBalance).to.be.equal(0);
-            const executorBalanceAfter = await ethersGetBalance(executor);
-            expect(executorBalanceAfter).to.be.equal(redeemTCandTPExecCost + executorBalanceBefore);
+            const execFeeRecipientBalanceAfter = await ethersGetBalance(coinbaseExecFeeRecipient);
+            expect(execFeeRecipientBalanceAfter).to.be.equal(redeemTCandTPExecCost + execFeeRecipientBalanceBefore);
           });
         });
         describe("AND Pegged Token has been revaluated leaving the protocol below coverage", function () {

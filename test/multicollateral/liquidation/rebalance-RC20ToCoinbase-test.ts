@@ -6,7 +6,7 @@ import { loadFixture, setNextBlockBaseFeePerGas } from "@nomicfoundation/hardhat
 import { assertPrec } from "../../helpers/assertHelper";
 import { mocFunctionsRC20 } from "../../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
-import { Balance, ERRORS, pEth, timedDescribe } from "../../helpers/utils";
+import { ERRORS, pEth, timedDescribe } from "../../helpers/utils";
 import {
   DataProviderMock,
   MocMultiCollateralGuard,
@@ -65,7 +65,7 @@ timedDescribe("Feature: multicollateral micro liquidation from RC20 to coinbase"
         mocFunctions[2].mintTP({ from, tp: tp1, qTP: 52.5, execute }), // 30 AC
       ]);
 
-      await mocMultiCollateralGuard.execute(alice);
+      await mocMultiCollateralGuard.execute();
       [signer] = await ethers.getSigners();
 
       const {
@@ -147,15 +147,12 @@ timedDescribe("Feature: multicollateral micro liquidation from RC20 to coinbase"
         assertPrec(qACExecFee, "0.011111111111111111");
       });
       describe("AND the micro liquidation is executed", () => {
-        let executorACBalanceIncrement: Balance;
         let execTX: ContractTransactionResponse;
         before(async () => {
-          executorACBalanceIncrement = await mocFunctions[0].acBalanceOf(alice);
           await setNextBlockBaseFeePerGas(BASEFEE);
-          execTX = await mocMultiCollateralGuard.execMicroLiquidation(mocCore0, alice, { gasPrice: BASEFEE });
+          execTX = await mocMultiCollateralGuard.execMicroLiquidation(mocCore0, { gasPrice: BASEFEE });
           await execTX.wait();
           await setNextBlockBaseFeePerGas(0);
-          executorACBalanceIncrement = (await mocFunctions[0].acBalanceOf(alice)) - executorACBalanceIncrement;
         });
         it("THEN a MicroLiquidationExecuted event is emitted", async () => {
           await expect(execTX)
@@ -174,8 +171,10 @@ timedDescribe("Feature: multicollateral micro liquidation from RC20 to coinbase"
         it("THEN bucket 0 coverage increase to rtc = 1.8", async () => {
           assertPrec(await buckets[0].mocImpl.getCglb(), await mocMultiCollateralGuard.rtcThrld(mocCore0));
         });
-        it("THEN executor AC 0 balance increase by 0.011", async () => {
-          assertPrec(executorACBalanceIncrement, "0.011111111111111111");
+        it("THEN exec fee recipient balance increase by 0.011", async () => {
+          const rebalanceExecFeeRecipient = await mocMultiCollateralGuard.rebalanceExecFeeRecipient(mocCore0);
+          const execFeeRecipientBalanceIncrement = await mocFunctions[0].acBalanceOf(rebalanceExecFeeRecipient);
+          assertPrec(execFeeRecipientBalanceIncrement, "0.011111111111111111");
         });
         it("THEN bucket 0 nTP 0 is 6166.51 = 23500 - 17333.48", async () => {
           assertPrec(await buckets[0].mocImpl.getNTP(tp0), "6166.519546027742749090");
@@ -209,7 +208,7 @@ timedDescribe("Feature: multicollateral micro liquidation from RC20 to coinbase"
         });
         describe("WHEN trying to execute micro liquidation again", () => {
           it("THEN tx reverts because micro liquidation threshold is not reached", async () => {
-            await expect(mocMultiCollateralGuard.execMicroLiquidation(mocCore0, alice)).to.be.revertedWithCustomError(
+            await expect(mocMultiCollateralGuard.execMicroLiquidation(mocCore0)).to.be.revertedWithCustomError(
               mocMultiCollateralGuard,
               ERRORS.MICRO_LIQUIDATION_NOT_AVAILABLE,
             );
@@ -301,7 +300,7 @@ timedDescribe("Feature: multicollateral micro liquidation from RC20 to coinbase"
             describe("AND the micro liquidation is executed", () => {
               before(async () => {
                 await setNextBlockBaseFeePerGas(BASEFEE);
-                const execML = await mocMultiCollateralGuard.execMicroLiquidation(mocCore0, alice, {
+                const execML = await mocMultiCollateralGuard.execMicroLiquidation(mocCore0, {
                   gasPrice: BASEFEE,
                 });
                 await execML.wait();

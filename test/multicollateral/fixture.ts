@@ -122,6 +122,7 @@ export const fixtureDeployedMulticollateral = async (
   // use same liquidation params for all the buckets
   const liqParams = {
     acCoinbasePriceProvider: await mocMultiCollateralGuard.acCoinbasePriceProvider(mocCARC20.target.toString()),
+    rebalanceExecFeeRecipient: ethers.Wallet.createRandom(),
     rtcThrld: await mocMultiCollateralGuard.rtcThrld(mocCARC20.target.toString()),
     microLiquidationThrld: await mocMultiCollateralGuard.microLiquidationThrld(mocCARC20.target.toString()),
     penaltyRate: await mocMultiCollateralGuard.penaltyRate(mocCARC20.target.toString()),

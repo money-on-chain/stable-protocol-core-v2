@@ -47,7 +47,7 @@ timedDescribe("Feature: MocRC20 Upgradeability UUPS", () => {
     // mint 10 TC
     const execFee = await mocQueue.execCost(1); // mintTC execution fee
     await mocImpl.mintTC(10, deployer, noVendor, { value: execFee + 100n });
-    await mocMultiCollateralGuard.execute(deployer);
+    await mocMultiCollateralGuard.execute();
   });
 
   describe("GIVEN a Changer contract is set up to upgrade MocRC20", () => {

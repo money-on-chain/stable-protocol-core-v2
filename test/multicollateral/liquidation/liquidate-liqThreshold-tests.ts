@@ -60,7 +60,7 @@ timedDescribe("Feature: multicollateral liquidate using liquidation threshold", 
         mocFunctions[2].mintTP({ from, tp: tp1, qTP: 52.5, execute }), // 30 AC
       ]);
 
-      await mocMultiCollateralGuard.execute(alice);
+      await mocMultiCollateralGuard.execute();
       const [signer] = await ethers.getSigners();
 
       const { coinbaseRC20Wrapper, mocSwapperV3 } = await addSwappers(mocMultiCollateralGuard, buckets);
@@ -133,7 +133,7 @@ timedDescribe("Feature: multicollateral liquidate using liquidation threshold", 
           let execTX: ContractTransactionResponse;
           before(async () => {
             await setNextBlockBaseFeePerGas(BASEFEE);
-            execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, alice, { gasPrice: BASEFEE });
+            execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, { gasPrice: BASEFEE });
             await execTX.wait();
             await setNextBlockBaseFeePerGas(0);
           });
@@ -179,7 +179,7 @@ timedDescribe("Feature: multicollateral liquidate using liquidation threshold", 
           describe("AND the liquidation is executed again on bucket 0", () => {
             before(async () => {
               await setNextBlockBaseFeePerGas(BASEFEE);
-              execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, alice, { gasPrice: BASEFEE });
+              execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, { gasPrice: BASEFEE });
               await execTX.wait();
               await setNextBlockBaseFeePerGas(0);
             });
@@ -221,7 +221,7 @@ timedDescribe("Feature: multicollateral liquidate using liquidation threshold", 
             describe("AND the liquidation is executed again on bucket 0", () => {
               before(async () => {
                 await setNextBlockBaseFeePerGas(BASEFEE);
-                execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, alice, { gasPrice: BASEFEE });
+                execTX = await mocMultiCollateralGuard.execLiquidation(mocCore0, { gasPrice: BASEFEE });
                 await execTX.wait();
                 await setNextBlockBaseFeePerGas(0);
               });
@@ -253,7 +253,7 @@ timedDescribe("Feature: multicollateral liquidate using liquidation threshold", 
               });
               describe("AND the liquidation is executed again", () => {
                 it("THEN tx reverts because does not exist", async () => {
-                  await expect(mocMultiCollateralGuard.execLiquidation(mocCore0, alice)).to.be.revertedWithCustomError(
+                  await expect(mocMultiCollateralGuard.execLiquidation(mocCore0)).to.be.revertedWithCustomError(
                     mocMultiCollateralGuard,
                     ERRORS.BUCKET_DOES_NOT_EXIST,
                   );

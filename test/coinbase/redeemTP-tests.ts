@@ -100,7 +100,7 @@ timedDescribe("Feature: MocCoinbase redeem TP", function () {
           let prevTPBalance: Balance;
           beforeEach(async () => {
             prevTPBalance = await mocFunctions.tpBalanceOf(0, nonPayable.target.toString());
-            execTx = await mocMultiCollateralGuard.execute(deployer);
+            execTx = await mocMultiCollateralGuard.execute();
           });
           it("THEN Operations fails with Unhandled Error", async () => {
             await expect(execTx).to.emit(mocQueue, "UnhandledError").withArgs(operId, ERROR_SELECTOR.TRANSFER_FAILED);
