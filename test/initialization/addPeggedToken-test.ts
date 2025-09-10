@@ -45,18 +45,6 @@ timedDescribe("Feature: MocCARC20 add Pegged Token", function () {
       mocPeggedToken = await deployPeggedToken({ adminAddress: mocImpl.target.toString(), governorAddress });
       priceProvider = await deployPriceProvider(pEth(1));
     });
-    describe("WHEN a Pegged Token is added with a deprecated price provider", () => {
-      let deprecatedPriceProvider: PriceProviderMock;
-      beforeEach(async () => {
-        deprecatedPriceProvider = await deployPriceProvider(pEth(1));
-        await deprecatedPriceProvider.deprecatePriceProvider();
-      });
-      it("THEN tx fails because address is invalid", async () => {
-        await expect(
-          mocAddPeggedToken(mocImpl)({ priceProviderAddress: deprecatedPriceProvider.target.toString() }),
-        ).to.be.revertedWithCustomError(mocImpl, ERRORS.MISSING_PROVIDER_PRICE);
-      });
-    });
     describe("WHEN a Pegged Token is added with valid parameters", () => {
       let tx: ContractTransactionResponse;
       beforeEach(async () => {

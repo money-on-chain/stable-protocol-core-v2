@@ -1,7 +1,7 @@
 import { expect } from "chai";
 import { BigNumberish, ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
-import { ERRORS, deployPriceProvider, pEth, timedDescribe, tpParamsDefault } from "../helpers/utils";
+import { ERRORS, timedDescribe, tpParamsDefault } from "../helpers/utils";
 import { MocCARC20, MocRC20, PriceProviderMock } from "../../typechain";
 import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 
@@ -41,18 +41,6 @@ timedDescribe("Feature: MocCARC20 edit Pegged Token", function () {
   describe("GIVEN a MocCARC20 implementation with two PeggedToken", () => {
     beforeEach(async () => {
       ({ mocImpl, mocPeggedTokens, priceProviders } = await fixtureDeployedMocRC20(2)());
-    });
-    describe("WHEN a Pegged Token price provided edited using a deprecated provider", () => {
-      let deprecatedPriceProvider: PriceProviderMock;
-      beforeEach(async () => {
-        deprecatedPriceProvider = await deployPriceProvider(pEth(1));
-        await deprecatedPriceProvider.deprecatePriceProvider();
-      });
-      it("THEN tx fails because address is invalid", async () => {
-        await expect(
-          mocEditPeggedToken(mocImpl)({ priceProviderAddress: deprecatedPriceProvider.target.toString() }),
-        ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_ADDRESS);
-      });
     });
     describe("WHEN edit Pegged Token is invoked with an invalid pegged address", () => {
       it("THEN tx fails because address is is not indexed", async () => {

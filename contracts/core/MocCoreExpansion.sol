@@ -45,6 +45,7 @@ contract MocCoreExpansion is MocCommons {
      */
     function addPeggedToken(IMocRC20 tpToken_, PeggedTokenParams calldata peggedTokenParams_) external {
         IPriceProvider priceProvider = IPriceProvider(peggedTokenParams_.priceProviderAddress);
+
         if (peggedTokenIndex[address(tpToken_)].exists) revert PeggedTokenAlreadyAdded();
         uint256 newTPindex = uint256(tpTokens.length);
         peggedTokenIndex[address(tpToken_)] = PeggedTokenIndex({ index: newTPindex, exists: true });
@@ -62,8 +63,14 @@ contract MocCoreExpansion is MocCommons {
         // set EMA initial value and smoothing factor
         tpEma.push(EmaItem({ ema: peggedTokenParams_.tpEma, sf: peggedTokenParams_.tpEmaSf }));
         tpiou.push();
-        // reverts if price provider is invalid
-        pACtpLstop.push(_getPACtp(newTPindex));
+
+        /**
+         * Price providers may not be valid at the time of adding a
+         * pegged token, so we initialize the last token price with a fixed value.
+         * This value should be realistic, otherwise it would momentarily affect the
+         * successFee calculation when the protocol starts operating.
+         */
+        pACtpLstop.push(peggedTokenParams_.tpEma);
         // emit the event
         emit PeggedTokenChange(newTPindex, address(tpToken_), peggedTokenParams_);
     }
@@ -91,13 +98,7 @@ contract MocCoreExpansion is MocCommons {
         PeggedTokenIndex memory ptIndex = peggedTokenIndex[address(tpToken_)];
         if (!ptIndex.exists) revert InvalidAddress();
         uint256 i = ptIndex.index;
-        // if being edited, verifies it is a valid priceProvider
-        if (peggedTokenParams_.priceProviderAddress != address(pegContainer[i].priceProvider)) {
-            IPriceProvider priceProvider = IPriceProvider(peggedTokenParams_.priceProviderAddress);
-            (, bool has) = priceProvider.peek();
-            if (!has) revert InvalidAddress();
-            pegContainer[i].priceProvider = priceProvider;
-        }
+        pegContainer[i].priceProvider = IPriceProvider(peggedTokenParams_.priceProviderAddress);
         // set target coverage
         tpCtarg[i] = peggedTokenParams_.tpCtarg;
         // set mint fee pct
