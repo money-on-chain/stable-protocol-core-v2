@@ -31,6 +31,10 @@ contract PriceProviderMock is IPriceProvider {
         has = false;
     }
 
+    function restorePriceProvider() external {
+        has = true;
+    }
+
     function getLastPublicationBlock() external view returns (uint256) {
         if (useLastPublicationBlock) return lastPublicationBlock;
         else return block.number;
