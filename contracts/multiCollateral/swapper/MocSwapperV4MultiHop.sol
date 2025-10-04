@@ -77,7 +77,18 @@ contract MocSwapperV4MultiHop is IMocSwapper, MocUpgradable {
         uint256 amountOutMin_,
         address recipient_
     ) external payable returns (uint256 amountOut) {
-        return _swap(Constants.ETH, tokenOut_, msg.value, amountOutMin_, recipient_);
+        return _swapExactInput(Constants.ETH, tokenOut_, msg.value, amountOutMin_, recipient_);
+    }
+
+    /**
+     * @inheritdoc IMocSwapper
+     */
+    function swapCoinbaseExactOutput(
+        address tokenOut_,
+        uint256 amountOut_,
+        address recipient_
+    ) external payable returns (uint256 amountIn) {
+        return _swapExactOutput(Constants.ETH, tokenOut_, amountOut_, msg.value, recipient_);
     }
 
     /**
@@ -93,11 +104,29 @@ contract MocSwapperV4MultiHop is IMocSwapper, MocUpgradable {
         SafeERC20.safeTransferFrom(IERC20(tokenIn_), msg.sender, address(this), amountIn_);
         SafeERC20.safeApprove(IERC20(tokenIn_), address(permit2), amountIn_);
         permit2.approve(tokenIn_, address(universalRouter), uint160(amountIn_), uint48(block.timestamp));
-        return _swap(tokenIn_, tokenOut_, amountIn_, amountOutMin_, recipient_);
+        return _swapExactInput(tokenIn_, tokenOut_, amountIn_, amountOutMin_, recipient_);
     }
 
     /**
-     * @notice swap RC20 token.
+     * @inheritdoc IMocSwapper
+     */
+    function swapRC20ExactOutput(
+        address tokenIn_,
+        address tokenOut_,
+        uint256 amountOut_,
+        uint256 amountInMax_,
+        address recipient_
+    ) external returns (uint256 amountIn) {
+        SafeERC20.safeTransferFrom(IERC20(tokenIn_), msg.sender, address(this), amountInMax_);
+        SafeERC20.safeApprove(IERC20(tokenIn_), address(permit2), amountInMax_);
+        permit2.approve(tokenIn_, address(universalRouter), uint160(amountInMax_), uint48(block.timestamp));
+        amountIn = _swapExactOutput(tokenIn_, tokenOut_, amountOut_, amountInMax_, recipient_);
+        // reset allowance to zero
+        SafeERC20.safeApprove(IERC20(tokenIn_), address(permit2), 0);
+    }
+
+    /**
+     * @notice swap RC20 token using exact input (multi-hop)
      * @param tokenIn_ RC20 token to send. If address(0) use the coinbase wrapper
      * @param tokenOut_ RC20 token to receive. If address(0) use the coinbase wrapper
      * @param amountIn_ amount of tokens to swap
@@ -105,7 +134,7 @@ contract MocSwapperV4MultiHop is IMocSwapper, MocUpgradable {
      * @param recipient_ address who receives the tokens
      * @return amountOut amount of RC20 tokens received
      */
-    function _swap(
+    function _swapExactInput(
         address tokenIn_,
         address tokenOut_,
         uint256 amountIn_,
@@ -152,6 +181,73 @@ contract MocSwapperV4MultiHop is IMocSwapper, MocUpgradable {
         // transfer tokenOut to the recipient
         amountOut = currencyOut.balanceOfSelf();
         currencyOut.transfer(recipient_, amountOut);
+    }
+
+    /**
+     * @notice swap RC20 token using exact output (multi-hop)
+     * @param tokenIn_ RC20 token to send. If address(0) use the coinbase wrapper
+     * @param tokenOut_ RC20 token to receive. If address(0) use the coinbase wrapper
+     * @param amountOut_ amount of tokens to receive in the swap
+     * @param amountInMax_ maximum amount of tokens to spend
+     * @param recipient_ address who receives the tokens
+     * @return amountIn amount of RC20 tokens spent
+     */
+    function _swapExactOutput(
+        address tokenIn_,
+        address tokenOut_,
+        uint256 amountOut_,
+        uint256 amountInMax_,
+        address recipient_
+    ) internal returns (uint256 amountIn) {
+        Currency currencyIn = Currency.wrap(tokenIn_);
+        Currency currencyOut = Currency.wrap(tokenOut_);
+
+        // encode the Universal Router command
+        bytes memory commands = abi.encodePacked(
+            // this command specifies that we want to perform a V4 swap
+            uint8(Commands.V4_SWAP),
+            // // this command specifies that we want to sweep any remaining tokenIn back
+            uint8(Commands.SWEEP)
+        );
+        bytes[] memory inputs = new bytes[](2);
+
+        // encode V4Router actions
+        bytes memory actions = abi.encodePacked(
+            // this action specifies that we want to perform an exact output swap using a path key
+            uint8(Actions.SWAP_EXACT_OUT),
+            // this action ensures all input tokens involved in the swap are properly paid
+            uint8(Actions.SETTLE_ALL),
+            // this final action collects all output tokens after the swap is complete
+            uint8(Actions.TAKE_ALL)
+        );
+
+        // prepare parameters for each action
+        bytes[] memory params = new bytes[](3);
+        params[0] = abi.encode(
+            IV4Router.ExactOutputParams({
+                currencyOut: currencyOut,
+                path: pathKeys[currencyOut][currencyIn],
+                amountOut: uint128(amountOut_),
+                amountInMaximum: uint128(amountInMax_)
+            })
+        );
+        params[1] = abi.encode(tokenIn_, amountInMax_);
+        params[2] = abi.encode(tokenOut_, amountOut_);
+
+        // combine actions and params into inputs for the swap command
+        inputs[0] = abi.encode(actions, params);
+        // params for the sweep command
+        inputs[1] = abi.encode(tokenIn_, address(this));
+
+        // execute the swap and the sweep
+        universalRouter.execute{ value: msg.value }(commands, inputs, block.timestamp + DEADLINE);
+
+        uint256 surplus = currencyIn.balanceOfSelf();
+        amountIn = amountInMax_ - surplus;
+        // transfer tokenOut to the recipient
+        currencyOut.transfer(recipient_, amountOut_);
+        // transfer tokenIn back to the sender
+        currencyIn.transfer(msg.sender, surplus);
     }
 
     // ------- Only Authorized Changer Functions -------

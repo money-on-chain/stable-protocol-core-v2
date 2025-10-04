@@ -79,7 +79,18 @@ contract MocSwapperV4 is IMocSwapper, MocUpgradable {
         uint256 amountOutMin_,
         address recipient_
     ) external payable returns (uint256 amountOut) {
-        return _swap(Constants.ETH, tokenOut_, msg.value, amountOutMin_, recipient_);
+        return _swapExactInput(Constants.ETH, tokenOut_, msg.value, amountOutMin_, recipient_);
+    }
+
+    /**
+     * @inheritdoc IMocSwapper
+     */
+    function swapCoinbaseExactOutput(
+        address tokenOut_,
+        uint256 amountOut_,
+        address recipient_
+    ) external payable returns (uint256 amountIn) {
+        return _swapExactOutput(Constants.ETH, tokenOut_, amountOut_, msg.value, recipient_);
     }
 
     /**
@@ -95,11 +106,29 @@ contract MocSwapperV4 is IMocSwapper, MocUpgradable {
         SafeERC20.safeTransferFrom(IERC20(tokenIn_), msg.sender, address(this), amountIn_);
         SafeERC20.safeApprove(IERC20(tokenIn_), address(permit2), amountIn_);
         permit2.approve(tokenIn_, address(universalRouter), uint160(amountIn_), uint48(block.timestamp));
-        return _swap(tokenIn_, tokenOut_, amountIn_, amountOutMin_, recipient_);
+        return _swapExactInput(tokenIn_, tokenOut_, amountIn_, amountOutMin_, recipient_);
     }
 
     /**
-     * @notice swap RC20 token.
+     * @inheritdoc IMocSwapper
+     */
+    function swapRC20ExactOutput(
+        address tokenIn_,
+        address tokenOut_,
+        uint256 amountOut_,
+        uint256 amountInMax_,
+        address recipient_
+    ) external returns (uint256 amountIn) {
+        SafeERC20.safeTransferFrom(IERC20(tokenIn_), msg.sender, address(this), amountInMax_);
+        SafeERC20.safeApprove(IERC20(tokenIn_), address(permit2), amountInMax_);
+        permit2.approve(tokenIn_, address(universalRouter), uint160(amountInMax_), uint48(block.timestamp));
+        amountIn = _swapExactOutput(tokenIn_, tokenOut_, amountOut_, amountInMax_, recipient_);
+        // reset allowance to zero
+        SafeERC20.safeApprove(IERC20(tokenIn_), address(permit2), 0);
+    }
+
+    /**
+     * @notice swap RC20 token using exact input
      * @param tokenIn_ RC20 token to send. If address(0) use the coinbase wrapper
      * @param tokenOut_ RC20 token to receive. If address(0) use the coinbase wrapper
      * @param amountIn_ amount of tokens to swap
@@ -107,7 +136,7 @@ contract MocSwapperV4 is IMocSwapper, MocUpgradable {
      * @param recipient_ address who receives the tokens
      * @return amountOut amount of RC20 tokens received
      */
-    function _swap(
+    function _swapExactInput(
         address tokenIn_,
         address tokenOut_,
         uint256 amountIn_,
@@ -175,6 +204,86 @@ contract MocSwapperV4 is IMocSwapper, MocUpgradable {
         // transfer tokenOut to the recipient
         amountOut = currencyOut.balanceOfSelf();
         currencyOut.transfer(recipient_, amountOut);
+    }
+
+    function _swapExactOutput(
+        address tokenIn_,
+        address tokenOut_,
+        uint256 amountOut_,
+        uint256 amountInMax_,
+        address recipient_
+    ) internal returns (uint256 amountIn) {
+        Currency currency0;
+        Currency currency1;
+        Currency currencyIn = Currency.wrap(tokenIn_);
+        Currency currencyOut = Currency.wrap(tokenOut_);
+        bool zeroForOne;
+        // the PoolKey ID is built by ordering the token addresses, currency0 must be the lowest number
+        if (tokenIn_ < tokenOut_) {
+            currency0 = currencyIn;
+            currency1 = currencyOut;
+            zeroForOne = true;
+        } else {
+            currency1 = currencyIn;
+            currency0 = currencyOut;
+            zeroForOne = false;
+        }
+
+        PoolKey memory poolKey = PoolKey({
+            currency0: currency0,
+            currency1: currency1,
+            fee: fees[tokenIn_][tokenOut_],
+            tickSpacing: tickSpacings[tokenIn_][tokenOut_],
+            hooks: hooks[tokenIn_][tokenOut_]
+        });
+        // encode the Universal Router command
+        bytes memory commands = abi.encodePacked(
+            // this command specifies that we want to perform a V4 swap
+            uint8(Commands.V4_SWAP),
+            // this command specifies that we want to sweep any remaining tokenIn back
+            uint8(Commands.SWEEP)
+        );
+        bytes[] memory inputs = new bytes[](2);
+
+        // encode V4Router actions
+        bytes memory actions = abi.encodePacked(
+            // this action specifies that we want to perform an exact output swap using a single pool
+            uint8(Actions.SWAP_EXACT_OUT_SINGLE),
+            // this action ensures all input tokens involved in the swap are properly paid
+            uint8(Actions.SETTLE_ALL),
+            // this action collects all output tokens after the swap is complete
+            uint8(Actions.TAKE_ALL)
+        );
+
+        // prepare parameters for each action
+        bytes[] memory params = new bytes[](3);
+        params[0] = abi.encode(
+            IV4Router.ExactOutputSingleParams({
+                poolKey: poolKey,
+                zeroForOne: zeroForOne, // true if we're swapping currency0 for currency1
+                amountOut: uint128(amountOut_),
+                amountInMaximum: uint128(amountInMax_),
+                hookData: bytes("") // no hook data needed
+            })
+        );
+        params[1] = abi.encode(tokenIn_, amountInMax_);
+        params[2] = abi.encode(tokenOut_, amountOut_);
+
+        // combine actions and params into inputs for the swap command
+        inputs[0] = abi.encode(actions, params);
+        // params for the sweep command
+        inputs[1] = abi.encode(tokenIn_, address(this));
+
+        // execute the swap and the sweep
+        // use recommended deadline: https://docs.uniswap.org/contracts/v4/quickstart/swap#35-executing-the-swap
+        universalRouter.execute{ value: msg.value }(commands, inputs, block.timestamp + DEADLINE);
+
+        uint256 surplus = currencyIn.balanceOfSelf();
+        amountIn = amountInMax_ - surplus;
+        // transfer tokenOut to the recipient
+        currencyOut.transfer(recipient_, amountOut_);
+        // transfer tokenIn back to the sender
+        currencyIn.transfer(msg.sender, surplus);
     }
 
     // ------- Only Authorized Changer Functions -------
