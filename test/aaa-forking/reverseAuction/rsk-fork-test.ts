@@ -28,6 +28,7 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
   let mocReverseAuctionRifToMoc: MocReverseAuction;
   let mocToken: ERC20;
   let rifToken: ERC20;
+  const orderThreshold = pEth(2);
   const outputAccount = "0x0000000000000000000000000000000000000111";
   const holderAddress = "0xb151984e9d1911EBd3e0a32cEFd1F55023C1b30c"; // https://explorer.rootstock.io/address/0xb151984e9d1911EBd3e0a32cEFd1F55023C1b30c
   const WRBTC = "0x542fDA317318eBF1d3DEAf76E0b632741A7e677d"; // https://explorer.rootstock.io/address/0x542fda317318ebf1d3deaf76e0b632741a7e677d
@@ -88,6 +89,7 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
         MOC,
         RBTC,
         outputAccount,
+        orderThreshold,
       );
       // deploy MocReverseAuction RBTC -> MOC
       mocReverseAuctionRbtcToMoc = await mocReverseAuctionFactory.deploy(
@@ -96,6 +98,7 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
         RBTC,
         MOC,
         outputAccount,
+        orderThreshold,
       );
       // deploy MocReverseAuction MOC -> RIF
       mocReverseAuctionMocToRif = await mocReverseAuctionFactory.deploy(
@@ -104,6 +107,7 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
         MOC,
         RIF,
         outputAccount,
+        orderThreshold,
       );
       // deploy MocReverseAuction RIF -> MOC
       mocReverseAuctionRifToMoc = await mocReverseAuctionFactory.deploy(
@@ -112,6 +116,7 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
         RIF,
         MOC,
         outputAccount,
+        orderThreshold,
       );
     }
 
@@ -121,10 +126,22 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
         before(async () => {
           await loadFixture(baseSetup);
           await mocToken.transfer(mocReverseAuctionMocToRbtc.target, pEth(10));
+          expect(await mocReverseAuctionMocToRbtc.readyToTriggerOrders()).to.be.equal(true);
           tx = await mocReverseAuctionMocToRbtc.triggerOrders();
         });
         it("THEN MocReverseAuction MOC balance decrease by 1", async () => {
           assertPrec(await mocToken.balanceOf(mocReverseAuctionMocToRbtc.target), 9);
+        });
+        it("THEN readyToTriggerOrders is still true", async () => {
+          expect(await mocReverseAuctionMocToRbtc.readyToTriggerOrders()).to.be.equal(true);
+        });
+        describe("WHEN orderThreshold is set to 10 MOC", () => {
+          before(async () => {
+            await mocReverseAuctionMocToRbtc.setOrderThreshold(pEth(10));
+          });
+          it("THEN readyToTriggerOrders is false", async () => {
+            expect(await mocReverseAuctionMocToRbtc.readyToTriggerOrders()).to.be.equal(false);
+          });
         });
         it("THEN outputAccount RBTC balance increase by 0.00000078", async () => {
           assertPrec(await ethersGetBalance(outputAccount), "0.000000787570796534");
@@ -163,10 +180,15 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
         before(async () => {
           await loadFixture(baseSetup);
           await ethersSendValue(holderAddress, mocReverseAuctionRbtcToMoc.target.toString(), pEth(1));
+          // even with readyToTriggerOrders returning false, triggerOrders can still be called
+          expect(await mocReverseAuctionRbtcToMoc.readyToTriggerOrders()).to.be.equal(false);
           tx = await mocReverseAuctionRbtcToMoc.triggerOrders();
         });
         it("THEN MocReverseAuction RBTC balance decrease by 1", async () => {
           assertPrec(await ethersGetBalance(mocReverseAuctionRbtcToMoc.target.toString()), 0);
+        });
+        it("THEN readyToTriggerOrders is false", async () => {
+          expect(await mocReverseAuctionRbtcToMoc.readyToTriggerOrders()).to.be.equal(false);
         });
         it("THEN outputAccount MOC balance increase by 486401.18", async () => {
           assertPrec(await mocToken.balanceOf(outputAccount), "486401.184163885048820734");
@@ -242,6 +264,9 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
       it("THEN setOutputAccount fails", async function () {
         await expectRevertNotAuthorized(mocReverseAuctionMocToRbtc.setOutputAccount(MOC));
       });
+      it("THEN setOrderThreshold fails", async function () {
+        await expectRevertNotAuthorized(mocReverseAuctionMocToRbtc.setOrderThreshold(pEth(1)));
+      });
     });
     describe("WHEN governor authorizes changes", function () {
       before(async function () {
@@ -262,6 +287,10 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
       it("THEN setOutputAccount succeeds", async function () {
         await mocReverseAuctionMocToRbtc.setOutputAccount(MOC);
         expect(await mocReverseAuctionMocToRbtc.outputAccount()).to.be.equal(MOC);
+      });
+      it("THEN setOrderThreshold succeeds", async function () {
+        await mocReverseAuctionMocToRbtc.setOrderThreshold(pEth(1));
+        expect(await mocReverseAuctionMocToRbtc.orderThreshold()).to.be.equal(pEth(1));
       });
     });
     after(async () => {
