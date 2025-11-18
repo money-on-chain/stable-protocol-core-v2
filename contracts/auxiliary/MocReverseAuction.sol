@@ -31,6 +31,8 @@ contract MocReverseAuction is Governed, ReentrancyGuard {
     address public tokenOut;
     // address who receives the swapped token
     address public outputAccount;
+    // minimum amount of tokenIn that justifies trigger exchange orders
+    uint256 public orderThreshold;
 
     /**
      * @notice constructor
@@ -39,14 +41,23 @@ contract MocReverseAuction is Governed, ReentrancyGuard {
      * @param tokenIn_ token to accumulate and swap
      * @param tokenOut_ token to receive in the swap
      * @param outputAccount_ address who receives the swapped token
+     * @param orderThreshold_ minimum amount of tokenIn that justifies trigger exchange orders
      */
-    constructor(address governor_, address mocSwapper_, address tokenIn_, address tokenOut_, address outputAccount_) {
+    constructor(
+        address governor_,
+        address mocSwapper_,
+        address tokenIn_,
+        address tokenOut_,
+        address outputAccount_,
+        uint256 orderThreshold_
+    ) {
         _disableInitializers();
         governor = IGovernor(governor_);
         mocSwapper = IMocSwapper(mocSwapper_);
         tokenIn = tokenIn_;
         tokenOut = tokenOut_;
         outputAccount = outputAccount_;
+        orderThreshold = orderThreshold_;
     }
 
     /**
@@ -113,6 +124,14 @@ contract MocReverseAuction is Governed, ReentrancyGuard {
         emit Triggered(_tokenIn, _tokenOut, amountIn, amountOut, _outputAccount);
     }
 
+    /**
+     * @notice Returns `true` if there is enough tokenIn to justify exchange orders
+     * @dev triggerOrders should only be called when this function returns true but it is not enforced
+     **/
+    function readyToTriggerOrders() external view returns (bool) {
+        return (_balanceOfSelf(tokenIn) >= orderThreshold);
+    }
+
     // ------- Only Authorized Changer Functions -------
 
     /**
@@ -161,6 +180,15 @@ contract MocReverseAuction is Governed, ReentrancyGuard {
      */
     function setOutputAccount(address outputAccount_) external onlyAuthorizedChanger {
         outputAccount = outputAccount_;
+    }
+
+    /**
+     * @notice sets a new orderThreshold
+     * @dev only the authorized changer can call this function
+     * @param orderThreshold_ new minimum amount of tokenIn that justifies trigger exchange orders
+     */
+    function setOrderThreshold(uint256 orderThreshold_) external onlyAuthorizedChanger {
+        orderThreshold = orderThreshold_;
     }
 
     // @notice used to receive coinbase
