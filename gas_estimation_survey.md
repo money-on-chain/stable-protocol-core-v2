@@ -6,24 +6,7 @@ It estimates both queuing and execution costs for all protocol operations and qu
 
 It also informs cost constraints for supporting multiple collaterals. This is an initial viability check, other requisites and costs such as oracles to use and cost of other protocol tasks are out of scope.
 
-Operations in scope:
-
-- mintTC
-- redeemTC
-- mintTP
-- redeemTP
-- swapTPforTP
-- swapTPforTC
-- swapTCforTP
-- redeemTCandTP
-- mintTCandTP
-
-Target networks
-
-- Ethereum
-- Arbitrum
-- Polygon
-- BSC
+Target networks are Ethereum, Arbitrum, Polygon and BSC.
 
 ## Initial StableX configuration assumptions
 
