@@ -14,7 +14,7 @@ describeConditional("Feature: MocCoinbase gas estimation", function () {
         this.mocContracts = await fixtureDeploy();
         this.mocFunctions = await mocFunctionsCoinbase(this.mocContracts);
       });
-      gasEstimationBehavior();
+      gasEstimationBehavior("RSK", simParams());
     });
   });
 });

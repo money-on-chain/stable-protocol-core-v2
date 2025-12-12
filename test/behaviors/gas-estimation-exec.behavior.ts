@@ -1,19 +1,28 @@
 // @ts-nocheck
+import { formatUnits } from "ethers";
 import { getNamedAccounts, ethers } from "hardhat";
 import { Address } from "hardhat-deploy/dist/types";
-import { mineNBlocks, pEth, simParams } from "../helpers/utils";
+import { mineNBlocks, pEth } from "../helpers/utils";
 import { MocRC20 } from "../../typechain";
 
 const gasEstimationExecBehavior = function ({
-  bucketAmount = 1,
+  network,
+  bucketAmount,
   tpAmount,
   iterations,
   avgOperPerBatch,
+  gasPricesWei,
+  feeTokenPrice,
+  gasAdjustementMultiplier = 1,
 }: {
-  bucketAmount?: number;
+  network: string;
+  bucketAmount: number;
   tpAmount: number;
   iterations: number;
   avgOperPerBatch: number;
+  gasPricesWei: { max: number; min: number; median: number };
+  feeTokenPrice: number;
+  gasAdjustementMultiplier?: number;
 }) {
   let buckets: { contracts: any; functions: any }[] = [];
   let feeToken: MocRC20;
@@ -22,24 +31,35 @@ const gasEstimationExecBehavior = function ({
   let charlie: Address;
   let vendor: Address;
   let gasSummaries = {};
-  const { gasPrice, btcUsdPrice } = simParams();
 
-  const gasData = (currStats, gasUsed: number) => ({
-    count: currStats.count + 1,
-    min: Math.min(currStats.min, gasUsed),
-    avg: currStats.avg + gasUsed,
-    max: Math.max(currStats.max, gasUsed),
-  });
+  const gasData = (currStats, rawGasUsed: number) => {
+    const gasUsed = rawGasUsed * gasAdjustementMultiplier;
+    return {
+      count: currStats.count + 1,
+      minGas: Math.min(currStats.minGas, gasUsed),
+      avgGas: currStats.avgGas + gasUsed,
+      maxGas: Math.max(currStats.maxGas, gasUsed),
+    };
+  };
 
   const setStats = async (op, operationsInBatch, tx) => {
     const txReceipt = await tx.wait();
 
-    const topicOpError = buckets[0].contracts.mocQueue.interface.getEvent("OperationError").topicHash;
-    const topicUnhandledError = buckets[0].contracts.mocQueue.interface.getEvent("UnhandledError").topicHash;
+    const iface = buckets[0].contracts.mocQueue.interface;
+
+    const topicOpError = iface.getEvent("OperationError").topicHash;
+    const topicUnhandledError = iface.getEvent("UnhandledError").topicHash;
     const failed = txReceipt?.logs?.some(it => it.topics[0] === topicOpError || it.topics[0] === topicUnhandledError);
+
     // Failed operations shouldn't be accounted
     if (failed) {
-      console.log("FAILED OPERATION !!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+      console.log("!!! Failed operation.", op);
+      for (const log of txReceipt.logs) {
+        const parsed = iface.parseLog(log);
+        if (parsed) {
+          console.log("Event", parsed.name);
+        }
+      }
       return;
     }
     const gasUsedPerOper = Number(txReceipt.gasUsed) / operationsInBatch;
@@ -47,7 +67,7 @@ const gasEstimationExecBehavior = function ({
   };
 
   const describeConditional = process.env.GAS_ESTIMATION === "true" ? describe : describe.skip;
-  describeConditional("Feature: queue executing gas estimation per Operation Type", function () {
+  describeConditional("Running estimation", function () {
     beforeEach(async function () {
       if (bucketAmount > 1) {
         buckets = this.buckets.map((it, i) => ({ contracts: it, functions: this.bucketsFncs[i] }));
@@ -57,12 +77,12 @@ const gasEstimationExecBehavior = function ({
       feeToken = buckets[0].contracts.feeToken;
       ({ alice, bob, charlie, vendor } = await getNamedAccounts());
       // initialize bucket to not skip the functions where there are comparisons with 0
-      for (let j = 0; j < bucketAmount; j++) {
-        await buckets[j].functions.mintTC({ from: alice, qTC: 10e9 });
+      for (const bucket of buckets) {
+        await bucket.functions.mintTC({ from: alice, qTC: 10e9 });
+        await Promise.all(
+          bucket.contracts.mocPeggedTokens.map((p, i) => bucket.functions.mintTP({ i, from: alice, qTP: 100e6 })),
+        );
       }
-      await Promise.all(
-        buckets[0].contracts.mocPeggedTokens.map((p, i) => buckets[0].functions.mintTP({ i, from: alice, qTP: 10e6 })),
-      );
 
       // Guarantee Alice has fee Token Balance
       await feeToken.mint(alice, pEth(10e3));
@@ -98,11 +118,15 @@ const gasEstimationExecBehavior = function ({
           feeTokenProbability = 1;
         }
         // Use fee Token ~50% of the time
-        await feeToken
+        const receipt = await feeToken
           .connect(await ethers.getSigner(alice))
           .approve(buckets[j].contracts.mocImpl.target.toString(), pEth(feeTokenProbability > 0.5 ? 100 : 0));
+
+        await receipt.wait();
+
         return f(args);
       };
+
       const getOps = mocFncs => {
         const operations = {
           mintTC: (j, i) => operWrap(j, i, mocFncs.mintTC)({ ...getParams(i) }),
@@ -128,7 +152,7 @@ const gasEstimationExecBehavior = function ({
             operPerBucket = j == bucketAmount - 1 ? batchSize - operPerBucket : operPerBucket;
             const mocFnc = buckets[j].functions;
             if (i == 0) {
-              gasSummaries[op] = { min: Number.MAX_SAFE_INTEGER, max: 0, avg: 0, count: 0 };
+              gasSummaries[op] = { minGas: Number.MAX_SAFE_INTEGER, maxGas: 0, avgGas: 0, count: 0 };
             }
             for (let k = 0; k < operPerBucket; k++) {
               await mineNBlocks((Math.random() * 5).toFixed(0));
@@ -146,11 +170,25 @@ const gasEstimationExecBehavior = function ({
         }
       }
       for (let op of Object.keys(ops[0])) {
-        gasSummaries[op].avg = (gasSummaries[op].avg / gasSummaries[op].count).toFixed(0);
-        gasSummaries[op].min = gasSummaries[op].min.toFixed(0);
-        gasSummaries[op].max = gasSummaries[op].max.toFixed(0);
-        gasSummaries[op]["~fee USD"] = ((gasSummaries[op].avg * gasPrice * btcUsdPrice) / 1e18).toFixed(2);
+        gasSummaries[op].avgGas = (gasSummaries[op].avgGas / gasSummaries[op].count).toFixed(0);
+        gasSummaries[op].minGas = gasSummaries[op].minGas.toFixed(0);
+        gasSummaries[op].maxGas = gasSummaries[op].maxGas.toFixed(0);
+
+        gasSummaries[op]["$ Best"] = ((gasSummaries[op].minGas * gasPricesWei.min * feeTokenPrice) / 1e18).toFixed(4);
+        gasSummaries[op]["$ Worst"] = ((gasSummaries[op].maxGas * gasPricesWei.max * feeTokenPrice) / 1e18).toFixed(4);
+
+        for (const priceField of ["min", "avg", "median", "max"]) {
+          const gasPrice = gasPricesWei[priceField];
+          gasSummaries[op][`$ avgGas @ ${formatUnits(gasPrice, "gwei")}gw`] = (
+            (gasSummaries[op].avgGas * gasPrice * feeTokenPrice) /
+            1e18
+          ).toFixed(4);
+        }
       }
+
+      console.log(
+        `${network} Executing; Price: $${feeTokenPrice}; Average OPs per batch: ${avgOperPerBatch}; Collaterals: ${bucketAmount}; Pegs: ${tpAmount}; Gas adjustment: ${gasAdjustementMultiplier}`,
+      );
       console.table(gasSummaries);
     }).timeout(10e6);
   });
