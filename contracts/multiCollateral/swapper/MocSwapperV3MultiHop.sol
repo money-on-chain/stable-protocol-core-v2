@@ -114,7 +114,7 @@ contract MocSwapperV3MultiHop is IMocSwapper, MocUpgradable {
         address recipient_
     ) internal returns (uint256 amountOut) {
         address tokenIn = tokenIn_ == COINBASE ? address(coinbaseWrapper) : tokenIn_;
-        SafeERC20.safeApprove(IERC20(tokenIn), address(swapRouter), amountIn_);
+        SafeERC20.forceApprove(IERC20(tokenIn), address(swapRouter), amountIn_);
         IV3SwapRouter.ExactInputParams memory params = IV3SwapRouter.ExactInputParams({
             path: encodedPaths[tokenIn_][tokenOut_],
             recipient: recipient_,

@@ -447,7 +447,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
             qACOut = mocSwapper_.swapCoinbase{ value: qACtoSwap_ }(tokenOut_, qACmin_, address(targetBucket_));
             _coinbaseExecFeeTransfer(qACExecFee_);
         } else {
-            SafeERC20.safeApprove(IERC20(tokenIn_), address(mocSwapper_), qACtoSwap_);
+            SafeERC20.forceApprove(IERC20(tokenIn_), address(mocSwapper_), qACtoSwap_);
             qACOut = mocSwapper_.swapRC20(tokenIn_, tokenOut_, qACtoSwap_, qACmin_, address(targetBucket_));
             SafeERC20.safeTransfer(IERC20(tokenIn_), rebalanceExecFeeRecipient[originBucket_], qACExecFee_);
         }

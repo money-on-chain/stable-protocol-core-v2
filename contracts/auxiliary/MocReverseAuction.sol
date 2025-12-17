@@ -118,7 +118,7 @@ contract MocReverseAuction is Governed, ReentrancyGuard {
         if (_tokenIn == COINBASE) {
             amountOut = _mocSwapper.swapCoinbase{ value: amountIn }(_tokenOut, amountOutMin, _outputAccount);
         } else {
-            SafeERC20.safeApprove(IERC20(_tokenIn), address(_mocSwapper), amountIn);
+            SafeERC20.forceApprove(IERC20(_tokenIn), address(_mocSwapper), amountIn);
             amountOut = _mocSwapper.swapRC20(_tokenIn, _tokenOut, amountIn, amountOutMin, _outputAccount);
         }
         emit Triggered(_tokenIn, _tokenOut, amountIn, amountOut, _outputAccount);
