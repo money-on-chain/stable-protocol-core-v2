@@ -93,7 +93,7 @@ contract MocSwapperV4 is IMocSwapper, MocUpgradable {
         address recipient_
     ) external returns (uint256 amountOut) {
         SafeERC20.safeTransferFrom(IERC20(tokenIn_), msg.sender, address(this), amountIn_);
-        SafeERC20.safeApprove(IERC20(tokenIn_), address(permit2), amountIn_);
+        SafeERC20.forceApprove(IERC20(tokenIn_), address(permit2), amountIn_);
         permit2.approve(tokenIn_, address(universalRouter), uint160(amountIn_), uint48(block.timestamp));
         return _swap(tokenIn_, tokenOut_, amountIn_, amountOutMin_, recipient_);
     }

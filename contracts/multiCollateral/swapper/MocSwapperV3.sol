@@ -113,7 +113,7 @@ contract MocSwapperV3 is IMocSwapper, MocUpgradable {
         address recipient_
     ) internal returns (uint256 amountOut) {
         address tokenIn = tokenIn_ == COINBASE ? address(coinbaseWrapper) : tokenIn_;
-        SafeERC20.safeApprove(IERC20(tokenIn), address(swapRouter), amountIn_);
+        SafeERC20.forceApprove(IERC20(tokenIn), address(swapRouter), amountIn_);
         IV3SwapRouter.ExactInputSingleParams memory params = IV3SwapRouter.ExactInputSingleParams({
             tokenIn: tokenIn,
             tokenOut: tokenOut_ == COINBASE ? address(coinbaseWrapper) : tokenOut_,
