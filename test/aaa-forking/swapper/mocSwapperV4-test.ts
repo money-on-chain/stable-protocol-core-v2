@@ -28,7 +28,7 @@ describe("MocSwapperV4 forked Ethereum mainnet", function () {
 
   before(async function () {
     // use mainnet fork
-    await helpers.reset("https://eth.llamarpc.com", 23492100);
+    await helpers.reset(process.env["ETH_MAINNET_RPC"] || "https://eth.llamarpc.com", 23492100);
     await helpers.impersonateAccount(holderAddress);
 
     ({ deployer } = await getNamedAccounts());

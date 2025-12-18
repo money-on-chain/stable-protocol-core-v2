@@ -19,6 +19,7 @@ contract MocSwapperV3MultiHop is IMocSwapper, MocUpgradable {
     // ------- Custom Errors -------
     error WrongLength();
     error CoinbaseTransferFailed();
+    error PartialSwap();
 
     // ------- Storage -------
     // uniswapV3 router contracts
@@ -126,7 +127,7 @@ contract MocSwapperV3MultiHop is IMocSwapper, MocUpgradable {
         // return excess tokenIn
         if (amountInMax_ > amountIn) {
             // reset allowance to zero
-            SafeERC20.safeApprove(IERC20(tokenIn_), address(swapRouter), 0);
+            SafeERC20.forceApprove(IERC20(tokenIn_), address(swapRouter), 0);
             SafeERC20.safeTransfer(IERC20(tokenIn_), msg.sender, amountInMax_ - amountIn);
         }
 
@@ -160,8 +161,12 @@ contract MocSwapperV3MultiHop is IMocSwapper, MocUpgradable {
             amountOutMinimum: amountOutMin_
         });
 
+        uint256 balanceBefore = IERC20(tokenIn).balanceOf(address(this));
+
         // Execute the swap
         amountOut = swapRouter.exactInput(params);
+
+        if (IERC20(tokenIn).balanceOf(address(this)) != balanceBefore - amountIn_) revert PartialSwap();
     }
 
     /**
@@ -181,15 +186,23 @@ contract MocSwapperV3MultiHop is IMocSwapper, MocUpgradable {
         address recipient_
     ) internal returns (uint256 amountIn) {
         address tokenIn = tokenIn_ == COINBASE ? address(coinbaseWrapper) : tokenIn_;
-        SafeERC20.safeApprove(IERC20(tokenIn), address(swapRouter), amountInMax_);
+        address tokenOut = tokenOut_ == COINBASE ? address(coinbaseWrapper) : tokenOut_;
+        SafeERC20.forceApprove(IERC20(tokenIn), address(swapRouter), amountInMax_);
         IV3SwapRouter.ExactOutputParams memory params = IV3SwapRouter.ExactOutputParams({
             path: encodedPaths[tokenOut_][tokenIn_], // reversed path for exact output
             recipient: recipient_,
             amountOut: amountOut_,
             amountInMaximum: amountInMax_
         });
+
+        uint256 balanceBefore = IERC20(tokenOut).balanceOf(recipient_);
+
         // Execute the swap
         amountIn = swapRouter.exactOutput(params);
+
+        // NOTICE: When using a standard Uniswap Router, exactOutput reverts before this does.
+        // but we keep this here defensively, it's worth the gas.
+        if (IERC20(tokenOut).balanceOf(recipient_) != balanceBefore + amountOut_) revert PartialSwap();
     }
 
     /**

@@ -25,6 +25,7 @@ contract MocSwapperV4MultiHop is IMocSwapper, MocUpgradable {
     uint256 public constant DEADLINE = 20;
     // ------- Custom Errors -------
     error WrongLength();
+    error PartialSwap();
 
     // ------- Storage -------
     // uniswap universal router
@@ -118,11 +119,9 @@ contract MocSwapperV4MultiHop is IMocSwapper, MocUpgradable {
         address recipient_
     ) external returns (uint256 amountIn) {
         SafeERC20.safeTransferFrom(IERC20(tokenIn_), msg.sender, address(this), amountInMax_);
-        SafeERC20.safeApprove(IERC20(tokenIn_), address(permit2), amountInMax_);
+        SafeERC20.forceApprove(IERC20(tokenIn_), address(permit2), amountInMax_);
         permit2.approve(tokenIn_, address(universalRouter), uint160(amountInMax_), uint48(block.timestamp));
         amountIn = _swapExactOutput(tokenIn_, tokenOut_, amountOut_, amountInMax_, recipient_);
-        // reset allowance to zero
-        SafeERC20.safeApprove(IERC20(tokenIn_), address(permit2), 0);
     }
 
     /**
@@ -174,9 +173,15 @@ contract MocSwapperV4MultiHop is IMocSwapper, MocUpgradable {
         // combine actions and params into inputs
         inputs[0] = abi.encode(actions, params);
 
+        uint256 balanceBefore = currencyIn.balanceOfSelf();
+
         // execute the swap
         // use recommended deadline: https://docs.uniswap.org/contracts/v4/quickstart/swap#35-executing-the-swap
         universalRouter.execute{ value: msg.value }(commands, inputs, block.timestamp + DEADLINE);
+
+        // We must defensively check the swap behaved as expected, spending the full amount and
+        // returning at least the required amount.
+        if (currencyIn.balanceOfSelf() != balanceBefore - amountIn_) revert PartialSwap();
 
         // transfer tokenOut to the recipient
         amountOut = currencyOut.balanceOfSelf();
@@ -239,8 +244,13 @@ contract MocSwapperV4MultiHop is IMocSwapper, MocUpgradable {
         // params for the sweep command
         inputs[1] = abi.encode(tokenIn_, address(this));
 
+        uint256 balanceBefore = currencyOut.balanceOfSelf();
+
         // execute the swap and the sweep
         universalRouter.execute{ value: msg.value }(commands, inputs, block.timestamp + DEADLINE);
+
+        // We must defensively check the swap behaved as expected, returning at least the required amount.
+        if (currencyOut.balanceOfSelf() != balanceBefore + amountOut_) revert PartialSwap();
 
         uint256 surplus = currencyIn.balanceOfSelf();
         amountIn = amountInMax_ - surplus;
