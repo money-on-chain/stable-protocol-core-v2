@@ -72,7 +72,23 @@ contract MocSwapperV3MultiHop is IMocSwapper, MocUpgradable {
         address recipient_
     ) external payable returns (uint256 amountOut) {
         coinbaseWrapper.deposit{ value: msg.value }();
-        return _swap(COINBASE, tokenOut_, msg.value, amountOutMin_, recipient_);
+        return _swapExactInput(COINBASE, tokenOut_, msg.value, amountOutMin_, recipient_);
+    }
+
+    /**
+     * @inheritdoc IMocSwapper
+     */
+    function swapCoinbaseExactOutput(
+        address tokenOut_,
+        uint256 amountOut_,
+        address recipient_
+    ) external payable returns (uint256 amountIn) {
+        coinbaseWrapper.deposit{ value: msg.value }();
+        amountIn = _swapExactOutput(COINBASE, tokenOut_, amountOut_, msg.value, recipient_);
+        // return excess coinbase
+        if (msg.value > amountIn) {
+            _unwrapAndTransfer(msg.value - amountIn, msg.sender);
+        }
     }
 
     /**
@@ -87,18 +103,40 @@ contract MocSwapperV3MultiHop is IMocSwapper, MocUpgradable {
     ) external returns (uint256 amountOut) {
         SafeERC20.safeTransferFrom(IERC20(tokenIn_), msg.sender, address(this), amountIn_);
         bool unwrap = tokenOut_ == address(0);
-        amountOut = _swap(tokenIn_, tokenOut_, amountIn_, amountOutMin_, unwrap ? address(this) : recipient_);
+        amountOut = _swapExactInput(tokenIn_, tokenOut_, amountIn_, amountOutMin_, unwrap ? address(this) : recipient_);
 
         if (unwrap) {
-            coinbaseWrapper.withdraw(amountOut);
-            // solhint-disable-next-line avoid-low-level-calls
-            (bool success, ) = address(recipient_).call{ value: amountOut }("");
-            if (!success) revert CoinbaseTransferFailed();
+            _unwrapAndTransfer(amountOut, recipient_);
         }
     }
 
     /**
-     * @notice swap RC20 token.
+     * @inheritdoc IMocSwapper
+     */
+    function swapRC20ExactOutput(
+        address tokenIn_,
+        address tokenOut_,
+        uint256 amountOut_,
+        uint256 amountInMax_,
+        address recipient_
+    ) external returns (uint256 amountIn) {
+        SafeERC20.safeTransferFrom(IERC20(tokenIn_), msg.sender, address(this), amountInMax_);
+        bool unwrap = tokenOut_ == address(0);
+        amountIn = _swapExactOutput(tokenIn_, tokenOut_, amountOut_, amountInMax_, unwrap ? address(this) : recipient_);
+        // return excess tokenIn
+        if (amountInMax_ > amountIn) {
+            // reset allowance to zero
+            SafeERC20.safeApprove(IERC20(tokenIn_), address(swapRouter), 0);
+            SafeERC20.safeTransfer(IERC20(tokenIn_), msg.sender, amountInMax_ - amountIn);
+        }
+
+        if (unwrap) {
+            _unwrapAndTransfer(amountOut_, recipient_);
+        }
+    }
+
+    /**
+     * @notice swap RC20 token using exact input
      * @param tokenIn_ RC20 token to send. If address(0) use the coinbase wrapper
      * @param tokenOut_ RC20 token to receive. If address(0) use the coinbase wrapper
      * @param amountIn_ amount of tokens to swap
@@ -106,7 +144,7 @@ contract MocSwapperV3MultiHop is IMocSwapper, MocUpgradable {
      * @param recipient_ address who receives the tokens
      * @return amountOut amount of RC20 tokens received
      */
-    function _swap(
+    function _swapExactInput(
         address tokenIn_,
         address tokenOut_,
         uint256 amountIn_,
@@ -114,7 +152,7 @@ contract MocSwapperV3MultiHop is IMocSwapper, MocUpgradable {
         address recipient_
     ) internal returns (uint256 amountOut) {
         address tokenIn = tokenIn_ == COINBASE ? address(coinbaseWrapper) : tokenIn_;
-        SafeERC20.safeApprove(IERC20(tokenIn), address(swapRouter), amountIn_);
+        SafeERC20.forceApprove(IERC20(tokenIn), address(swapRouter), amountIn_);
         IV3SwapRouter.ExactInputParams memory params = IV3SwapRouter.ExactInputParams({
             path: encodedPaths[tokenIn_][tokenOut_],
             recipient: recipient_,
@@ -124,6 +162,46 @@ contract MocSwapperV3MultiHop is IMocSwapper, MocUpgradable {
 
         // Execute the swap
         amountOut = swapRouter.exactInput(params);
+    }
+
+    /**
+     * @notice swap RC20 token method using exact output
+     * @param tokenIn_ RC20 token to send. If address(0) use the coinbase wrapper
+     * @param tokenOut_ RC20 token to receive. If address(0) use the coinbase wrapper
+     * @param amountOut_ amount of tokens to receive in the swap
+     * @param amountInMax_ maximum amount of tokens to spend
+     * @param recipient_ address who receives the tokens
+     * @return amountIn amount of RC20 tokens spent
+     */
+    function _swapExactOutput(
+        address tokenIn_,
+        address tokenOut_,
+        uint256 amountOut_,
+        uint256 amountInMax_,
+        address recipient_
+    ) internal returns (uint256 amountIn) {
+        address tokenIn = tokenIn_ == COINBASE ? address(coinbaseWrapper) : tokenIn_;
+        SafeERC20.safeApprove(IERC20(tokenIn), address(swapRouter), amountInMax_);
+        IV3SwapRouter.ExactOutputParams memory params = IV3SwapRouter.ExactOutputParams({
+            path: encodedPaths[tokenOut_][tokenIn_], // reversed path for exact output
+            recipient: recipient_,
+            amountOut: amountOut_,
+            amountInMaximum: amountInMax_
+        });
+        // Execute the swap
+        amountIn = swapRouter.exactOutput(params);
+    }
+
+    /**
+     * @notice Unwrap coinbase and transfer to recipient
+     * @param amount Amount to unwrap and transfer
+     * @param recipient Recipient address
+     */
+    function _unwrapAndTransfer(uint256 amount, address recipient) internal {
+        coinbaseWrapper.withdraw(amount);
+        // solhint-disable-next-line avoid-low-level-calls
+        (bool success, ) = address(recipient).call{ value: amount }("");
+        if (!success) revert CoinbaseTransferFailed();
     }
 
     // ------- Only Authorized Changer Functions -------
