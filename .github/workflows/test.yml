@@ -14,6 +14,10 @@ jobs:
       matrix:
         node-version: [22.14.0]
 
+    env:
+      ETH_MAINNET_RPC: ${{ secrets.ETH_MAINNET_RPC }}
+      RSK_MAINNET_RPC: ${{ secrets.RSK_MAINNET_RPC }}
+
     steps:
       - uses: actions/checkout@v3
       - name: Use Node.js

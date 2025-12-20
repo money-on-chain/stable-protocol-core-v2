@@ -18,7 +18,7 @@ timedDescribe("Feature: MocTokenAllocator V1 - rsk fork", function () {
   describe("GIVEN the Moc V1 protocol deployed in mainnet", () => {
     before(async () => {
       // use mainnet fork
-      await helpers.reset("https://public-node.rsk.co", 7609600);
+      await helpers.reset(process.env["RSK_MAINNET_RPC"] || "https://public-node.rsk.co", 7609600);
       ({ deployer } = await getNamedAccounts());
       const signer = await ethers.getSigner(deployer);
 

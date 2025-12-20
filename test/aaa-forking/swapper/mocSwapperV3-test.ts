@@ -25,7 +25,7 @@ describe("MocSwapperV3 forked RSK mainnet", function () {
 
   before(async function () {
     // use mainnet fork
-    await helpers.reset("https://public-node.rsk.co", 8057900);
+    await helpers.reset(process.env["RSK_MAINNET_RPC"] || "https://public-node.rsk.co", 8057900);
     await helpers.impersonateAccount(holderAddress);
 
     ({ deployer } = await getNamedAccounts());
@@ -104,6 +104,15 @@ describe("MocSwapperV3 forked RSK mainnet", function () {
     // The USDT balance must decrease exactly amountIn
     const usdtBalance = await usdtToken.balanceOf(holderAddress);
     expect(usdtBalanceBefore - usdtBalance).to.be.eq(amountIn);
+  });
+
+  it("swapRC20ExactInput - reverts on partial swap", async function () {
+    const amountIn = await usdtToken.balanceOf(holderAddress);
+    const amountOutMin = pEth(0.1);
+    await usdtToken.connect(holder).approve(mocSwapperV3.target, amountIn);
+    await expect(
+      mocSwapperV3.connect(holder).swapRC20(USDT, WRBTC, amountIn, amountOutMin, holderAddress),
+    ).to.be.revertedWithCustomError(mocSwapperV3, "PartialSwap");
   });
 
   it("swapRC20ExactOutput - swap RC20 for RC20", async function () {

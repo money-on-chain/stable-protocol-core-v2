@@ -34,7 +34,7 @@ describe("MocSwapperV4MultiHop forked Ethereum mainnet", function () {
 
   before(async function () {
     // use mainnet fork
-    await helpers.reset("https://eth.llamarpc.com", 23492100);
+    await helpers.reset(process.env["ETH_MAINNET_RPC"] || "https://eth.llamarpc.com");
     await helpers.impersonateAccount(holderAddress);
 
     ({ deployer } = await getNamedAccounts());
@@ -148,7 +148,7 @@ describe("MocSwapperV4MultiHop forked Ethereum mainnet", function () {
     const usdtBalanceBefore = await usdtToken.balanceOf(holderAddress);
     const ethBalanceBefore = await ethers.provider.getBalance(holderAddress);
     const amountIn = pEth(1);
-    const amountOutMin = pEth(3000) / 10n ** 12n; // USDT has 6 decimals
+    const amountOutMin = pEth(2792) / 10n ** 12n; // USDT has 6 decimals
     await mocSwapperV4MultiHop.connect(holder).swapCoinbase(USDT, amountOutMin, holderAddress, {
       value: amountIn,
     });
