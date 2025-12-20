@@ -39,7 +39,7 @@ timedDescribe("Feature: MocSwappersV3 with uniswap - rsk fork", function () {
   describe("GIVEN 2 Moc implementations deployed on rsk mainnet using RBTC and RIF as collateral", () => {
     async function baseSetup() {
       // use mainnet fork
-      await helpers.reset("https://public-node.rsk.co", 7334714);
+      await helpers.reset(process.env["RSK_MAINNET_RPC"] || "https://public-node.rsk.co", 7334714);
       await helpers.impersonateAccount(holderAddress);
 
       ({ deployer } = await getNamedAccounts());

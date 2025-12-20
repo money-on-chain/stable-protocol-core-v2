@@ -41,7 +41,7 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
   describe("GIVEN MocReverseAuction deployed for MOC/RBTC and MOC/RIF", () => {
     async function baseSetup() {
       // use mainnet fork
-      await helpers.reset("https://public-node.rsk.co", 7637100);
+      await helpers.reset(process.env["RSK_MAINNET_RPC"] || "https://public-node.rsk.co", 7637100);
       await helpers.impersonateAccount(holderAddress);
       const holderSigner = await ethers.getSigner(holderAddress);
       mocToken = ERC20__factory.connect(MOC, holderSigner);

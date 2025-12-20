@@ -217,7 +217,7 @@ const config: HardhatUserConfig = {
     rskTestnetDev: {
       accounts: process.env.PK ? [`0x${process.env.PK}`] : { mnemonic },
       chainId: chainIds.rskTestnet,
-      url: "https://public-node.testnet.rsk.co",
+      url: process.env["RSK_TESTNET_RPC"] || "https://public-node.testnet.rsk.co",
       deployParameters: rskDeployParams,
       tags: ["testing"],
     },
