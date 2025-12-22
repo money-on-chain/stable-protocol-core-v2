@@ -14,6 +14,11 @@
     "sourceMap": true,
     "strict": true,
     "target": "ESNext",
+    "types": [
+      "@nomicfoundation/hardhat-chai-matchers",
+      "@nomicfoundation/hardhat-ethers",
+      "hardhat-deploy"
+    ],
     // Generate d.ts files
     "declaration": true,
   },

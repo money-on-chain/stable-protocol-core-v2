@@ -3,6 +3,7 @@ pragma solidity 0.8.24;
 
 import { Governed, IGovernor } from "../governance/Governed.sol";
 import { IMocSwapper } from "../interfaces/IMocSwapper.sol";
+import { IPriceProvider } from "../interfaces/IPriceProvider.sol";
 import { ReentrancyGuard } from "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
@@ -21,6 +22,8 @@ contract MocReverseAuction is Governed, ReentrancyGuard {
     // ------- Custom Errors -------
     error NotCoinbase();
     error TransferFailed();
+    error MissingProviderPrice(address priceProviderAddress_);
+    error InvalidSlippage();
 
     // ------- Storage -------
     // MocSwapper contract used to swap the tokens
@@ -33,6 +36,12 @@ contract MocReverseAuction is Governed, ReentrancyGuard {
     address public outputAccount;
     // minimum amount of tokenIn that justifies trigger exchange orders
     uint256 public orderThreshold;
+    // tokenIn/tokenOut price provider used to compute amountOutMin
+    IPriceProvider public priceProvider;
+    // slippage with 2 decimals, e.g. 500 means 5% slippage
+    uint256 public slippage;
+    uint256 private constant SLIPPAGE_PRECISION = 10000;
+    uint256 private constant PRICE_PRECISION = 1e18;
 
     /**
      * @notice constructor
@@ -49,7 +58,9 @@ contract MocReverseAuction is Governed, ReentrancyGuard {
         address tokenIn_,
         address tokenOut_,
         address outputAccount_,
-        uint256 orderThreshold_
+        uint256 orderThreshold_,
+        address priceProvider_,
+        uint256 slippage_
     ) {
         _disableInitializers();
         governor = IGovernor(governor_);
@@ -58,6 +69,8 @@ contract MocReverseAuction is Governed, ReentrancyGuard {
         tokenOut = tokenOut_;
         outputAccount = outputAccount_;
         orderThreshold = orderThreshold_;
+        priceProvider = IPriceProvider(priceProvider_);
+        _setSlippage(slippage_);
     }
 
     /**
@@ -111,8 +124,7 @@ contract MocReverseAuction is Governed, ReentrancyGuard {
         address _tokenIn = tokenIn;
         address _tokenOut = tokenOut;
 
-        uint256 amountIn = Math.min(_mocSwapper.getSafeMaxAmountToSwap(_tokenIn, _tokenOut), _balanceOfSelf(_tokenIn));
-        uint256 amountOutMin = 0;
+        (uint256 amountIn, uint256 amountOutMin) = _getAmountOutMin();
         uint256 amountOut;
 
         if (_tokenIn == COINBASE) {
@@ -129,7 +141,20 @@ contract MocReverseAuction is Governed, ReentrancyGuard {
      * @dev triggerOrders should only be called when this function returns true but it is not enforced
      **/
     function readyToTriggerOrders() external view returns (bool) {
+        IPriceProvider _priceProvider = priceProvider;
+        if (address(_priceProvider) == address(0)) return false;
+        (, bool has) = _priceProvider.peek();
+        if (!has) return false;
         return (_balanceOfSelf(tokenIn) >= orderThreshold);
+    }
+
+    /**
+     * @notice returns the amountIn and amountOutMin for a swap
+     * @return amountIn amount of tokenIn to swap
+     * @return amountOutMin minimum amount of tokenOut expected
+     */
+    function getAmountOutMin() external view returns (uint256 amountIn, uint256 amountOutMin) {
+        return _getAmountOutMin();
     }
 
     // ------- Only Authorized Changer Functions -------
@@ -189,6 +214,43 @@ contract MocReverseAuction is Governed, ReentrancyGuard {
      */
     function setOrderThreshold(uint256 orderThreshold_) external onlyAuthorizedChanger {
         orderThreshold = orderThreshold_;
+    }
+
+    /**
+     * @notice sets a new price provider
+     * @dev only the authorized changer can call this function
+     * @param priceProvider_ address of the price provider
+     */
+    function setPriceProvider(address priceProvider_) external onlyAuthorizedChanger {
+        priceProvider = IPriceProvider(priceProvider_);
+    }
+
+    /**
+     * @notice sets a new slippage value
+     * @dev only the authorized changer can call this function
+     * @param slippage_ new slippage value, 500 means 5%
+     */
+    function setSlippage(uint256 slippage_) external onlyAuthorizedChanger {
+        _setSlippage(slippage_);
+    }
+
+    function _setSlippage(uint256 slippage_) internal {
+        if (slippage_ > SLIPPAGE_PRECISION) revert InvalidSlippage();
+        slippage = slippage_;
+    }
+
+    function _getAmountOutMin() internal view returns (uint256 amountIn, uint256 amountOutMin) {
+        IPriceProvider _priceProvider = priceProvider;
+        if (address(_priceProvider) == address(0)) revert MissingProviderPrice(address(0));
+        (bytes32 price, bool has) = _priceProvider.peek();
+        if (!has) revert MissingProviderPrice(address(_priceProvider));
+
+        address _tokenIn = tokenIn;
+        address _tokenOut = tokenOut;
+        uint256 maxAmountToSwap = mocSwapper.getSafeMaxAmountToSwap(_tokenIn, _tokenOut);
+        amountIn = Math.min(maxAmountToSwap, _balanceOfSelf(_tokenIn));
+        amountOutMin = Math.mulDiv(amountIn, uint256(price), PRICE_PRECISION);
+        amountOutMin = Math.mulDiv(amountOutMin, SLIPPAGE_PRECISION - slippage, SLIPPAGE_PRECISION);
     }
 
     // @notice used to receive coinbase
