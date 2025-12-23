@@ -47,7 +47,7 @@ describe("Feature: MocReverseAuction", () => {
       deployer,
       orderThreshold,
       priceProviderMock.target,
-      1000,
+      pEth("10")
     );
   });
 
