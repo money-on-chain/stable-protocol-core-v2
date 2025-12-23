@@ -316,7 +316,7 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
       });
       it("THEN setSlippage succeeds", async function () {
         await mocReverseAuctionMocToRbtc.setSlippage(500);
-        expect(await mocReverseAuctionMocToRbtc.slippage()).to.be.equal(500);
+        expect(await mocReverseAuctionMocToRbtc.slippage()).to.be.equal(pEth("5"));
       });
     });
     after(async () => {
