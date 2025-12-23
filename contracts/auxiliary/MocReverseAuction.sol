@@ -40,6 +40,7 @@ contract MocReverseAuction is Governed, ReentrancyGuard {
     IPriceProvider public priceProvider;
     // slippage as a percentage with 18 decimals. 10 * 1e18 means 10%.
     uint256 public slippage;
+    uint256 private constant SLIPPAGE_PRECISION = 1e20;
 
     /**
      * @notice constructor
@@ -233,7 +234,7 @@ contract MocReverseAuction is Governed, ReentrancyGuard {
     }
 
     function _setSlippage(uint256 slippage_) internal {
-        if (slippage_ > PRECISION * 100) revert InvalidSlippage();
+        if (slippage_ > SLIPPAGE_PRECISION) revert InvalidSlippage();
         slippage = slippage_;
     }
 
@@ -248,7 +249,7 @@ contract MocReverseAuction is Governed, ReentrancyGuard {
         uint256 maxAmountToSwap = mocSwapper.getSafeMaxAmountToSwap(_tokenIn, _tokenOut);
         amountIn = Math.min(maxAmountToSwap, _balanceOfSelf(_tokenIn));
         amountOutMin = (amountIn * uint256(price)) / PRECISION;
-        amountOutMin = (amountOutMin * (PRECISION - slippage)) / PRECISION;
+        amountOutMin = (amountOutMin * (SLIPPAGE_PRECISION - slippage)) / SLIPPAGE_PRECISION;
     }
 
     // @notice used to receive coinbase
