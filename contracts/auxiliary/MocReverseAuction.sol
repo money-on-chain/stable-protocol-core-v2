@@ -233,7 +233,7 @@ contract MocReverseAuction is Governed, ReentrancyGuard {
     }
 
     function _setSlippage(uint256 slippage_) internal {
-        if (slippage_ > PRECISION) revert InvalidSlippage();
+        if (slippage_ > PRECISION * 100) revert InvalidSlippage();
         slippage = slippage_;
     }
 
