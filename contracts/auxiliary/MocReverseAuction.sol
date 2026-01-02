@@ -221,7 +221,7 @@ contract MocReverseAuction is Governed, ReentrancyGuard {
     /**
      * @notice sets a new slippage value
      * @dev only the authorized changer can call this function
-     * @param slippage_ new slippage value, 500 means 5%
+     * @param slippage_ new slippage value, 0.05 * 1e18 means 5%
      */
     function setSlippage(uint256 slippage_) external onlyAuthorizedChanger {
         _setSlippage(slippage_);
