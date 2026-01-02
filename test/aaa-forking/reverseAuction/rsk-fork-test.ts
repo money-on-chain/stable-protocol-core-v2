@@ -29,6 +29,7 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
   let mocToken: ERC20;
   let rifToken: ERC20;
   const orderThreshold = pEth(2);
+  const slippage = 0;
   const outputAccount = "0x0000000000000000000000000000000000000111";
   const holderAddress = "0xb151984e9d1911EBd3e0a32cEFd1F55023C1b30c"; // https://explorer.rootstock.io/address/0xb151984e9d1911EBd3e0a32cEFd1F55023C1b30c
   const WRBTC = "0x542fDA317318eBF1d3DEAf76E0b632741A7e677d"; // https://explorer.rootstock.io/address/0x542fda317318ebf1d3deaf76e0b632741a7e677d
@@ -55,6 +56,9 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
       const providerSwappingRBTCtoMOC = (await dataProviderMockFactory.deploy(pEth(1))).target.toString();
       const providerSwappingMOCtoRIF = (await dataProviderMockFactory.deploy(pEth(10))).target.toString();
       const providerSwappingRIFtoMOC = (await dataProviderMockFactory.deploy(pEth(1))).target.toString();
+
+      const priceProviderMockFactory = await ethers.getContractFactory("PriceProviderMock");
+      const priceProvider = (await priceProviderMockFactory.deploy(0)).target.toString();
 
       // deploy governorMock
       const governorMockFactory = await ethers.getContractFactory("GovernorMock");
@@ -90,6 +94,8 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
         RBTC,
         outputAccount,
         orderThreshold,
+        priceProvider,
+        slippage,
       );
       // deploy MocReverseAuction RBTC -> MOC
       mocReverseAuctionRbtcToMoc = await mocReverseAuctionFactory.deploy(
@@ -99,6 +105,8 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
         MOC,
         outputAccount,
         orderThreshold,
+        priceProvider,
+        slippage,
       );
       // deploy MocReverseAuction MOC -> RIF
       mocReverseAuctionMocToRif = await mocReverseAuctionFactory.deploy(
@@ -108,6 +116,8 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
         RIF,
         outputAccount,
         orderThreshold,
+        priceProvider,
+        slippage,
       );
       // deploy MocReverseAuction RIF -> MOC
       mocReverseAuctionRifToMoc = await mocReverseAuctionFactory.deploy(
@@ -117,6 +127,8 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
         MOC,
         outputAccount,
         orderThreshold,
+        priceProvider,
+        slippage,
       );
     }
 
@@ -267,6 +279,12 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
       it("THEN setOrderThreshold fails", async function () {
         await expectRevertNotAuthorized(mocReverseAuctionMocToRbtc.setOrderThreshold(pEth(1)));
       });
+      it("THEN setPriceProvider fails", async function () {
+        await expectRevertNotAuthorized(mocReverseAuctionMocToRbtc.setPriceProvider(MOC));
+      });
+      it("THEN setSlippage fails", async function () {
+        await expectRevertNotAuthorized(mocReverseAuctionMocToRbtc.setSlippage(1));
+      });
     });
     describe("WHEN governor authorizes changes", function () {
       before(async function () {
@@ -291,6 +309,14 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
       it("THEN setOrderThreshold succeeds", async function () {
         await mocReverseAuctionMocToRbtc.setOrderThreshold(pEth(1));
         expect(await mocReverseAuctionMocToRbtc.orderThreshold()).to.be.equal(pEth(1));
+      });
+      it("THEN setPriceProvider succeeds", async function () {
+        await mocReverseAuctionMocToRbtc.setPriceProvider(MOC);
+        expect(await mocReverseAuctionMocToRbtc.priceProvider()).to.be.equal(MOC);
+      });
+      it("THEN setSlippage succeeds", async function () {
+        await mocReverseAuctionMocToRbtc.setSlippage(pEth("0.05"));
+        expect(await mocReverseAuctionMocToRbtc.slippage()).to.be.equal(pEth("0.05"));
       });
     });
     after(async () => {
