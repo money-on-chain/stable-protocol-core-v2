@@ -315,8 +315,8 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
         expect(await mocReverseAuctionMocToRbtc.priceProvider()).to.be.equal(MOC);
       });
       it("THEN setSlippage succeeds", async function () {
-        await mocReverseAuctionMocToRbtc.setSlippage(500);
-        expect(await mocReverseAuctionMocToRbtc.slippage()).to.be.equal(500);
+        await mocReverseAuctionMocToRbtc.setSlippage(pEth("0.05"));
+        expect(await mocReverseAuctionMocToRbtc.slippage()).to.be.equal(pEth("0.05"));
       });
     });
     after(async () => {
