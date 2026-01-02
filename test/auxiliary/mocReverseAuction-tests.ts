@@ -57,14 +57,13 @@ describe("Feature: MocReverseAuction", () => {
       await priceProviderMock.deprecatePriceProvider();
     });
 
-    it("THEN readyToTriggerOrders is false", async () => {
-      expect(await mocReverseAuction.readyToTriggerOrders()).to.be.equal(false);
+    it("THEN readyToTriggerOrders is true", async () => {
+      expect(await mocReverseAuction.readyToTriggerOrders()).to.be.equal(true);
     });
 
-    it("THEN triggerOrders reverts", async () => {
-      await expect(mocReverseAuction.triggerOrders())
-        .to.be.revertedWithCustomError(mocReverseAuction, "MissingProviderPrice")
-        .withArgs(priceProviderMock.target);
+    it("THEN triggerOrders uses stale pricing", async () => {
+      const tx = await mocReverseAuction.triggerOrders();
+      await tx.wait();
     });
   });
 

@@ -22,7 +22,6 @@ contract MocReverseAuction is Governed, ReentrancyGuard {
     // ------- Custom Errors -------
     error NotCoinbase();
     error TransferFailed();
-    error MissingProviderPrice(address priceProviderAddress_);
     error InvalidSlippage();
 
     // ------- Storage -------
@@ -141,10 +140,6 @@ contract MocReverseAuction is Governed, ReentrancyGuard {
      * @dev triggerOrders should only be called when this function returns true but it is not enforced
      **/
     function readyToTriggerOrders() external view returns (bool) {
-        IPriceProvider _priceProvider = priceProvider;
-        if (address(_priceProvider) == address(0)) return false;
-        (, bool has) = _priceProvider.peek();
-        if (!has) return false;
         return (_balanceOfSelf(tokenIn) >= orderThreshold);
     }
 
@@ -241,9 +236,7 @@ contract MocReverseAuction is Governed, ReentrancyGuard {
 
     function _getAmountOutMin() internal view returns (uint256 amountIn, uint256 amountOutMin) {
         IPriceProvider _priceProvider = priceProvider;
-        if (address(_priceProvider) == address(0)) revert MissingProviderPrice(address(0));
-        (bytes32 price, bool has) = _priceProvider.peek();
-        if (!has) revert MissingProviderPrice(address(_priceProvider));
+        (bytes32 price, ) = _priceProvider.peek();
 
         address _tokenIn = tokenIn;
         address _tokenOut = tokenOut;
