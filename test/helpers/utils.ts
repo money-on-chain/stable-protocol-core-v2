@@ -687,9 +687,15 @@ export async function getArrayValueAt(contract: Address, slot: number, index: nu
 export const simParams = () => {
   return {
     tpAmount: process.env.TP_AMOUNT ? Math.max(Number(process.env.TP_AMOUNT), 2) : 5,
-    gasPrice: process.env.GAS_PRICE || 65800000,
+    gasPricesWei: {
+      min: Number(process.env.GAS_PRICE_MIN) || 65800000,
+      avg: Number(process.env.GAS_PRICE_AVG) || 65800000,
+      median: Number(process.env.GAS_PRICE_MEDIAN) || 65800000,
+      max: Number(process.env.GAS_PRICE_MAX) || 65800000,
+    },
     blockGasLimit: process.env.BLOCK_GAS_LIMIT || 6800000,
-    btcUsdPrice: process.env.BTCUSD_PRICE || 43000,
+    gasAdjustmentMultiplier: 1.2,
+    feeTokenPrice: Number(process.env.FEE_TOKEN_PRICE) || 95000,
     execFee: {
       bucketAmount: process.env.EXEC_FEE_BUCKET_AMOUNT ? Number(process.env.EXEC_FEE_BUCKET_AMOUNT) : 2,
       iter: process.env.EXEC_FEE_ITER ? Number(process.env.EXEC_FEE_ITER) : 10,

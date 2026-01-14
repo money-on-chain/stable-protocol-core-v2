@@ -15,12 +15,14 @@ describeConditional("Feature: MocCARC20 queuing gas estimation", function () {
       this.mocContracts = await fixtureDeploy();
       this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
     });
-    gasEstimationBehavior();
+    gasEstimationBehavior("RSK", simParams());
   });
 });
 describeConditional("Feature: MocCARC20 execution gas estimation", function () {
   const {
     execFee: { tpAmount, iter, avgOperPerBatch },
+    gasPricesWei,
+    feeTokenPrice,
   } = simParams();
   // Will simulate iter amount of "random" Operations for each type, with the queue
   // filled with "avgOperPerBatch" on each batch execution
@@ -30,7 +32,15 @@ describeConditional("Feature: MocCARC20 execution gas estimation", function () {
       this.mocContracts = await fixtureDeploy();
       this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
     });
-    gasEstimationExecBehavior({ tpAmount, iterations: iter, avgOperPerBatch });
+    gasEstimationExecBehavior({
+      network: "rsk",
+      bucketAmount: 1,
+      tpAmount,
+      iterations: iter,
+      avgOperPerBatch,
+      gasPricesWei,
+      feeTokenPrice,
+    });
   });
 });
 describeConditional("Feature: MocQueue with MocCARC20 batch size gas estimation", function () {

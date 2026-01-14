@@ -13,6 +13,6 @@ describeConditional("Feature: MocCARC20 gas estimation", function () {
       this.mocContracts = await fixtureDeploy();
       this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
     });
-    gasEstimationBehavior();
+    gasEstimationBehavior("RSK", simParams());
   });
 });

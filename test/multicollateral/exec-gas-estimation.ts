@@ -9,10 +9,12 @@ import { fixtureDeployedMulticollateral } from "./fixture";
 describe("Feature: MultiBucket gas estimation", function () {
   const {
     execFee: { bucketAmount, tpAmount, iter, avgOperPerBatch },
+    gasPricesWei,
+    feeTokenPrice,
   } = simParams();
   describe(`GIVEN a ${bucketAmount} buckets implementation with ${tpAmount} Pegged Tokens`, function () {
     async function fixture() {
-      return fixtureDeployedMulticollateral(tpAmount);
+      return fixtureDeployedMulticollateral(tpAmount, undefined, bucketAmount - 1);
     }
     describe(`AND a simulation averaging ${avgOperPerBatch} operations per batch`, function () {
       beforeEach(async function () {
@@ -26,7 +28,15 @@ describe("Feature: MultiBucket gas estimation", function () {
         this.buckets = [bucket0, bucket1];
         this.bucketsFncs = mocFunctions;
       });
-      gasEstimationExecBehavior({ bucketAmount, tpAmount, iterations: iter, avgOperPerBatch });
+      gasEstimationExecBehavior({
+        network: "rsk",
+        bucketAmount,
+        tpAmount,
+        iterations: iter,
+        avgOperPerBatch,
+        gasPricesWei,
+        feeTokenPrice,
+      });
     });
   });
 });
