@@ -1,6 +1,6 @@
 {
   "name": "main-sc-protocol-v2",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "private": true,
   "homepage": "https://www.moneyonchain.com",
   "description": "Money on Chain V2 main smart contract protocol",
