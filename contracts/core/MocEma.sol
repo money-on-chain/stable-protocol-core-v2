@@ -171,9 +171,19 @@ abstract contract MocEma is MocBaseBucket {
      * @param tp_ Pegged Token address
      * @return ctargemaTP [PREC]
      */
-    function calcCtargemaTP(address tp_) external view returns (uint256 ctargemaTP) {
+    function getCtargemaTP(address tp_) external view returns (uint256 ctargemaTP) {
         uint256 i = _tpi(tp_);
         return _getCtargemaTP(i, _getPACtp(i));
+    }
+
+    /**
+     * @notice calculates target coverage adjusted by the moving average of the value of a Pegged Token
+     * @param tp_ Pegged Token address
+     * @param pACtp_ tp price [PREC]
+     * @return ctargemaTP [PREC]
+     */
+    function calcCtargemaTP(address tp_, uint256 pACtp_) external view returns (uint256 ctargemaTP) {
+        return _getCtargemaTP(_tpi(tp_), pACtp_);
     }
 
     /**
