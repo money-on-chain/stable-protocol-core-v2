@@ -293,7 +293,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
 
     /**
      * @notice fetch AC coinbase price
-     * @param originBucket_ origen bucket to rebalance
+     * @param originBucket_ origin bucket to rebalance
      * @return AC coinbase price
      */
     function _peekACCoinbasePrice(MocOperations originBucket_) internal view returns (uint256) {
@@ -304,7 +304,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
 
     /**
      * @notice calculates qAC and qTP to rebalance
-     * @param originBucket_ origen bucket to rebalance
+     * @param originBucket_ origin bucket to rebalance
      * @param targetBucket_ target bucket to rebalance
      * @param targetTP_ target TP to rebalance
      * @param targetBucketThrld_ threshold to limit the amount of TP available to mint on target bucket
@@ -416,7 +416,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
 
     /**
      * @notice moves AC and TP from `originBucket_` to `targetBucket_'
-     * @param originBucket_ origen bucket to rebalance
+     * @param originBucket_ origin bucket to rebalance
      * @param targetBucket_ target bucket to rebalance
      * @param tokenIn_ token to send
      * @param tokenOut_ token to receive
@@ -496,24 +496,57 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
     /**
      * @notice verifies if bucket micro liquidation is available,
      *  checking if bucket coverage > liquidation && bucket coverage <= micro liquidation
+     * @param originBucket_ origin bucket to verify
      * @return true if micro liquidation threshold is reached, false otherwise
      */
     function isMicroLiquidationAvailable(MocOperations originBucket_) public view returns (bool) {
-        uint256 cglb = originBucket_.getCglb();
+        return isMicroLiquidationAvailableWithPrices(originBucket_, originBucket_.getPACtps());
+    }
+
+    /**
+     * @notice verifies if bucket micro liquidation is available,
+     *  checking if bucket coverage > liquidation && bucket coverage <= micro liquidation
+     * @param originBucket_ origin bucket to verify
+     * @param pACtps_ all tps prices for the given bucket [PREC]
+     * @return true if micro liquidation threshold is reached, false otherwise
+     */
+    function isMicroLiquidationAvailableWithPrices(
+        MocOperations originBucket_,
+        uint256[] memory pACtps_
+    ) public view returns (bool) {
+        uint256 cglb = originBucket_.calcCglb(pACtps_);
         return (cglb > originBucket_.liqThrld() && cglb <= microLiquidationThrld[originBucket_]);
     }
 
     /**
      * @notice verifies if liquidation threshold has been reached and liq is enabled on `originBucket_`
+     * @param originBucket_ origin bucket to verify
      * @return true if liquidation threshold is reached, false otherwise
      */
     function isLiquidationAvailable(MocOperations originBucket_) public view returns (bool) {
-        return originBucket_.isLiquidationAvailable();
+        return isLiquidationAvailableWithPrices(originBucket_, originBucket_.getPACtps());
+    }
+
+    /**
+     * @notice verifies if liquidation threshold has been reached and liq is enabled on `originBucket_`
+     * @param originBucket_ origin bucket to verify
+     * @param pACtps_ all tps prices for the given bucket [PREC]
+     * @return true if liquidation threshold is reached, false otherwise
+     */
+    function isLiquidationAvailableWithPrices(
+        MocOperations originBucket_,
+        uint256[] memory pACtps_
+    ) public view returns (bool) {
+        bool liqEnable = originBucket_.liqEnabled() && !originBucket_.liquidated();
+        if (liqEnable) {
+            return originBucket_.calcCglb(pACtps_) <= originBucket_.liqThrld();
+        }
+        return false;
     }
 
     /**
      * @notice gets qAC and qTP to rebalance on a micro liquidation
-     * @param originBucket_ origen bucket to rebalance
+     * @param originBucket_ origin bucket to rebalance
      * @param baseGasPrice_ base gas price you want the execFee calculation to use, zero for network basefee
      * @return targetBucket target bucket to rebalance
      * @return targetTP target TP to rebalance
@@ -553,7 +586,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
 
     /**
      * @notice gets qAC and qTP to rebalance on a liquidation
-     * @param originBucket_ origen bucket to liquidate
+     * @param originBucket_ origin bucket to liquidate
      * @param baseGasPrice_ base gas price you want the execFee calculation to use, zero for network basefee
      * @return targetBucket target bucket to receive liquidation
      * @return targetTP target TP to rebalance

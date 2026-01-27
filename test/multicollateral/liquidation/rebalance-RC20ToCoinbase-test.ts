@@ -110,6 +110,19 @@ timedDescribe("Feature: multicollateral micro liquidation from RC20 to coinbase"
       it("THEN micro liquidation is available on bucket 0", async () => {
         expect(await mocMultiCollateralGuard.isMicroLiquidationAvailable(mocCore0)).to.be.true;
       });
+      it("THEN isMicroLiquidationAvailableWithPrices returns true", async () => {
+        const bucketsPACtps = (await buckets[0].mocImpl.getPACtps()).map((p: bigint) => p);
+        expect(await mocMultiCollateralGuard.isMicroLiquidationAvailableWithPrices(mocCore0, bucketsPACtps)).to.be.true;
+      });
+      it("THEN readyToMicroLiquidate returns true", async () => {
+        const allBucketsPACtps: bigint[][] = await Promise.all(
+          buckets.map(async (bucket: any) => {
+            const pACtps = await bucket.mocImpl.getPACtps();
+            return pACtps.map((p: bigint) => p);
+          }),
+        );
+        expect(await mocMultiCollateralGuard.readyToMicroLiquidate(allBucketsPACtps)).to.be.true;
+      });
       it("THEN target bucket is 1(coinbase) because its score is greater than bucket 2", async () => {
         // bucket 1 coverage = 1720 / 220 = 7.81
         // bucket 1 totalACAvailable = 1720

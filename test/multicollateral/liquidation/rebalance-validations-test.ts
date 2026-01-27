@@ -101,6 +101,20 @@ timedDescribe("Feature: multicollateral micro liquidation validations", function
               .false;
           }
         });
+        it("THEN isMicroLiquidationAvailableWithPrices returns false", async () => {
+          const bucketsPACtps = (await buckets[0].mocImpl.getPACtps()).map((p: bigint) => p);
+          expect(await mocMultiCollateralGuard.isMicroLiquidationAvailableWithPrices(mocCore0, bucketsPACtps)).to.be
+            .false;
+        });
+        it("THEN readyToMicroLiquidate returns false", async () => {
+          const allBucketsPACtps: bigint[][] = await Promise.all(
+            buckets.map(async (bucket: any) => {
+              const pACtps = await bucket.mocImpl.getPACtps();
+              return pACtps.map((p: bigint) => p);
+            }),
+          );
+          expect(await mocMultiCollateralGuard.readyToMicroLiquidate(allBucketsPACtps)).to.be.false;
+        });
       });
       describe("WHEN asks for qAC and qTP to rebalance on micro liquidation", () => {
         it("THEN returns 0 because there is no target bucket available to rebalance", async () => {
