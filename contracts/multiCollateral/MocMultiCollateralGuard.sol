@@ -658,6 +658,32 @@ contract MocMultiCollateralGuard is MocRebalancer {
         return false;
     }
 
+    /**
+     * @notice checks if some bucket requires micro liquidation
+     * @param bucketsPACtps_ all tps prices for each bucket [PREC]
+     * @return true if some bucket requires micro liquidation
+     */
+    function readyToMicroLiquidate(uint256[][] calldata bucketsPACtps_) external view returns (bool) {
+        MocOperations[] memory bucketsArray = buckets;
+        for (uint256 j = 0; j < bucketsArray.length; j = unchecked_inc(j)) {
+            if (isMicroLiquidationAvailableWithPrices(bucketsArray[j], bucketsPACtps_[j])) return true;
+        }
+        return false;
+    }
+
+    /**
+     * @notice checks if some bucket requires liquidation
+     * @param bucketsPACtps_ all tps prices for each bucket [PREC]
+     * @return true if some bucket requires liquidation
+     */
+    function readyToLiquidate(uint256[][] calldata bucketsPACtps_) external view returns (bool) {
+        MocOperations[] memory bucketsArray = buckets;
+        for (uint256 j = 0; j < bucketsArray.length; j = unchecked_inc(j)) {
+            if (isLiquidationAvailableWithPrices(bucketsArray[j], bucketsPACtps_[j])) return true;
+        }
+        return false;
+    }
+
     // ------- Only Authorized Functions -------
 
     /**

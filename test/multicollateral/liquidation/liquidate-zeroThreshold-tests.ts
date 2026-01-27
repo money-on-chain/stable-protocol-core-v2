@@ -148,6 +148,20 @@ timedDescribe("Feature: multicollateral liquidate using no threshold", () => {
             it("AND liquidation is not available anymore", async () => {
               expect(await mocMultiCollateralGuard.isLiquidationAvailable(mocCore0)).to.be.false;
             });
+            it("THEN isLiquidationAvailableWithPrices returns false", async () => {
+              const bucketsPACtps = (await buckets[0].mocImpl.getPACtps()).map((p: bigint) => p);
+              expect(await mocMultiCollateralGuard.isLiquidationAvailableWithPrices(mocCore0, bucketsPACtps)).to.be
+                .false;
+            });
+            it("THEN readyToLiquidate returns false", async () => {
+              const allBucketsPACtps: bigint[][] = await Promise.all(
+                buckets.map(async (bucket: any) => {
+                  const pACtps = await bucket.mocImpl.getPACtps();
+                  return pACtps.map((p: bigint) => p);
+                }),
+              );
+              expect(await mocMultiCollateralGuard.readyToLiquidate(allBucketsPACtps)).to.be.false;
+            });
           });
         });
       });

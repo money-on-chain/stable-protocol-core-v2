@@ -125,6 +125,19 @@ timedDescribe("Feature: multicollateral liquidate using RTC threshold", () => {
       it("THEN liquidation is available on bucket 0", async () => {
         expect(await mocMultiCollateralGuard.isLiquidationAvailable(mocCore0)).to.be.true;
       });
+      it("THEN isLiquidationAvailableWithPrices returns true", async () => {
+        const bucketsPACtps = (await buckets[0].mocImpl.getPACtps()).map((p: bigint) => p);
+        expect(await mocMultiCollateralGuard.isLiquidationAvailableWithPrices(mocCore0, bucketsPACtps)).to.be.true;
+      });
+      it("THEN readyToLiquidate returns true", async () => {
+        const allBucketsPACtps: bigint[][] = await Promise.all(
+          buckets.map(async (bucket: any) => {
+            const pACtps = await bucket.mocImpl.getPACtps();
+            return pACtps.map((p: bigint) => p);
+          }),
+        );
+        expect(await mocMultiCollateralGuard.readyToLiquidate(allBucketsPACtps)).to.be.true;
+      });
       it("THEN target bucket is 1(coinbase) because its score is greater than bucket 2", async () => {
         expect(targetBucket).to.be.equal(mocCore1);
       });
