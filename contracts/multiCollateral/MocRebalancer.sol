@@ -146,22 +146,25 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
      * @param originBucket_ origin bucket to rebalance
      * @param buckets_ buckets array
      * @return targetBucket target bucket to receive micro liquidation
+     * @return targetBucketCglb target bucket coverage [PREC]
      */
     function _calcTargetBucketToRebalanceOnMicroLiquidation(
         MocOperations originBucket_,
         MocOperations[] memory buckets_
-    ) internal view returns (MocOperations targetBucket) {
+    ) internal view returns (MocOperations targetBucket, uint256 targetBucketCglb) {
         uint256 maxScore;
         for (uint256 j = 0; j < buckets_.length; j = unchecked_inc(j)) {
             MocOperations currBucket = buckets_[j];
             if (currBucket != originBucket_) {
                 uint256 bucketCglb = currBucket.getCglb();
-                if (bucketCglb > rtcThrld[currBucket]) {
+                // empty buckets are not eligible to receive micro liquidations, so they are filtered out
+                if (bucketCglb > rtcThrld[currBucket] && bucketCglb < UINT256_MAX) {
                     // [PREC] = [PREC] * [N] / [PREC]
                     uint256 bucketScore = (bucketCglb * currBucket.getTotalACavailable()) / currBucket.getCtargemaCA();
                     if (bucketScore > maxScore) {
                         maxScore = bucketScore;
                         targetBucket = currBucket;
+                        targetBucketCglb = bucketCglb;
                     }
                 }
             }
@@ -173,15 +176,17 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
      * @param originBucket_ origin bucket to rebalance
      * @param buckets_ buckets array
      * @return targetBucket target bucket to receive liquidation
+     * @return targetBucketCglb target bucket coverage [PREC]
      * @return thrld threshold to limit the amount of TP available to mint on target bucket
      */
     function _calcTargetBucketToRebalanceOnLiquidation(
         MocOperations originBucket_,
         MocOperations[] memory buckets_
-    ) internal view returns (MocOperations targetBucket, uint256 thrld) {
+    ) internal view returns (MocOperations targetBucket, uint256 targetBucketCglb, uint256 thrld) {
         // Temporary arrays to store by matching Cglb criteria [rtcThrld, liqThrld, 0] respectively
         uint256[] memory maxScore = new uint256[](3);
         MocOperations[] memory targets = new MocOperations[](3);
+        uint256[] memory targetBucketCglbs = new uint256[](3);
         uint256[] memory thrlds = new uint256[](3);
 
         for (uint256 j = 0; j < buckets_.length; j = unchecked_inc(j)) {
@@ -189,45 +194,51 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
             if (currBucket != originBucket_) {
                 uint256 liqThrld = currBucket.liqThrld();
                 uint256 bucketCglb = currBucket.getCglb();
-
-                // [PREC] = [PREC] * [N] / [PREC]
-                uint256 bucketScore = (bucketCglb * currBucket.getTotalACavailable()) / currBucket.getCtargemaCA();
-                if (bucketScore > maxScore[2]) {
-                    maxScore[2] = bucketScore;
-                    targets[2] = currBucket;
-                    thrlds[2] = 0;
-                }
-                if (bucketCglb > liqThrld) {
-                    if (bucketScore > maxScore[1]) {
-                        maxScore[1] = bucketScore;
-                        targets[1] = currBucket;
-                        thrlds[1] = liqThrld;
+                // empty buckets are not eligible to receive liquidations, so they are filtered out
+                if (bucketCglb < UINT256_MAX) {
+                    // [PREC] = [PREC] * [N] / [PREC]
+                    uint256 bucketScore = (bucketCglb * currBucket.getTotalACavailable()) / currBucket.getCtargemaCA();
+                    if (bucketScore > maxScore[2]) {
+                        maxScore[2] = bucketScore;
+                        targets[2] = currBucket;
+                        targetBucketCglbs[2] = bucketCglb;
+                        thrlds[2] = 0;
                     }
-                    uint256 bucketRTCThrld = rtcThrld[currBucket];
-                    if (bucketCglb > bucketRTCThrld && bucketScore > maxScore[0]) {
-                        maxScore[0] = bucketScore;
-                        targets[0] = currBucket;
-                        thrlds[0] = bucketRTCThrld;
+                    if (bucketCglb > liqThrld) {
+                        if (bucketScore > maxScore[1]) {
+                            maxScore[1] = bucketScore;
+                            targets[1] = currBucket;
+                            targetBucketCglbs[1] = bucketCglb;
+                            thrlds[1] = liqThrld;
+                        }
+                        uint256 bucketRTCThrld = rtcThrld[currBucket];
+                        if (bucketCglb > bucketRTCThrld && bucketScore > maxScore[0]) {
+                            maxScore[0] = bucketScore;
+                            targets[0] = currBucket;
+                            targetBucketCglbs[0] = bucketCglb;
+                            thrlds[0] = bucketRTCThrld;
+                        }
                     }
                 }
             }
         }
         // If there is any over the rtcThrld, we return that one
-        if (address(targets[0]) != address(0)) return (targets[0], thrlds[0]);
+        if (address(targets[0]) != address(0)) return (targets[0], targetBucketCglbs[0], thrlds[0]);
         // Else, if there is any over the liqThrld
-        if (address(targets[1]) != address(0)) return (targets[1], thrlds[1]);
+        if (address(targets[1]) != address(0)) return (targets[1], targetBucketCglbs[1], thrlds[1]);
         // Else, we return the best ranked
-        return (targets[2], thrlds[2]);
+        return (targets[2], targetBucketCglbs[2], thrlds[2]);
     }
 
     /**
      * @notice calculates target bucket to receive micro liquidation given a `originBucket_` and the buckets array
      * @param originBucket_ origin bucket to rebalance
      * @return targetBucket target bucket to receive micro liquidation
+     * @return targetBucketCglb target bucket coverage [PREC]
      */
     function _getTargetBucketToRebalanceOnMicroLiquidation(
         MocOperations originBucket_
-    ) internal returns (MocOperations targetBucket) {
+    ) internal returns (MocOperations targetBucket, uint256 targetBucketCglb) {
         MocOperations[] memory bucketsArray = buckets;
         _updatesCtargemaCA(bucketsArray);
         return _calcTargetBucketToRebalanceOnMicroLiquidation(originBucket_, bucketsArray);
@@ -237,11 +248,12 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
      * @notice calculates target bucket to receive liquidation given a `originBucket_` and the buckets array
      * @param originBucket_ origin bucket to rebalance
      * @return targetBucket target bucket to receive liquidation
+     * @return targetBucketCglb target bucket coverage [PREC]
      * @return thrld threshold to limit the amount of TP available to mint on target bucket
      */
     function _getTargetBucketToRebalanceOnLiquidation(
         MocOperations originBucket_
-    ) internal returns (MocOperations targetBucket, uint256 thrld) {
+    ) internal returns (MocOperations targetBucket, uint256 targetBucketCglb, uint256 thrld) {
         MocOperations[] memory bucketsArray = buckets;
         _updatesCtargemaCA(bucketsArray);
         return _calcTargetBucketToRebalanceOnLiquidation(originBucket_, bucketsArray);
@@ -271,6 +283,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
     /**
      * @notice calculates TP available to mint for a `targetBucket_` and a `targetTP_`
      * @param targetBucket_ target bucket to rebalance
+     * @param targetBucketCglb_ target bucket coverage [PREC]
      * @param targetBucketPACtp_ pACtp of the target TP for the target bucket
      * @param thrld_ threshold to limit the amount of TP available to mint on target bucket
      * @return tpAvailable amount of TP available on target bucket
@@ -278,15 +291,15 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
      */
     function _calcTPAvailableTargetBucket(
         MocOperations targetBucket_,
+        uint256 targetBucketCglb_,
         uint256 targetBucketPACtp_,
         uint256 thrld_
     ) internal view returns (uint256) {
         if (thrld_ <= ONE) return UINT256_MAX;
-        uint256 bucketCglb = targetBucket_.getCglb();
         // [PREC²] = ([PREC] - [PREC]) * [N]) * [PREC]
-        uint256 num = (bucketCglb - thrld_) * targetBucket_.getTotalACavailable() * targetBucketPACtp_;
+        uint256 num = (targetBucketCglb_ - thrld_) * targetBucket_.getTotalACavailable() * targetBucketPACtp_;
         // [PREC²] = [PREC] * ([PREC] - [PREC])
-        uint256 den = bucketCglb * (thrld_ - ONE);
+        uint256 den = targetBucketCglb_ * (thrld_ - ONE);
         // [N] = [PREC²] / [PREC²]
         return num / den;
     }
@@ -307,6 +320,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
      * @param originBucket_ origin bucket to rebalance
      * @param targetBucket_ target bucket to rebalance
      * @param targetTP_ target TP to rebalance
+     * @param targetBucketCglb_ target bucket coverage [PREC]
      * @param targetBucketThrld_ threshold to limit the amount of TP available to mint on target bucket
      * @param isMicroLiquidation_ true if it is a micro liquidation
      * @param baseGasPrice_ base gas price you want the execFee calculation to use
@@ -322,6 +336,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         MocOperations originBucket_,
         MocOperations targetBucket_,
         address targetTP_,
+        uint256 targetBucketCglb_,
         uint256 targetBucketThrld_,
         bool isMicroLiquidation_,
         uint256 baseGasPrice_
@@ -351,7 +366,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         // Calculate the max amount of TP to rebalance
         qTPToRebalance = Math.min(
             originBucket_.getNTP(targetTP_),
-            _calcTPAvailableTargetBucket(targetBucket_, targetBucketPACtp, targetBucketThrld_)
+            _calcTPAvailableTargetBucket(targetBucket_, targetBucketCglb_, targetBucketPACtp, targetBucketThrld_)
         );
 
         if (isMicroLiquidation_) {
@@ -569,7 +584,8 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         )
     {
         if (!isMicroLiquidationAvailable(originBucket_)) return (MocOperations(address(0)), address(0), 0, 0, 0);
-        targetBucket = _calcTargetBucketToRebalanceOnMicroLiquidation(originBucket_, buckets);
+        uint256 targetBucketCglb;
+        (targetBucket, targetBucketCglb) = _calcTargetBucketToRebalanceOnMicroLiquidation(originBucket_, buckets);
         if (address(targetBucket) == address(0)) return (MocOperations(address(0)), address(0), 0, 0, 0);
         targetTP = _getTPMostLockedAC(originBucket_);
 
@@ -577,6 +593,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
             originBucket_,
             targetBucket,
             targetTP,
+            targetBucketCglb,
             rtcThrld[targetBucket],
             true /*isMicroLiquidation == true*/,
             baseGasPrice_ == 0 ? block.basefee : baseGasPrice_
@@ -609,8 +626,9 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         )
     {
         if (!isLiquidationAvailable(originBucket_)) return (MocOperations(address(0)), address(0), 0, 0, 0);
+        uint256 targetBucketCglb;
         uint256 thrld;
-        (targetBucket, thrld) = _calcTargetBucketToRebalanceOnLiquidation(originBucket_, buckets);
+        (targetBucket, targetBucketCglb, thrld) = _calcTargetBucketToRebalanceOnLiquidation(originBucket_, buckets);
         if (address(targetBucket) == address(0)) return (MocOperations(address(0)), address(0), 0, 0, 0);
         targetTP = _getTPMostLockedAC(originBucket_);
 
@@ -618,6 +636,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
             originBucket_,
             targetBucket,
             targetTP,
+            targetBucketCglb,
             thrld,
             false /*isMicroLiquidation == false*/,
             baseGasPrice_ == 0 ? block.basefee : baseGasPrice_
@@ -637,7 +656,9 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         originBucket_.refreshACBalance();
         if (!isMicroLiquidationAvailable(originBucket_)) revert MicroLiquidationNotAvailable();
 
-        MocOperations targetBucket = _getTargetBucketToRebalanceOnMicroLiquidation(originBucket_);
+        (MocOperations targetBucket, uint256 targetBucketCglb) = _getTargetBucketToRebalanceOnMicroLiquidation(
+            originBucket_
+        );
         if (address(targetBucket) == address(0)) revert NoTargetBucketAvailableToRebalance();
 
         address targetTP = _getTPMostLockedAC(originBucket_);
@@ -653,6 +674,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
                 originBucket_,
                 targetBucket,
                 targetTP,
+                targetBucketCglb,
                 rtcThrld[targetBucket],
                 true /*isMicroLiquidation == true*/,
                 block.basefee
@@ -700,7 +722,11 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
             originBucket_.liquidate();
             _liquidateAndRemoveBucket(originBucket_);
         } else {
-            (MocOperations targetBucket, uint256 thrld) = _getTargetBucketToRebalanceOnLiquidation(originBucket_);
+            (
+                MocOperations targetBucket,
+                uint256 targetBucketCglb,
+                uint256 thrld
+            ) = _getTargetBucketToRebalanceOnLiquidation(originBucket_);
             address targetTP = _getTPMostLockedAC(originBucket_);
             (
                 IMocSwapper mocSwapper,
@@ -714,6 +740,7 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
                     originBucket_,
                     targetBucket,
                     targetTP,
+                    targetBucketCglb,
                     thrld,
                     false /*isMicroLiquidation == false*/,
                     block.basefee

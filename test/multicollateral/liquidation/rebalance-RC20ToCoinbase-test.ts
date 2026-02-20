@@ -310,8 +310,23 @@ timedDescribe("Feature: multicollateral micro liquidation from RC20 to coinbase"
               assertPrec(qACToSwap, "256.642904881480870416");
               assertPrec(qTPToRebalance, "25.485889263304952375");
             });
-            describe("AND the micro liquidation is executed", () => {
+            describe("AND bucket 2 redeems all its TPs (infinite coverage) and the micro liquidation is executed", () => {
               before(async () => {
+                await Promise.all([
+                  mocFunctions[2].redeemTP({ from, tp: tps[0], qTP: 23500, execute }),
+                  mocFunctions[2].redeemTP({ from, tp: tps[1], qTP: 52.5, execute }),
+                ]);
+                await mocMultiCollateralGuard.execute();
+
+                // validates that bucket 2 has infinite coverage and is not selected as target for micro liquidation
+                // and the micro liquidation is executed as well
+                expect(await buckets[2].mocImpl.getCglb()).to.be.equal(ethers.MaxUint256);
+                const { targetBucket } = await mocMultiCollateralGuard.getACAndTPtoRebalanceOnMicroLiquidation(
+                  mocCore0,
+                  BASEFEE,
+                );
+                expect(targetBucket).to.be.equal(mocCore1);
+
                 await setNextBlockBaseFeePerGas(BASEFEE);
                 const execML = await mocMultiCollateralGuard.execMicroLiquidation(mocCore0, {
                   gasPrice: BASEFEE,
