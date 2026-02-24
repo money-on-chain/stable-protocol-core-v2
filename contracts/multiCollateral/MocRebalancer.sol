@@ -417,8 +417,14 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
             }
             // if we are removing all the AC from the bucket, ensure do not revert by underflow due rounding errors
             if (qACToSwap + qACExecFee > totalACavailable) {
-                // the difference is absorbed on the qACExecFee
-                qACExecFee = totalACavailable - qACToSwap;
+                // if qACExecFee is 0 or very low, it may not be enough to absorb rounding error
+                if (totalACavailable > qACToSwap) {
+                    // the difference is absorbed on the qACExecFee
+                    qACExecFee = totalACavailable - qACToSwap;
+                } else {
+                    qACToSwap = totalACavailable;
+                    qACExecFee = 0;
+                }
             }
             // in a liquidation scenario where coverage < 1, the qAC sent will be less than the TP-equivalent value.
             // as a result, the target bucket must absorb the loss. We use the normalization factor  to determine the

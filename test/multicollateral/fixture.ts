@@ -223,6 +223,10 @@ export function fixtureLiquidation() {
   return fixtureDeployedMulticollateral(3, tpParams, 1, [bucket1TPsToAddCase1, bucket2TPsToAddCase1]);
 }
 
+export function fixtureLiquidation2() {
+  return fixtureDeployedMulticollateral(1, tpParams, 1);
+}
+
 export function fixtureFork() {
   return fixtureDeployedMulticollateral(1);
 }
