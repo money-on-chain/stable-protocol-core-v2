@@ -387,7 +387,9 @@ abstract contract MocCore is MocCommons {
      *      sender_ address who sends Collateral Asset
      *      recipient_ address who receives the Collateral Token and Pegged Token
      *      vendor_ address who receives a markup. If its address(0) no markup is applied
-     * @return qACtotalNeeded amount of AC used to mint Collateral Token and Pegged Token
+     * @return qACtoMintTC amount of AC used to mint Collateral Token
+     * @return qACtoMintTP amount of AC used to mint Pegged Token
+     * @return qACtoSpent total amount of AC spent by `sender_` for TC and TP mint plus fees
      * @return qTCtoMint amount of Collateral Token minted
      * @return qFeeTokenTotalNeeded amount of Fee Token used by `sender_` to pay fees. 0 if qAC is used instead
      * @return feeCalcs platform fee detail breakdown
@@ -398,17 +400,24 @@ abstract contract MocCore is MocCommons {
         internal
         notLiquidated
         notPaused
-        returns (uint256 qACtotalNeeded, uint256 qTCtoMint, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
+        returns (
+            uint256 qACtoMintTC,
+            uint256 qACtoMintTP,
+            uint256 qACtoSpent,
+            uint256 qTCtoMint,
+            uint256 qFeeTokenTotalNeeded,
+            FeeCalcs memory feeCalcs
+        )
     {
         bytes memory payload = abi.encodeCall(MocCoreExpansion(mocCoreExpansion).mintTCandTPto, (params_));
-        (qACtotalNeeded, qTCtoMint, qFeeTokenTotalNeeded, feeCalcs) = abi.decode(
+        (qACtoMintTC, qACtoMintTP, qACtoSpent, qTCtoMint, qFeeTokenTotalNeeded, feeCalcs) = abi.decode(
             Address.functionDelegateCall(mocCoreExpansion, payload),
-            (uint256, uint256, uint256, FeeCalcs)
+            (uint256, uint256, uint256, uint256, uint256, FeeCalcs)
         );
         // All locked AC is either unlock or returned, no longer on pending Operation
         qACLockedInPending -= params_.qACmax;
         // transfers any AC change to the sender and distributes fees
-        _distOpResults(params_.sender, params_.sender, params_.qACmax - qACtotalNeeded, params_.vendor, feeCalcs);
+        _distOpResults(params_.sender, params_.sender, params_.qACmax - qACtoSpent, params_.vendor, feeCalcs);
     }
 
     /**
@@ -426,7 +435,9 @@ abstract contract MocCore is MocCommons {
      *      sender_ address who sends Collateral Token and Pegged Token
      *      recipient_ address who receives the Collateral Asset
      *      vendor_ address who receives a markup. If its address(0) no markup is applied
-     * @return qACtoRedeem amount of AC sent to `recipient_`
+     * @return qACtoRedeemTC amount of AC sent to `recipient_` due to TC redemption
+     * @return qACtoRedeemTP amount of AC sent to `recipient_` due to TP redemption
+     * @return qACtoReceive total amount of AC sent to `recipient_` after fees
      * @return qTPtoRedeem amount of Pegged Token redeemed
      * @return qFeeTokenTotalNeeded amount of Fee Token used by `sender_` to pay fees. 0 if qAC is used instead
      * @return feeCalcs platform fee detail breakdown
@@ -437,15 +448,22 @@ abstract contract MocCore is MocCommons {
         internal
         notLiquidated
         notPaused
-        returns (uint256 qACtoRedeem, uint256 qTPtoRedeem, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
+        returns (
+            uint256 qACtoRedeemTC,
+            uint256 qACtoRedeemTP,
+            uint256 qACtoReceive,
+            uint256 qTPtoRedeem,
+            uint256 qFeeTokenTotalNeeded,
+            FeeCalcs memory feeCalcs
+        )
     {
         bytes memory payload = abi.encodeCall(MocCoreExpansion(mocCoreExpansion).redeemTCandTPto, (params_));
-        (qACtoRedeem, qTPtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = abi.decode(
+        (qACtoRedeemTC, qACtoRedeemTP, qACtoReceive, qTPtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = abi.decode(
             Address.functionDelegateCall(mocCoreExpansion, payload),
-            (uint256, uint256, uint256, FeeCalcs)
+            (uint256, uint256, uint256, uint256, uint256, FeeCalcs)
         );
         // transfers qAC to the recipient and distributes fees
-        _distOpResults(params_.sender, params_.recipient, qACtoRedeem, params_.vendor, feeCalcs);
+        _distOpResults(params_.sender, params_.recipient, qACtoReceive, params_.vendor, feeCalcs);
     }
 
     /**

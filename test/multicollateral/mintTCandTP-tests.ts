@@ -192,6 +192,8 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                     // qTC: 454.14 TC
                     // qTP: 23500 TP
                     // qAC: 554.14 AC + 8% for Moc Fee Flow
+                    // qACtoMintTC: 454.14 AC
+                    // qACtoMintTP: 100 AC
                     // qACfee: %8 AC
                     // qFeeToken: 0
                     // qACVendorMarkup: 0
@@ -203,6 +205,8 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                       pEth("454.140728164497264600"),
                       pEth(23500),
                       pEth("598.471986417657045768"),
+                      pEth("454.140728164497264600"),
+                      pEth(100),
                       pEth("44.331258253159781168"),
                       0,
                       0,
@@ -220,6 +224,8 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                     // qTC: 600 TC
                     // qTP: 525 TP
                     // qAC: 800 AC + 8% for Moc Fee Flow
+                    // qACtoMintTC: 600 AC
+                    // qACtoMintTP: 200 AC
                     // qACfee: %8 AC
                     // qFeeToken: 0
                     // qACVendorMarkup: 0
@@ -231,6 +237,8 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                       pEth(600),
                       pEth(525),
                       pEth(864),
+                      pEth(600),
+                      pEth(200),
                       pEth(64),
                       0,
                       0,
@@ -248,6 +256,8 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                     // qTC: 750 TC
                     // qTP: 93458 TP
                     // qAC: 1050 AC + 8% for Moc Fee Flow - 10% for vendor
+                    // qACtoMintTC: 750 AC
+                    // qACtoMintTP: 300 AC
                     // qACfee: %8 AC
                     // qFeeToken: 0
                     // qACVendorMarkup: 10% qAC
@@ -259,6 +269,8 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                       pEth("750.000000000000000001"),
                       pEth(93458),
                       pEth("1239.000000000000000001"),
+                      pEth("750.000000000000000001"),
+                      pEth(300),
                       pEth(84),
                       0,
                       pEth(105),
@@ -276,6 +288,8 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                     // qTC: 316.66 TC
                     // qTP: 525 TP
                     // qAC: 416.66 AC
+                    // qACtoMintTC: 316.66 AC
+                    // qACtoMintTP: 100 AC
                     // qACfee: 0
                     // qFeeToken: 100 (0.8% * 50%)
                     // qACVendorMarkup: 0
@@ -287,6 +301,8 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                       pEth("316.666666666666666600"),
                       pEth(525),
                       pEth("416.666666666666666600"),
+                      pEth("316.666666666666666600"),
+                      pEth(100),
                       0,
                       pEth("16.666666666666666664"),
                       0,
@@ -304,6 +320,8 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                     // qTC: 800 TC
                     // qTP: 23500 TP
                     // qAC: 1000 AC
+                    // qACtoMintTC: 800 AC
+                    // qACtoMintTP: 200 AC
                     // qACfee: 0
                     // qFeeToken: 40 (0.8% * 50%)
                     // qACVendorMarkup: 0
@@ -315,6 +333,8 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                       pEth(800),
                       pEth(23500),
                       pEth(1000),
+                      pEth(800),
+                      pEth(200),
                       0,
                       pEth(40),
                       0,
@@ -332,6 +352,8 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                     // qTC: 1200 TC
                     // qTP: 23500 TP
                     // qAC: 1500 AC
+                    // qACtoMintTC: 1200 AC
+                    // qACtoMintTP: 300 AC
                     // qACfee: 0
                     // qFeeToken: 60 (0.8% * 50%)
                     // qACVendorMarkup: 0
@@ -343,6 +365,8 @@ timedDescribe("Feature: multicollateral joint Mint TC and TP operation", functio
                       pEth("1200.000000000000000005"),
                       pEth(23500),
                       pEth("1500.000000000000000006"),
+                      pEth("1200.000000000000000005"),
+                      pEth("300.000000000000000001"),
                       0,
                       pEth(60),
                       0,

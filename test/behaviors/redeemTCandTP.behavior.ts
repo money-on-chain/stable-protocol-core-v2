@@ -221,6 +221,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
           // qTC: 100 TC
           // qTP: 783.33 TP
           // qAC: 103.33 AC - 8% for Moc Fee Flow
+          // qACtoRedeemTC: 100 AC
+          // qACtoRedeemTP: 3.33 AC
           // qACfee: 8% AC
           // qFeeToken: 0
           // qACVendorMarkup: 0
@@ -232,6 +234,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
             pEth(100),
             pEth("783.333333333333333333"),
             pEth("95.066666666666666667"),
+            pEth(100),
+            pEth("3.333333333333333333"),
             pEth("8.266666666666666666"),
             0,
             0,
@@ -281,6 +285,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
           // qTC: 100 TC
           // qTP: 783.33 TP
           // qAC: 103.33 AC - 8% for Moc Fee Flow
+          // qACtoRedeemTC: 100 AC
+          // qACtoRedeemTP: 3.33 AC
           // qACfee: 8% AC
           // qFeeToken: 0
           // qACVendorMarkup: 0
@@ -292,6 +298,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
             pEth(100),
             pEth("783.333333333333333333"),
             pEth("95.066666666666666667"),
+            pEth(100),
+            pEth("3.333333333333333333"),
             pEth("8.266666666666666666"),
             0,
             0,
@@ -326,6 +334,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
           // qTC: 100 TC
           // qTP: 783.33 TP
           // qAC: 103.33 AC - 8% for Moc Fee Flow - 10% for vendor
+          // qACtoRedeemTC: 100 AC
+          // qACtoRedeemTP: 3.33 AC
           // qACfee: 8% AC
           // qFeeToken: 0
           // qACVendorMarkup: 10.33
@@ -337,6 +347,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
             pEth(100),
             pEth("783.333333333333333333"),
             pEth("84.733333333333333334"),
+            pEth(100),
+            pEth("3.333333333333333333"),
             pEth("8.266666666666666666"),
             0,
             pEth("10.333333333333333333"),
@@ -357,6 +369,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
           // qTC: 100 TC
           // qTP: 783.33 TP
           // qAC: 103.33 AC - 8% for Moc Fee Flow - 10% for vendor
+          // qACtoRedeemTC: 100 AC
+          // qACtoRedeemTP: 3.33 AC
           // qACfee: 8% AC
           // qFeeToken: 0
           // qACVendorMarkup: 10.33
@@ -368,6 +382,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
             pEth(100),
             pEth("783.333333333333333333"),
             pEth("84.733333333333333334"),
+            pEth(100),
+            pEth("3.333333333333333333"),
             pEth("8.266666666666666666"),
             0,
             pEth("10.333333333333333333"),
@@ -409,6 +425,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
             // qTC: 100 TC
             // qTP: 783.33 TP
             // qAC: 103.33 AC - 8% for Moc Fee Flow
+            // qACtoRedeemTC: 25 AC
+            // qACtoRedeemTP: 78.33 AC
             // qACfee: 8% AC
             // qFeeToken: 0
             // qACVendorMarkup: 0
@@ -420,6 +438,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
               pEth(100),
               pEth("783.333333333333335683"),
               pEth("95.066666666666666883"),
+              pEth(25),
+              pEth("78.333333333333333568"),
               pEth("8.266666666666666685"),
               0,
               0,
@@ -462,6 +482,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
             // qTC: 100 TC
             // qTP: 1174.99 TP
             // qAC: 103.16 AC - 8% for Moc Fee Flow
+            // qACtoRedeemTC: 100.66 AC
+            // qACtoRedeemTP: 2.5 AC
             // qACfee: 8% AC
             // qFeeToken: 0
             // qACVendorMarkup: 0
@@ -473,6 +495,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
               pEth(100),
               pEth("1174.999999999999999241"),
               pEth("94.913333333333333271"),
+              pEth("100.666666666666666600"),
+              pEth("2.499999999999999998"),
               pEth("8.253333333333333327"),
               0,
               0,
@@ -547,6 +571,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
             // qTC: 100 TC
             // qTP: 783.33 TP
             // qAC: 103.33 AC
+            // qACtoRedeemTC: 100 AC
+            // qACtoRedeemTP: 3.33 AC
             // qACfee: 0 AC
             // qFeeToken: 4.13 (8% * 50%)
             // qACVendorMarkup: 0
@@ -558,6 +584,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
               pEth(100),
               pEth("783.333333333333333333"),
               pEth("103.333333333333333333"),
+              pEth(100),
+              pEth("3.333333333333333333"),
               0,
               pEth("4.133333333333333333"),
               0,
@@ -585,6 +613,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
             // qTC: 100 TC
             // qTP: 783.33 TP
             // qAC: 103.33 AC
+            // qACtoRedeemTC: 100 AC
+            // qACtoRedeemTP: 3.33 AC
             // qACfee: 0 AC
             // qFeeToken: 4.13 (8% * 50%)
             // qACVendorMarkup: 0
@@ -596,6 +626,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
               pEth(100),
               pEth("783.333333333333333333"),
               pEth("103.333333333333333333"),
+              pEth(100),
+              pEth("3.333333333333333333"),
               0,
               pEth("4.133333333333333333"),
               0,
@@ -653,6 +685,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
             // qTC: 100 TC
             // qTP: 98.73 TP
             // qAC: 118.8 AC - 8% for Moc Fee Flow
+            // qACtoRedeemTC: 100 AC
+            // qACtoRedeemTP: 18.80 AC
             // qACfee: 8% AC
             // qFeeToken: 0
             // qACVendorMarkup: 0
@@ -664,6 +698,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
               pEth(100),
               pEth("98.735907870033506694"),
               pEth("109.302292426748728792"),
+              pEth(100),
+              pEth("18.806839594292096513"),
               pEth("9.504547167543367721"),
               0,
               0,
@@ -694,6 +730,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
             // qTC: 100 TC
             // qTP: 2500 TP
             // qAC: 131.17 AC - 8% for Moc Fee Flow
+            // qACtoRedeemTC: 100 AC
+            // qACtoRedeemTP: 31.17 AC
             // qACfee: 8% AC
             // qFeeToken: 0
             // qACVendorMarkup: 0
@@ -705,6 +743,8 @@ const redeemTCandTPBehavior = function (setup: BaseSetupFunction) {
               pEth(100),
               pEth("163.693741995055550615"),
               pEth("120.685379549609734584"),
+              pEth(100),
+              pEth("31.179760380010581069"),
               pEth("10.494380830400846485"),
               0,
               0,

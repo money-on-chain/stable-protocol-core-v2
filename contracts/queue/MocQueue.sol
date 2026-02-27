@@ -95,6 +95,8 @@ contract MocQueue is MocQueueExecFees {
         uint256 qTC_,
         uint256 qTP_,
         uint256 qAC_,
+        uint256 qACtoRedeemTC_,
+        uint256 qACtoRedeemTP_,
         uint256 qACfee_,
         uint256 qFeeToken_,
         uint256 qACVendorMarkup_,
@@ -109,6 +111,8 @@ contract MocQueue is MocQueueExecFees {
         uint256 qTC_,
         uint256 qTP_,
         uint256 qAC_,
+        uint256 qACtoMintTC_,
+        uint256 qACtoMintTP_,
         uint256 qACfee_,
         uint256 qFeeToken_,
         uint256 qACVendorMarkup_,
@@ -350,14 +354,18 @@ contract MocQueue is MocQueueExecFees {
      * @param operId_ operation id
      * @param params_ mintTCandTPto function params
      * @param qTCMinted_ amount of qTC minted for the given qTP
-     * @param qACtotalNeeded_ total amount of AC needed to mint qTC and qTP
+     * @param qACtoMintTC_ amount of AC used to mint TC
+     * @param qACtoMintTP_ amount of AC used to mint TP
+     * @param qACtoSpent_ total amount of AC spent by user
      * @param feeCalcs_ platform fee detail breakdown
      */
     function _onDeferredTCandTPMinted(
         uint256 operId_,
         MocCore.MintTCandTPParams memory params_,
         uint256 qTCMinted_,
-        uint256 qACtotalNeeded_,
+        uint256 qACtoMintTC_,
+        uint256 qACtoMintTP_,
+        uint256 qACtoSpent_,
         MocCore.FeeCalcs memory feeCalcs_
     ) internal {
         emit TCandTPMinted(
@@ -366,7 +374,9 @@ contract MocQueue is MocQueueExecFees {
             params_.recipient,
             qTCMinted_,
             params_.qTP,
-            qACtotalNeeded_,
+            qACtoSpent_,
+            qACtoMintTC_,
+            qACtoMintTP_,
             feeCalcs_.qACFee,
             feeCalcs_.qFeeToken,
             feeCalcs_.qACVendorMarkup,
@@ -381,14 +391,18 @@ contract MocQueue is MocQueueExecFees {
      * @param operId_ operation id
      * @param params_ redeemTCandTPto function params
      * @param qTPRedeemed_ total amount of TP redeemed
-     * @param qACRedeemed_ total amount of AC redeemed
+     * @param qACtoRedeemTC_ amount of AC redeemed due to TC redemption
+     * @param qACtoRedeemTP_ amount of AC redeemed due to TP redemption
+     * @param qACtoReceive_ total AC received by user after fees
      * @param feeCalcs_ platform fee detail breakdown
      */
     function _onDeferredTCandTPRedeemed(
         uint256 operId_,
         MocCore.RedeemTCandTPParams memory params_,
         uint256 qTPRedeemed_,
-        uint256 qACRedeemed_,
+        uint256 qACtoRedeemTC_,
+        uint256 qACtoRedeemTP_,
+        uint256 qACtoReceive_,
         MocCore.FeeCalcs memory feeCalcs_
     ) internal {
         emit TCandTPRedeemed(
@@ -397,7 +411,9 @@ contract MocQueue is MocQueueExecFees {
             params_.recipient,
             params_.qTC,
             qTPRedeemed_,
-            qACRedeemed_,
+            qACtoReceive_,
+            qACtoRedeemTC_,
+            qACtoRedeemTP_,
             feeCalcs_.qACFee,
             feeCalcs_.qFeeToken,
             feeCalcs_.qACVendorMarkup,
@@ -631,12 +647,14 @@ contract MocQueue is MocQueueExecFees {
     function _executeMintTCandTP(MocOperations bucket_, uint256 operId_) internal virtual {
         MocCore.MintTCandTPParams memory params = operationsMintTCandTP[operId_];
         try bucket_.execMintTCandTP(params) returns (
-            uint256 _qACtotalNeeded,
+            uint256 _qACtoMintTC,
+            uint256 _qACtoMintTP,
+            uint256 _qACtoSpent,
             uint256 _qTcMinted,
             uint256,
             MocCore.FeeCalcs memory _feeCalcs
         ) {
-            _onDeferredTCandTPMinted(operId_, params, _qTcMinted, _qACtotalNeeded, _feeCalcs);
+            _onDeferredTCandTPMinted(operId_, params, _qTcMinted, _qACtoMintTC, _qACtoMintTP, _qACtoSpent, _feeCalcs);
         } catch (bytes memory returnData) {
             // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
             bytes4 errorSelector = bytes4(returnData);
@@ -663,12 +681,22 @@ contract MocQueue is MocQueueExecFees {
     function _executeRedeemTCandTP(MocOperations bucket_, uint256 operId_) internal virtual {
         MocCore.RedeemTCandTPParams memory params = operationsRedeemTCandTP[operId_];
         try bucket_.execRedeemTCandTP(params) returns (
-            uint256 _qACRedeemed,
+            uint256 _qACtoRedeemTC,
+            uint256 _qACtoRedeemTP,
+            uint256 _qACtoReceive,
             uint256 _qTPRedeemed,
             uint256,
             MocCore.FeeCalcs memory _feeCalcs
         ) {
-            _onDeferredTCandTPRedeemed(operId_, params, _qTPRedeemed, _qACRedeemed, _feeCalcs);
+            _onDeferredTCandTPRedeemed(
+                operId_,
+                params,
+                _qTPRedeemed,
+                _qACtoRedeemTC,
+                _qACtoRedeemTP,
+                _qACtoReceive,
+                _feeCalcs
+            );
         } catch (bytes memory returnData) {
             // padded/shifted as decode only takes bytes32 chunks and error selector is just 4 bytes.
             bytes4 errorSelector = bytes4(returnData);

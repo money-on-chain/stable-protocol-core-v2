@@ -199,6 +199,8 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                     // qTC: 100 TC
                     // qTP: 29.93 TP
                     // qAC: 100.18 AC - 8% for Moc Fee Flow
+                    // qACtoRedeemTC: 100 AC
+                    // qACtoRedeemTP: 0.127361846428058939 AC
                     // qACfee: %8 AC
                     // qFeeToken: 0
                     // qACVendorMarkup: 0
@@ -210,6 +212,8 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                       pEth(100),
                       pEth("29.930033910593850770"),
                       pEth("92.117172898713814224"),
+                      pEth(100),
+                      pEth("0.127361846428058939"),
                       pEth("8.010188947714244715"),
                       0,
                       0,
@@ -227,6 +231,8 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                     // qTC: 200 TC
                     // qTP: 1.01 TP
                     // qAC: 200.38 AC - 8% for Moc Fee Flow
+                    // qACtoRedeemTC: 200 AC
+                    // qACtoRedeemTP: 0.385601344514757078 AC
                     // qACfee: %8 AC
                     // qFeeToken: 0
                     // qACVendorMarkup: 0
@@ -238,6 +244,8 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                       pEth(200),
                       pEth("1.012203529351237330"),
                       pEth("184.354753236953576512"),
+                      pEth(200),
+                      pEth("0.385601344514757078"),
                       pEth("16.030848107561180566"),
                       0,
                       0,
@@ -255,6 +263,8 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                     // qTC: 300 TC
                     // qTP: 216.22 TP
                     // qAC: 300.69 AC - 8% for Moc Fee Flow - 10% for vendor
+                    // qACtoRedeemTC: 300 AC
+                    // qACtoRedeemTP: 0.694082420126562740 AC
                     // qACfee: %8 AC
                     // qFeeToken: 0
                     // qACVendorMarkup: 10% qAC
@@ -266,6 +276,8 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                       pEth(300),
                       pEth("216.225182733961002086"),
                       pEth("246.569147584503781447"),
+                      pEth(300),
+                      pEth("0.694082420126562740"),
                       pEth("24.055526593610125019"),
                       0,
                       pEth("30.069408242012656274"),
@@ -283,6 +295,8 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                     // qTC: 100 TC
                     // qTP: 0.95 TP
                     // qAC: 100.18 AC
+                    // qACtoRedeemTC: 100 AC
+                    // qACtoRedeemTP: 0.182653268454358616 AC
                     // qACfee: 0
                     // qFeeToken: 100.18 (0.8% * 50%)
                     // qACVendorMarkup: 0
@@ -294,6 +308,8 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                       pEth(100),
                       pEth("0.958929659385382734"),
                       pEth("100.182653268454358616"),
+                      pEth(100),
+                      pEth("0.182653268454358616"),
                       0,
                       pEth("4.007306130738174344"),
                       0,
@@ -311,6 +327,8 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                     // qTC: 200 TC
                     // qTP: 33.98 TP
                     // qAC: 200.28 AC
+                    // qACtoRedeemTC: 200 AC
+                    // qACtoRedeemTP: 0.289201008386067808 AC
                     // qACfee: 0
                     // qFeeToken: 200.28 (0.8% * 50%)
                     // qACVendorMarkup: 0
@@ -322,6 +340,8 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                       pEth(200),
                       pEth("33.981118485362967521"),
                       pEth("200.289201008386067808"),
+                      pEth(200),
+                      pEth("0.289201008386067808"),
                       0,
                       pEth("8.011568040335442712"),
                       0,
@@ -339,6 +359,8 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                     // qTC: 300 TC
                     // qTP: 33.98 TP
                     // qAC: 300.43 AC
+                    // qACtoRedeemTC: 300 AC
+                    // qACtoRedeemTP: 0.433801512579101712 AC
                     // qACfee: 0
                     // qFeeToken: 300.43 (0.8% * 50%)
                     // qACVendorMarkup: 0
@@ -350,6 +372,8 @@ timedDescribe("Feature: multicollateral joint redeem TC and TP operation", funct
                       pEth(300),
                       pEth("33.981118485362967515"),
                       pEth("300.433801512579101712"),
+                      pEth(300),
+                      pEth("0.433801512579101712"),
                       0,
                       pEth("12.017352060503164068"),
                       0,

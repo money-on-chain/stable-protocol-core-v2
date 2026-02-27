@@ -73,6 +73,8 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
           // qTC: 45.41 TC
           // qTP: 2350 TP
           // qAC: 45.41 AC + 10 AC + 8% for Moc Fee Flow
+          // qACtoMintTC: 45.41 AC
+          // qACtoMintTP: 10 AC
           // qACfee: 8% AC
           // qFeeToken: 0
           // qACVendorMarkup: 0
@@ -84,6 +86,8 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
             pEth("45.414072816449726460"),
             pEth(2350),
             pEth("59.847198641765704576"),
+            pEth("45.414072816449726460"),
+            pEth(10),
             pEth("4.433125825315978116"),
             0,
             0,
@@ -199,6 +203,8 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
           // qTC: 45.41 TC
           // qTP: 2350 TP
           // qAC: 45.4 AC + 10 AC + 8% for Moc Fee Flow
+          // qACtoMintTC: 45.41 AC
+          // qACtoMintTP: 10 AC
           // qACfee: 8% AC
           // qFeeToken: 0
           // qACVendorMarkup: 0
@@ -210,6 +216,8 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
             pEth("45.414072816449726460"),
             pEth(2350),
             pEth("59.847198641765704576"),
+            pEth("45.414072816449726460"),
+            pEth(10),
             pEth("4.433125825315978116"),
             0,
             0,
@@ -261,6 +269,8 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
           // qTC: 45.41 TC
           // qTP: 2350 TP
           // qAC: 45.4 AC + 10 AC + 8% for Moc Fee Flow
+          // qACtoMintTC: 45.41 AC
+          // qACtoMintTP: 10 AC
           // qACfee: 8% AC
           // qFeeToken: 0
           // qACVendorMarkup: 0
@@ -272,6 +282,8 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
             pEth("45.414072816449726460"),
             pEth(2350),
             pEth("59.847198641765704576"),
+            pEth("45.414072816449726460"),
+            pEth(10),
             pEth("4.433125825315978116"),
             0,
             0,
@@ -305,6 +317,8 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
           // receiver: alice
           // qTC: 45.41 TC
           // qAC: 45.4 AC + 10 AC + 8% for Moc Fee Flow + 10% for vendor
+          // qACtoMintTC: 45.41 AC
+          // qACtoMintTP: 10 AC
           // qACfee: 8% qAC
           // qFeeToken: 0
           // qACVendorMarkup: 10% qAC
@@ -316,6 +330,8 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
             pEth("45.414072816449726460"),
             pEth(2350),
             pEth("65.388605923410677222"),
+            pEth("45.414072816449726460"),
+            pEth(10),
             pEth("4.433125825315978116"),
             0,
             pEth("5.541407281644972646"),
@@ -335,6 +351,8 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
           // receiver: bob
           // qTC: 45.41 TC
           // qAC: 45.4 AC + 10 AC + 8% for Moc Fee Flow + 10% for vendor
+          // qACtoMintTC: 45.41 AC
+          // qACtoMintTP: 10 AC
           // qACfee: 8% qAC
           // qFeeToken: 0
           // qACVendorMarkup: 10% qAC
@@ -346,6 +364,8 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
             pEth("45.414072816449726460"),
             pEth(2350),
             pEth("65.388605923410677222"),
+            pEth("45.414072816449726460"),
+            pEth(10),
             pEth("4.433125825315978116"),
             0,
             pEth("5.541407281644972646"),
@@ -401,7 +421,9 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
             // receiver: alice
             // qTC: 500.08 TC
             // qTP: 23500 TP
-            // qAC: 9400 AC + 2350 AC + 8% for Moc Fee Flow
+            // qAC: 504.14 AC + 50 AC + 8% for Moc Fee Flow
+            // qACtoMintTC: 504.14 AC
+            // qACtoMintTP: 50 AC
             // qACfee: 8% AC
             // qFeeToken: 0
             // qACVendorMarkup: 0
@@ -413,6 +435,8 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
               pEth("500.802047845527084421"),
               pEth(23500),
               pEth("598.471986417657045822"),
+              pEth("504.140728164497264650"),
+              pEth(50),
               pEth("44.331258253159781172"),
               0,
               0,
@@ -486,6 +510,8 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
             // qTC: 45.41 TC
             // qTP: 2350 TP
             // qAC: 45.4 AC + 10 AC
+            // qACtoMintTC: 45.41 AC
+            // qACtoMintTP: 10 AC
             // qACfee: 0 AC
             // qFeeToken: 55.4 (8% * 50%)
             // qACVendorMarkup: 0
@@ -497,6 +523,8 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
               pEth("45.414072816449726460"),
               pEth(2350),
               pEth("55.414072816449726460"),
+              pEth("45.414072816449726460"),
+              pEth(10),
               0,
               pEth("2.216562912657989058"),
               0,
@@ -536,6 +564,8 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
             // qTC: 45.41 TC
             // qTP: 2350 TP
             // qAC: 45.4 AC + 10 AC
+            // qACtoMintTC: 45.41 AC
+            // qACtoMintTP: 10 AC
             // qACfee: 0 AC
             // qFeeToken: 55.4 (8% * 50%)
             // qACVendorMarkup: 0
@@ -547,6 +577,8 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
               pEth("45.414072816449726460"),
               pEth(2350),
               pEth("55.414072816449726460"),
+              pEth("45.414072816449726460"),
+              pEth(10),
               0,
               pEth("2.216562912657989058"),
               0,
@@ -577,6 +609,8 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
           // qTC: 193251373687.02 TC
           // qTP: 10000000000000 TP
           // qAC: 193251373687.02 AC + 42553191489.36 AC + 8% for Moc Fee Flow
+          // qACtoMintTC: 193251373687.02 AC
+          // qACtoMintTP: 42553191489.36 AC
           // qACfee: 8% AC
           // qFeeToken: 0
           // qACVendorMarkup: 0
@@ -588,6 +622,8 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
             pEth("193251373687.020112595744680851"),
             pEth("10000000000000.000000000000000000"),
             pEth("254668930390.492359901276595744"),
+            pEth("193251373687.020112595744680851"),
+            pEth("42553191489.361702127659574468"),
             pEth("18864365214.110545177872340425"),
             0,
             0,
@@ -615,6 +651,8 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
           // qTC: 100000 TC
           // qTP: 100000 TP
           // qAC: 100000 AC + 19047.61 AC + 8% for Moc Fee Flow
+          // qACtoMintTC: 100000 AC
+          // qACtoMintTP: 19047.61 AC
           // qACfee: 8% AC
           // qFeeToken: 0
           // qACVendorMarkup: 0
@@ -626,6 +664,8 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
             pEth("100000.000000000000000000"),
             pEth(100000),
             pEth("128571.428571428571428570"),
+            pEth("100000.000000000000000000"),
+            pEth("19047.619047619047619047"),
             pEth("9523.809523809523809523"),
             0,
             0,
@@ -653,6 +693,8 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
           // qTC: 603174.60 TC
           // qTP: 1000000 TP
           // qAC: 603174.60 AC + 190476.19 AC + 8% for Moc Fee Flow
+          // qACtoMintTC: 603174.60 AC
+          // qACtoMintTP: 190476.19 AC
           // qACfee: 8% AC
           // qFeeToken: 0
           // qACVendorMarkup: 0
@@ -664,6 +706,8 @@ const mintTCandTPBehavior = function (setup: BaseSetupFunction) {
             pEth("603174.603174603174476190"),
             pEth(1000000),
             pEth("857142.857142857142719999"),
+            pEth("603174.603174603174476190"),
+            pEth("190476.190476190476190476"),
             pEth("63492.063492063492053333"),
             0,
             0,
