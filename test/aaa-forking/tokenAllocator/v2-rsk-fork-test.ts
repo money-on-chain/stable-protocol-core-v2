@@ -1,10 +1,9 @@
 import { getNamedAccounts, ethers } from "hardhat";
 import { Address } from "hardhat-deploy/types";
 import { expect } from "chai";
-import { timedDescribe } from "../../helpers/utils";
+import { resetFork, timedDescribe } from "../../helpers/utils";
 import { GovernorMock, IMocV2, IMocV2__factory, TPRatioSourceV2, TVLRatioSourceV2 } from "../../../typechain";
 import { assertPrec } from "../../helpers/assertHelper";
-const helpers = require("@nomicfoundation/hardhat-network-helpers");
 
 timedDescribe("Feature: MocTokenAllocator V2 - rsk fork", function () {
   let deployer: Address;
@@ -20,7 +19,7 @@ timedDescribe("Feature: MocTokenAllocator V2 - rsk fork", function () {
   describe("GIVEN the Moc V2 protocol deployed in mainnet", () => {
     before(async () => {
       // use mainnet fork
-      await helpers.reset(process.env["RSK_MAINNET_RPC"] || "https://public-node.rsk.co", 7609600);
+      await resetFork(process.env["RSK_MAINNET_RPC"] || "https://public-node.rsk.co", 7609600);
       ({ deployer } = await getNamedAccounts());
       const signer = await ethers.getSigner(deployer);
 
@@ -91,7 +90,7 @@ timedDescribe("Feature: MocTokenAllocator V2 - rsk fork", function () {
       });
     });
     after(async () => {
-      await helpers.reset();
+      await resetFork();
     });
   });
 });

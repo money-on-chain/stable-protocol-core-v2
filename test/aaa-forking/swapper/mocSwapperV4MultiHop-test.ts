@@ -2,7 +2,7 @@ import { getNamedAccounts, ethers } from "hardhat";
 import { Address } from "hardhat-deploy/dist/types";
 import { ContractRunner } from "ethers";
 import { expect } from "chai";
-import { CONSTANTS, pEth } from "../../helpers/utils";
+import { CONSTANTS, pEth, resetFork } from "../../helpers/utils";
 import {
   ERC20,
   ERC20__factory,
@@ -36,7 +36,7 @@ describe.skip("MocSwapperV4MultiHop forked Ethereum mainnet", function () {
 
   before(async function () {
     // use mainnet fork
-    await helpers.reset(process.env["ETH_MAINNET_RPC"] || "https://eth.llamarpc.com", 24000000);
+    await resetFork(process.env["ETH_MAINNET_RPC"] || "https://eth.llamarpc.com", 24000000);
     await helpers.impersonateAccount(holderAddress);
 
     ({ deployer } = await getNamedAccounts());

@@ -4,7 +4,7 @@ import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { expect } from "chai";
 import { mocFunctionsRC20 } from "../../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
-import { Balance, CONSTANTS, ERRORS, pEth, timedDescribe } from "../../helpers/utils";
+import { Balance, CONSTANTS, ERRORS, pEth, timedDescribe, resetFork } from "../../helpers/utils";
 import {
   ERC20__factory,
   GovernorMock,
@@ -42,7 +42,7 @@ timedDescribe("Feature: MocSwappersV3MultiHop with uniswap - rsk fork", function
   describe("GIVEN 2 Moc implementations deployed on rsk mainnet using BPRO, RBTC and DOC as collateral", () => {
     async function baseSetup() {
       // use mainnet fork
-      await helpers.reset(process.env["RSK_MAINNET_RPC"] || "https://public-node.rsk.co", 7490595);
+      await resetFork(process.env["RSK_MAINNET_RPC"] || "https://public-node.rsk.co", 7490595);
       await helpers.impersonateAccount(bproHolderAddress);
       await helpers.impersonateAccount(docHolderAddress);
 
@@ -234,7 +234,7 @@ timedDescribe("Feature: MocSwappersV3MultiHop with uniswap - rsk fork", function
       });
     });
     after(async () => {
-      await helpers.reset();
+      await resetFork();
     });
   });
 });

@@ -3,7 +3,15 @@ import { Address } from "hardhat-deploy/types";
 import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { ContractTransactionResponse } from "ethers";
 import { expect } from "chai";
-import { CONSTANTS, ERRORS, ethersGetBalance, ethersSendValue, pEth, timedDescribe } from "../../helpers/utils";
+import {
+  CONSTANTS,
+  ERRORS,
+  ethersGetBalance,
+  ethersSendValue,
+  pEth,
+  resetFork,
+  timedDescribe,
+} from "../../helpers/utils";
 import {
   ERC20,
   ERC20__factory,
@@ -42,7 +50,7 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
   describe("GIVEN MocReverseAuction deployed for MOC/RBTC and MOC/RIF", () => {
     async function baseSetup() {
       // use mainnet fork
-      await helpers.reset(process.env["RSK_MAINNET_RPC"] || "https://public-node.rsk.co", 7637100);
+      await resetFork(process.env["RSK_MAINNET_RPC"] || "https://public-node.rsk.co", 7637100);
       await helpers.impersonateAccount(holderAddress);
       const holderSigner = await ethers.getSigner(holderAddress);
       mocToken = ERC20__factory.connect(MOC, holderSigner);
@@ -320,7 +328,7 @@ timedDescribe("Feature: MocReverseAuction - rsk fork", function () {
       });
     });
     after(async () => {
-      await helpers.reset();
+      await resetFork();
     });
   });
 });

@@ -56,6 +56,26 @@ export function pEth(eth: string | number): bigint {
   else ethStr = eth;
   return ethers.parseEther(ethStr);
 }
+
+export async function resetFork(jsonRpcUrl?: string, blockNumber?: number): Promise<void> {
+  const params =
+    jsonRpcUrl === undefined
+      ? []
+      : [
+          {
+            forking: {
+              jsonRpcUrl,
+              ...(blockNumber === undefined ? {} : { blockNumber }),
+            },
+          },
+        ];
+
+  await network.provider.request({
+    method: "hardhat_reset",
+    params,
+  });
+}
+
 const { coreParams, feeParams, settlementParams, mocAddresses, queueParams } = getNetworkDeployParams(hre);
 
 export function mocInitialize(

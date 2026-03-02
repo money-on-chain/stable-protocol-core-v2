@@ -4,7 +4,7 @@ import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { expect } from "chai";
 import { mocFunctionsRC20 } from "../../helpers/mocFunctionsRC20";
 import { mocFunctionsCoinbase } from "../../helpers/mocFunctionsCoinbase";
-import { Balance, CONSTANTS, ERRORS, pEth, timedDescribe } from "../../helpers/utils";
+import { Balance, CONSTANTS, ERRORS, pEth, timedDescribe, resetFork } from "../../helpers/utils";
 import {
   ERC20__factory,
   GovernorMock,
@@ -46,7 +46,7 @@ timedDescribe("Feature: MocSwappersV4MultiHop with uniswap - arbitrum fork", fun
   describe.skip("GIVEN 2 Moc implementations deployed on arbitrum mainnet using CRV, ETH and DAI as collateral", () => {
     async function baseSetup() {
       // use mainnet fork
-      await helpers.reset("https://arb1.arbitrum.io/rpc", 331822441);
+      await resetFork("https://arb1.arbitrum.io/rpc", 331822441);
       await helpers.impersonateAccount(crvHolderAddress);
       await helpers.impersonateAccount(daiHolderAddress);
 
@@ -252,7 +252,7 @@ timedDescribe("Feature: MocSwappersV4MultiHop with uniswap - arbitrum fork", fun
       });
     });
     after(async () => {
-      await helpers.reset();
+      await resetFork();
     });
   });
 });
