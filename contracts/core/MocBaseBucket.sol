@@ -782,47 +782,27 @@ abstract contract MocBaseBucket is MocUpgradable {
     }
 
     /**
-     * @dev sets Moc Appreciation Beneficiary Address
-     * @param mocAppreciationBeneficiaryAddress_ moc Appreciation Beneficiary new address
-     */
-    function setMocAppreciationBeneficiaryAddress(
-        address mocAppreciationBeneficiaryAddress_
-    ) external onlyAuthorizedChanger {
-        // slither-disable-next-line missing-zero-check
-        mocAppreciationBeneficiaryAddress = mocAppreciationBeneficiaryAddress_;
-    }
-
-    /**
-     * @dev sets Fee Token contract address
+     * @dev sets Fee Token contract and price provider contract addresses
      * @param mocFeeTokenAddress_ Fee Token new contract address
-     */
-    function setFeeTokenAddress(address mocFeeTokenAddress_) external onlyAuthorizedChanger {
-        // slither-disable-next-line missing-zero-check
-        feeToken = IERC20(mocFeeTokenAddress_);
-    }
-
-    /**
-     * @dev sets Fee Token price provider contract address
      * @param mocFeeTokenPriceProviderAddress_ Fee Token price provider new contract address
      */
-    function setFeeTokenPriceProviderAddress(address mocFeeTokenPriceProviderAddress_) external onlyAuthorizedChanger {
+    function setFeeTokenParams(
+        address mocFeeTokenAddress_,
+        address mocFeeTokenPriceProviderAddress_
+    ) external onlyAuthorizedChanger {
+        // slither-disable-next-line missing-zero-check
+        feeToken = IERC20(mocFeeTokenAddress_);
         // slither-disable-next-line missing-zero-check
         feeTokenPriceProvider = IPriceProvider(mocFeeTokenPriceProviderAddress_);
     }
 
     /**
-     * @dev sets the value of the protected threshold configuration param
+     * @dev sets the coverage thresholds configuration params
      * @param protThrld_ coverage protected state threshold [PREC]
-     */
-    function setProtThrld(uint256 protThrld_) external onlyAuthorizedChanger {
-        protThrld = protThrld_;
-    }
-
-    /**
-     * @dev sets the value of the liq threshold configuration param
      * @param liqThrld_ liquidation threshold
      */
-    function setLiqThrld(uint256 liqThrld_) external onlyAuthorizedChanger {
+    function setCoverageThresholds(uint256 protThrld_, uint256 liqThrld_) external onlyAuthorizedChanger {
+        protThrld = protThrld_;
         liqThrld = liqThrld_;
     }
 
@@ -842,8 +822,13 @@ abstract contract MocBaseBucket is MocUpgradable {
      * transferred in Collateral Asset to Moc Fee Flow during the settlement [PREC]
      * @param appreciationFactor_ pct of the gain because Pegged Tokens devaluation that is returned
      * in Pegged Tokens to appreciation beneficiary during the settlement [PREC]
+     * @param mocAppreciationBeneficiaryAddress_ moc Appreciation Beneficiary new address
      */
-    function setSuccessFeeParams(uint256 successFee_, uint256 appreciationFactor_) external onlyAuthorizedChanger {
+    function setSuccessFeeParams(
+        uint256 successFee_,
+        uint256 appreciationFactor_,
+        address mocAppreciationBeneficiaryAddress_
+    ) external onlyAuthorizedChanger {
         // If PnLTracking was disabled, we reset last Oepration pACtp to avoid incorrect pnl calculations
         if (!_isPnLTrackingEnabled()) {
             uint256 pegAmount = pegContainer.length;
@@ -853,34 +838,28 @@ abstract contract MocBaseBucket is MocUpgradable {
         }
         successFee = successFee_;
         appreciationFactor = appreciationFactor_;
-    }
-
-    /**
-     * @dev sets TC interest collector address
-     * @param tcInterestCollectorAddress_ TC interest collector address
-     */
-    function setTCInterestCollectorAddress(address tcInterestCollectorAddress_) external onlyAuthorizedChanger {
         // slither-disable-next-line missing-zero-check
-        tcInterestCollectorAddress = tcInterestCollectorAddress_;
+        mocAppreciationBeneficiaryAddress = mocAppreciationBeneficiaryAddress_;
     }
 
     /**
-     * @dev sets TC interest rate
+     * @dev sets TC interest params
+     * @param tcInterestCollectorAddress_ TC interest collector address
      * @param tcInterestRate_ pct interest charged to TC holders on the total collateral in the protocol [PREC]
-     */
-    function setTCInterestRate(uint256 tcInterestRate_) external onlyAuthorizedChanger {
-        // max interest rate allowed == 1%
-        if (tcInterestRate_ > PRECISION / 100) revert InvalidValue();
-        tcInterestRate = tcInterestRate_;
-    }
-
-    /**
-     * @dev sets TC interest payment time span
      * @param tcInterestPaymentTimeSpan_ amount of seconds to wait for next TC interest payment
      * @dev nextTCInterestPayment is not automatically updated, you have to wait until next
      *  interest payment to be made : nextTCInterestPayment = block.timestamp + tcInterestPaymentTimeSpan
      */
-    function setTCInterestPaymentTimeSpan(uint256 tcInterestPaymentTimeSpan_) external onlyAuthorizedChanger {
+    function setTCInterestParams(
+        address tcInterestCollectorAddress_,
+        uint256 tcInterestRate_,
+        uint256 tcInterestPaymentTimeSpan_
+    ) external onlyAuthorizedChanger {
+        // slither-disable-next-line missing-zero-check
+        tcInterestCollectorAddress = tcInterestCollectorAddress_;
+        // max interest rate allowed == 1%
+        if (tcInterestRate_ > PRECISION / 100) revert InvalidValue();
+        tcInterestRate = tcInterestRate_;
         tcInterestPaymentTimeSpan = tcInterestPaymentTimeSpan_;
     }
 
@@ -894,28 +873,20 @@ abstract contract MocBaseBucket is MocUpgradable {
     }
 
     /**
-     * @dev sets max absolute operation provider address
+     * @dev sets flux capacitor providers addresses
      * @param maxAbsoluteOpProviderAddress_ max absolute operation provider address
-     */
-    function setMaxAbsoluteOpProviderAddress(address maxAbsoluteOpProviderAddress_) external onlyAuthorizedChanger {
-        // slither-disable-next-line missing-zero-check
-        maxAbsoluteOpProvider = IDataProvider(maxAbsoluteOpProviderAddress_);
-    }
-
-    /**
-     * @dev sets max operation difference provider address
      * @param maxOpDiffProviderAddress_ max operation difference provider address
-     */
-    function setMaxOpDiffProviderAddress(address maxOpDiffProviderAddress_) external onlyAuthorizedChanger {
-        // slither-disable-next-line missing-zero-check
-        maxOpDiffProvider = IDataProvider(maxOpDiffProviderAddress_);
-    }
-
-    /**
-     * @dev sets flux capacitor decay time span
      * @param decayTimeSpan_ flux capacitor decay time span
      */
-    function setDecayTimeSpan(uint256 decayTimeSpan_) external onlyAuthorizedChanger {
+    function setFluxCapacitorParams(
+        address maxAbsoluteOpProviderAddress_,
+        address maxOpDiffProviderAddress_,
+        uint256 decayTimeSpan_
+    ) external onlyAuthorizedChanger {
+        // slither-disable-next-line missing-zero-check
+        maxAbsoluteOpProvider = IDataProvider(maxAbsoluteOpProviderAddress_);
+        // slither-disable-next-line missing-zero-check
+        maxOpDiffProvider = IDataProvider(maxOpDiffProviderAddress_);
         // slither-disable-next-line missing-zero-check
         decayTimeSpan = decayTimeSpan_;
     }

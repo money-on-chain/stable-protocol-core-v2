@@ -33,7 +33,11 @@ timedDescribe("Feature: MocCoinbase mint TC", function () {
     });
     describe("AND successFee and appreciationFactor are disabled", function () {
       beforeEach(async function () {
-        await this.mocContracts.mocImpl.setSuccessFeeParams(0n, 0n);
+        await this.mocContracts.mocImpl.setSuccessFeeParams(
+          0n,
+          0n,
+          await this.mocContracts.mocImpl.mocAppreciationBeneficiaryAddress(),
+        );
       });
       mintTCNoSuccessFeeBehavior();
     });

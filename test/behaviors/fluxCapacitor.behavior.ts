@@ -320,7 +320,11 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
         await loadFixture(baseSetup);
         prevAbsoluteAccumulator = await mocImpl.absoluteAccumulator();
         prevDifferentialAccumulator = await mocImpl.differentialAccumulator();
-        await mocImpl.setDecayTimeSpan(0);
+        await mocImpl.setFluxCapacitorParams(
+          await mocImpl.maxAbsoluteOpProvider(),
+          await mocImpl.maxOpDiffProvider(),
+          0,
+        );
         await mine(10, { interval: 30 });
       });
       it("THEN absolute accumulator and differential accumulator are not affected", async function () {
@@ -334,7 +338,11 @@ const fluxCapacitorBehavior = function (setup: BaseSetupFunction) {
       describe("WHEN after a long time decayTimeSpan is set to 1 day again", function () {
         before(async function () {
           await mine(1000, { interval: 30 });
-          await mocImpl.setDecayTimeSpan(time.duration.days(1));
+          await mocImpl.setFluxCapacitorParams(
+            await mocImpl.maxAbsoluteOpProvider(),
+            await mocImpl.maxOpDiffProvider(),
+            time.duration.days(1),
+          );
         });
         it("THEN absolute accumulator and differential accumulator are not affected until an Operation", async function () {
           assertPrec(await mocImpl.absoluteAccumulator(), prevAbsoluteAccumulator);

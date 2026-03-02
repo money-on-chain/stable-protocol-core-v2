@@ -274,7 +274,7 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
             let tx: ContractTransactionResponse;
             before(async function () {
               await loadFixture(TPPricesChangedSetup);
-              await mocImpl.setSuccessFeeParams(0, 0);
+              await mocImpl.setSuccessFeeParams(0, 0, await mocImpl.mocAppreciationBeneficiaryAddress());
               await initializeBeforeBalances();
               nextSettlementTime = await mocImpl.nextSettlementTime();
               await time.increaseTo(nextSettlementTime);
@@ -321,7 +321,7 @@ const successFeeBehavior = function (setup: BaseSetupFunction) {
               before(async function () {
                 await mocFunctions.pokePrice(TP_0, 42);
                 await mocFunctions.pokePrice(TP_1, 43);
-                await mocImpl.setSuccessFeeParams(pEth(0.1), 0);
+                await mocImpl.setSuccessFeeParams(pEth(0.1), 0, await mocImpl.mocAppreciationBeneficiaryAddress());
                 nextSettlementTime = await mocImpl.nextSettlementTime();
                 await time.increaseTo(nextSettlementTime);
                 await mineNBlocks(10);

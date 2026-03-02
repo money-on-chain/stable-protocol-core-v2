@@ -20,7 +20,11 @@ const tcHoldersInterestPaymentBehavior = function () {
       mocFunctions = this.mocFunctions;
       ({ alice, otherUser: tcInterestCollector } = await getNamedAccounts());
       ({ mocImpl } = mocContracts);
-      await mocImpl.setTCInterestCollectorAddress(tcInterestCollector);
+      await mocImpl.setTCInterestParams(
+        tcInterestCollector,
+        await mocImpl.tcInterestRate(),
+        await mocImpl.tcInterestPaymentTimeSpan(),
+      );
     });
     describe("GIVEN there are 105000 AC in the protocol", function () {
       before(async function () {
@@ -100,15 +104,22 @@ const tcHoldersInterestPaymentBehavior = function () {
       });
       describe("WHEN TC interest rate is updated with a value grater than 1%", function () {
         it("THEN tx fails by invalidValue", async function () {
-          await expect(mocImpl.setTCInterestRate(pEth(0.011))).to.be.revertedWithCustomError(
-            mocImpl,
-            ERRORS.INVALID_VALUE,
-          );
+          await expect(
+            mocImpl.setTCInterestParams(
+              await mocImpl.tcInterestCollectorAddress(),
+              pEth(0.011),
+              await mocImpl.tcInterestPaymentTimeSpan(),
+            ),
+          ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_VALUE);
         });
       });
       describe("AND TC interest payment is disabled setting tcInterestRate in 0", function () {
         before(async function () {
-          await mocImpl.setTCInterestRate(0);
+          await mocImpl.setTCInterestParams(
+            await mocImpl.tcInterestCollectorAddress(),
+            0,
+            await mocImpl.tcInterestPaymentTimeSpan(),
+          );
         });
         describe("WHEN TC holders interest payment is executed", function () {
           before(async function () {

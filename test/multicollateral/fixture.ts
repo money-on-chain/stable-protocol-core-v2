@@ -135,8 +135,7 @@ export const fixtureDeployedMulticollateral = async (
   await mocBucketContracts[1].mocQueue.setMocMultiCollateralGuard(mocMultiCollateralGuard.target.toString());
 
   // set MoC Coinbase Fee Token with same than other buckets
-  await mocCACoinbase.setFeeTokenAddress(feeToken.target.toString());
-  await mocCACoinbase.setFeeTokenPriceProviderAddress(feeTokenPriceProvider.target.toString());
+  await mocCACoinbase.setFeeTokenParams(feeToken.target.toString(), feeTokenPriceProvider.target.toString());
 
   for (let i = 0; i < amountExtraRC20Buckets; i++) {
     const { mocCARC20, acToken, tcToken, mocQueue } = await deployBucket({
