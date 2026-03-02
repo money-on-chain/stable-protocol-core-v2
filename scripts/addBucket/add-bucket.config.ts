@@ -25,6 +25,9 @@ export const addBucketConfig: AddBucketParams = {
   settlementParams: {
     settlementTimeSpan: MONTH_TIME_SPAN,
   },
+  vendorsParams: {
+    maxMarkup: ONE / 10n, // 10%
+  },
   feeParams: {
     feeRetainer: 0n, // 0%
     tcMintFee: (ONE * 5n) / 100n, // 5%
@@ -72,6 +75,7 @@ export const addBucketConfig: AddBucketParams = {
     useMaxLastPublicationBlock: true,
     microLiquidationExecCost: ONE / 100n, // 0.01 ether
     liquidationExecCost: ONE / 10n, // 0.1 ether
+    coinbaseExecFeeRecipient: "0x28A00Af444928D689ddEC7B4D17c0e4a8c9d4061",
   },
   liquidationParams: {
     acCoinbasePriceProviderAddress: "",

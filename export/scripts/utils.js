@@ -104,6 +104,7 @@ const deployMultiCollateralGuard = (artifactBaseName) => async (hre) => {
             mocAddresses.pauserAddress,
             multiCollateralParams.microLiquidationExecCost,
             multiCollateralParams.liquidationExecCost,
+            multiCollateralParams.coinbaseExecFeeRecipient,
             multiCollateralParams.maxOperPerBatch,
             multiCollateralParams.useMaxLastPublicationBlock,
         ],
@@ -139,13 +140,13 @@ const getGovernorAddresses = async (hre) => {
 };
 exports.getGovernorAddresses = getGovernorAddresses;
 const deployVendors = (artifactBaseName) => async (hre) => {
-    let { mocAddresses: { pauserAddress, vendorsGuardianAddress }, } = (0, exports.getNetworkDeployParams)(hre);
+    let { mocAddresses: { pauserAddress, vendorsGuardianAddress }, vendorsParams: { maxMarkup }, } = (0, exports.getNetworkDeployParams)(hre);
     const { governorAddress } = await (0, exports.getGovernorAddresses)(hre);
     await (0, exports.deployUUPSArtifact)({
         hre,
         artifactBaseName,
         contract: "MocVendors",
-        initializeArgs: [vendorsGuardianAddress, governorAddress, pauserAddress],
+        initializeArgs: [vendorsGuardianAddress, governorAddress, pauserAddress, maxMarkup],
     });
     return hre.network.live; // prevents re execution on live networks
 };
@@ -254,6 +255,7 @@ const deployCARC20 = async (hre, mocCARC20Variant, ctVariant, extraInitParams = 
     }
     await (0, exports.waitForTxConfirmation)(mocMultiCollateralGuard.addBucket(mocCARC20.address, {
         acCoinbasePriceProvider: acCoinbasePriceProviderAddress,
+        rebalanceExecFeeRecipient: hardhat_1.ethers.Wallet.createRandom(),
         rtcThrld: liquidationParams.rtcThrld,
         microLiquidationThrld: liquidationParams.microLiquidationThrld,
         penaltyRate: liquidationParams.penaltyRate,

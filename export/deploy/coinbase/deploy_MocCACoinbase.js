@@ -122,6 +122,7 @@ const deployFunc = async (hre) => {
     }
     await (0, utils_1.waitForTxConfirmation)(mocMultiCollateralGuard.addBucket(mocCACoinbase.address, {
         acCoinbasePriceProvider: acCoinbasePriceProviderAddress,
+        rebalanceExecFeeRecipient: await hardhat_1.ethers.Wallet.createRandom(),
         rtcThrld: liquidationParams.rtcThrld,
         microLiquidationThrld: liquidationParams.microLiquidationThrld,
         penaltyRate: liquidationParams.penaltyRate,

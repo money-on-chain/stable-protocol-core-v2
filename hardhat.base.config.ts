@@ -93,6 +93,9 @@ const baseDeployParams = {
   settlementParams: {
     settlementTimeSpan: MONTH_TIME_SPAN,
   },
+  vendorsParams: {
+    maxMarkup: PCT_BASE / 10n, // 10%
+  },
   feeParams: {
     feeRetainer: 0n, // 0%
     tcMintFee: (PCT_BASE * 5n) / 100n, // 5%

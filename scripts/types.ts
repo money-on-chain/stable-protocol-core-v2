@@ -50,6 +50,10 @@ export type DeployParameters = {
     // time between settlements
     settlementTimeSpan: bigint;
   };
+  vendorsParams: {
+    // max markup percentage allowed on vendors [PREC]
+    maxMarkup: bigint;
+  };
   feeParams: {
     // pct retain on fees to be re-injected as Collateral, while paying fees with AC [PREC]
     feeRetainer: bigint;

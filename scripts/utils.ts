@@ -183,13 +183,14 @@ export const getGovernorAddresses = async (hre: HardhatRuntimeEnvironment) => {
 export const deployVendors = (artifactBaseName: string) => async (hre: HardhatRuntimeEnvironment) => {
   let {
     mocAddresses: { pauserAddress, vendorsGuardianAddress },
+    vendorsParams: { maxMarkup },
   } = getNetworkDeployParams(hre);
   const { governorAddress } = await getGovernorAddresses(hre);
   await deployUUPSArtifact({
     hre,
     artifactBaseName,
     contract: "MocVendors",
-    initializeArgs: [vendorsGuardianAddress, governorAddress, pauserAddress],
+    initializeArgs: [vendorsGuardianAddress, governorAddress, pauserAddress, maxMarkup],
   });
 
   return hre.network.live; // prevents re execution on live networks

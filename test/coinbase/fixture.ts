@@ -87,6 +87,7 @@ export const fixtureDeployedMocCoinbase = memoizee(
         mocQueue = MocQueue__factory.connect(await mocImpl.mocQueue(), signer);
       }
 
+      // initialize vendor with 10% markup
       await mocVendors.setVendorMarkup(vendor, pEth(0.1));
       await time.increase(await mocVendors.COOLDOWN());
 

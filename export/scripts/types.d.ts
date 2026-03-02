@@ -27,6 +27,9 @@ export type DeployParameters = {
     settlementParams: {
         settlementTimeSpan: bigint;
     };
+    vendorsParams: {
+        maxMarkup: bigint;
+    };
     feeParams: {
         feeRetainer: bigint;
         tcMintFee: bigint;
@@ -79,6 +82,7 @@ export type DeployParameters = {
         useMaxLastPublicationBlock: boolean;
         microLiquidationExecCost: bigint;
         liquidationExecCost: bigint;
+        coinbaseExecFeeRecipient: Address;
     };
     liquidationParams: {
         acCoinbasePriceProviderAddress: Address;

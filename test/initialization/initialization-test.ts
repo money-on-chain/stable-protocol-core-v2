@@ -24,7 +24,7 @@ timedDescribe("Feature: MocCARC20 initialization", function () {
   let mocVendors: MocVendors;
   let mocQueue: MocQueue;
   let mocMultiCollateralGuard: MocMultiCollateralGuard;
-  const { queueParams, mocAddresses } = getNetworkDeployParams(hre);
+  const { queueParams, vendorsParams, mocAddresses } = getNetworkDeployParams(hre);
   before(async () => {
     ({
       mocImpl: mocProxy,
@@ -77,7 +77,12 @@ timedDescribe("Feature: MocCARC20 initialization", function () {
     describe("WHEN initialize mocVendorsProxy again", async () => {
       it("THEN tx fails because contract is already initialized", async () => {
         await expect(
-          mocVendors.initialize(mocProxy.target.toString(), mocAddresses.governorAddress, mocAddresses.pauserAddress),
+          mocVendors.initialize(
+            mocAddresses.vendorsGuardianAddress,
+            mocAddresses.governorAddress,
+            mocAddresses.pauserAddress,
+            vendorsParams.maxMarkup,
+          ),
         ).to.be.revertedWith(ERRORS.CONTRACT_INITIALIZED);
       });
     });
