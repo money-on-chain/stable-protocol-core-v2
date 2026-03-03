@@ -501,7 +501,14 @@ abstract contract MocOperations is MocCore {
     )
         external
         onlyMocQueue
-        returns (uint256 qACtotalNeeded, uint256 qTCMinted, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
+        returns (
+            uint256 qACtoMintTC,
+            uint256 qACtoMintTP,
+            uint256 qACtoSpent,
+            uint256 qTCMinted,
+            uint256 qFeeTokenTotalNeeded,
+            FeeCalcs memory feeCalcs
+        )
     {
         return _mintTCandTPto(params_);
     }
@@ -515,9 +522,18 @@ abstract contract MocOperations is MocCore {
     )
         external
         onlyMocQueue
-        returns (uint256 qACtoRedeem, uint256 qTPRedeemed, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
+        returns (
+            uint256 qACtoRedeemTC,
+            uint256 qACtoRedeemTP,
+            uint256 qACtoReceive,
+            uint256 qTPRedeemed,
+            uint256 qFeeTokenTotalNeeded,
+            FeeCalcs memory feeCalcs
+        )
     {
-        (qACtoRedeem, qTPRedeemed, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCandTPto(params_);
+        (qACtoRedeemTC, qACtoRedeemTP, qACtoReceive, qTPRedeemed, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCandTPto(
+            params_
+        );
         // return the unused locked TPs
         unchecked {
             uint256 qTPDif = params_.qTP - qTPRedeemed;

@@ -189,7 +189,9 @@ contract MocCoreExpansion is MocCommons {
      *      sender_ address who sends Collateral Asset
      *      recipient_ address who receives the Collateral Token and Pegged Token
      *      vendor_ address who receives a markup. If its address(0) no markup is applied
-     * @return qACtotalNeeded amount of AC used to mint Collateral Token and Pegged Token
+     * @return qACtoMintTC amount of AC used to mint Collateral Token
+     * @return qACtoMintTP amount of AC used to mint Pegged Token
+     * @return qACtoSpent total amount of AC spent by `sender_` for TC and TP mint plus fees
      * @return qTCtoMint amount of Collateral Token minted
      * @return qFeeTokenTotalNeeded amount of Fee Token used by `sender_` to pay fees. 0 if qAC is used instead
      * @return feeCalcs platform fee detail breakdown
@@ -199,22 +201,28 @@ contract MocCoreExpansion is MocCommons {
     )
         external
         payable
-        returns (uint256 qACtotalNeeded, uint256 qTCtoMint, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
+        returns (
+            uint256 qACtoMintTC,
+            uint256 qACtoMintTP,
+            uint256 qACtoSpent,
+            uint256 qTCtoMint,
+            uint256 qFeeTokenTotalNeeded,
+            FeeCalcs memory feeCalcs
+        )
     {
-        uint256 qACNeededtoMint;
-        uint256 qACtoMintTP;
         uint256[] memory pACtps = _getPACtps();
         uint256 i = _tpi(params_.tp);
         uint256 pACtp = pACtps[i];
         _updateTPtracking(i, pACtp);
         // evaluates whether or not the system coverage is healthy, reverts if it's not
         (uint256 lckAC, uint256 nACgain) = _evalCoverage(protThrld, pACtps);
-        (qTCtoMint, qACNeededtoMint, qACtoMintTP) = _calcQACforMintTCandTP(
+        (qTCtoMint, qACtoMintTC, qACtoMintTP) = _calcQACforMintTCandTP(
             params_.qTP,
             pACtp,
             _getCtargemaTP(i, pACtp),
             _getPTCac(lckAC, nACgain)
         );
+        uint256 qACNeededtoMint = qACtoMintTC + qACtoMintTP;
         uint256 qACSurcharges;
         (qACSurcharges, qFeeTokenTotalNeeded, feeCalcs) = _calcFees(
             params_.sender,
@@ -222,11 +230,11 @@ contract MocCoreExpansion is MocCommons {
             qACNeededtoMint,
             mintTCandTPFee
         );
-        qACtotalNeeded = qACNeededtoMint + qACSurcharges;
-        if (qACtotalNeeded > params_.qACmax) revert InsufficientQacSent(params_.qACmax, qACtotalNeeded);
+        qACtoSpent = qACNeededtoMint + qACSurcharges;
+        if (qACtoSpent > params_.qACmax) revert InsufficientQacSent(params_.qACmax, qACtoSpent);
         // if is 0 reverts because it is trying to mint an amount below precision
         // slither-disable-next-line incorrect-equality
-        if (qACtotalNeeded == 0) revert QacNeededMustBeGreaterThanZero();
+        if (qACtoSpent == 0) revert QacNeededMustBeGreaterThanZero();
         // update flux capacitor and reverts if not allowed by accumulators
         _updateAccumulatorsOnMintTP(qACtoMintTP);
         _depositAndMintTC(qTCtoMint, qACNeededtoMint, params_.recipient);
@@ -248,7 +256,9 @@ contract MocCoreExpansion is MocCommons {
      *      sender_ address who sends Collateral Token and Pegged Token
      *      recipient_ address who receives the Collateral Asset
      *      vendor_ address who receives a markup. If its address(0) no markup is applied
-     * @return qACtoRedeem amount of AC sent to `recipient_`
+     * @return qACtoRedeemTC amount of AC sent to `recipient_` for Collateral Token redemption
+     * @return qACtoRedeemTP amount of AC sent to `recipient_` for Pegged Token redemption
+     * @return qACtoReceive total amount of AC sent to `recipient_` for TC and TP redemption minus fees
      * @return qTPtoRedeem amount of Pegged Token redeemed
      * @return qFeeTokenTotalNeeded amount of Fee Token used by `sender_` to pay fees. 0 if qAC is used instead
      * @return feeCalcs platform fee detail breakdown
@@ -258,7 +268,14 @@ contract MocCoreExpansion is MocCommons {
     )
         external
         payable
-        returns (uint256 qACtoRedeem, uint256 qTPtoRedeem, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
+        returns (
+            uint256 qACtoRedeemTC,
+            uint256 qACtoRedeemTP,
+            uint256 qACtoReceive,
+            uint256 qTPtoRedeem,
+            uint256 qFeeTokenTotalNeeded,
+            FeeCalcs memory feeCalcs
+        )
     {
         // emas are updated here
         (uint256 combinedCglb, uint256 combinedCtargemaCA, uint256[] memory pACtps) = _getMocMultiCollateralGuard()
@@ -280,12 +297,8 @@ contract MocCoreExpansion is MocCommons {
         qTPtoRedeem = (params_.qTC * pACtp * pTCac) / (redeemProportion * PRECISION);
         if (qTPtoRedeem > params_.qTP) revert InsufficientQtpSent(params_.qTP, qTPtoRedeem);
         // if qTC == 0 => qTPtoRedeem == 0 and will revert because QacNeededMustBeGreaterThanZero
-        (uint256 qACtotalToRedeem, uint256 qACtoRedeemTP) = _calcQACforRedeemTCandTP(
-            params_.qTC,
-            qTPtoRedeem,
-            pACtp,
-            pTCac
-        );
+        (qACtoRedeemTC, qACtoRedeemTP) = _calcQACforRedeemTCandTP(params_.qTC, qTPtoRedeem, pACtp, pTCac);
+        uint256 qACtotalToRedeem = qACtoRedeemTC + qACtoRedeemTP;
         uint256 qACSurcharges;
         (qACSurcharges, qFeeTokenTotalNeeded, feeCalcs) = _calcFees(
             params_.sender,
@@ -293,8 +306,8 @@ contract MocCoreExpansion is MocCommons {
             qACtotalToRedeem,
             redeemTCandTPFee
         );
-        qACtoRedeem = qACtotalToRedeem - qACSurcharges;
-        if (qACtoRedeem < params_.qACmin) revert QacBelowMinimumRequired(params_.qACmin, qACtoRedeem);
+        qACtoReceive = qACtotalToRedeem - qACSurcharges;
+        if (qACtoReceive < params_.qACmin) revert QacBelowMinimumRequired(params_.qACmin, qACtoReceive);
         // update flux capacitor and reverts if not allowed by accumulators
         _updateAccumulatorsOnRedeemTP(qACtoRedeemTP);
         _withdrawAndBurnTC(params_.qTC, qACtotalToRedeem);
@@ -523,7 +536,7 @@ contract MocCoreExpansion is MocCommons {
      * @param ctargemaTP_ target coverage adjusted by the moving average of the value of a Pegged Token
      * @param pTCac_ Collateral Token price [PREC]
      * @return qTCtoMint amount of Collateral Token to mint [N]
-     * @return qACNeededtoMint total amount of Collateral Asset needed to mint [N]
+     * @return qACtoMintTC amount of Collateral Asset needed to mint Collateral Token [N]
      * @return qACtoMintTP amount of Collateral Asset used to mint Pegged Token [N]
      */
     function _calcQACforMintTCandTP(
@@ -531,17 +544,15 @@ contract MocCoreExpansion is MocCommons {
         uint256 pACtp_,
         uint256 ctargemaTP_,
         uint256 pTCac_
-    ) internal pure returns (uint256 qTCtoMint, uint256 qACNeededtoMint, uint256 qACtoMintTP) {
+    ) internal pure returns (uint256 qTCtoMint, uint256 qACtoMintTC, uint256 qACtoMintTP) {
         // calculate how many TC are needed to mint TP and total qAC used for mint both
         // [N] = [N] * ([PREC] - [PREC]) / [PREC]
-        qACNeededtoMint = (qTP_ * (ctargemaTP_ - ONE)) / pACtp_;
+        qACtoMintTC = (qTP_ * (ctargemaTP_ - ONE)) / pACtp_;
         // [N] = [N] *  [PREC] / [PREC]
-        qTCtoMint = _divPrec(qACNeededtoMint, pTCac_);
+        qTCtoMint = _divPrec(qACtoMintTC, pTCac_);
         // [N] = [N] *  [PREC] / [PREC]
         qACtoMintTP = _divPrec(qTP_, pACtp_);
-        // [N] = [N] + [N]
-        qACNeededtoMint = qACNeededtoMint + qACtoMintTP;
-        return (qTCtoMint, qACNeededtoMint, qACtoMintTP);
+        return (qTCtoMint, qACtoMintTC, qACtoMintTP);
     }
 
     /**
@@ -551,7 +562,7 @@ contract MocCoreExpansion is MocCommons {
      * @param qTP_ amount of Pegged Token to redeem
      * @param pACtp_ Pegged Token price [PREC]
      * @param pTCac_ Collateral Token price [PREC]
-     * @return qACtotalToRedeem total amount of Collateral Asset needed to redeem, including fees [N]
+     * @return qACtoRedeemTC amount of Collateral Asset needed to redeem Collateral Token [N]
      * @return qACtoRedeemTP amount of Collateral Asset used to redeem Pegged Token [N]
      */
     function _calcQACforRedeemTCandTP(
@@ -559,7 +570,7 @@ contract MocCoreExpansion is MocCommons {
         uint256 qTP_,
         uint256 pACtp_,
         uint256 pTCac_
-    ) internal pure returns (uint256 qACtotalToRedeem, uint256 qACtoRedeemTP) {
+    ) internal pure returns (uint256 qACtoRedeemTC, uint256 qACtoRedeemTP) {
         // calculate how many total qAC are redeemed
         // [N] = [N] * [PREC] / [PREC]
         qACtoRedeemTP = _divPrec(qTP_, pACtp_);
@@ -569,7 +580,7 @@ contract MocCoreExpansion is MocCommons {
         if (qACtoRedeemTP == 0) revert QacNeededMustBeGreaterThanZero();
         // calculate how many qAC are redeemed because TC
         // [N] = [N] * [PREC] / [PREC]
-        qACtotalToRedeem = qACtoRedeemTP + _mulPrec(qTC_, pTCac_);
-        return (qACtotalToRedeem, qACtoRedeemTP);
+        qACtoRedeemTC = _mulPrec(qTC_, pTCac_);
+        return (qACtoRedeemTC, qACtoRedeemTP);
     }
 }

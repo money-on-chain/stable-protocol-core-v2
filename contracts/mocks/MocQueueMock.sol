@@ -37,18 +37,36 @@ contract MocQueueMock is MocQueueBasefeeMock, UpgradableMock {
 
     function _executeMintTCandTP(MocOperations bucket_, uint256 operId_) internal override {
         MocCore.MintTCandTPParams memory params = operationsMintTCandTP[operId_];
-        (uint256 _qACtotalNeeded, uint256 _qTPMinted, , MocCore.FeeCalcs memory _feeCalcs) = bucket_.execMintTCandTP(
-            params
-        );
-        _onDeferredTCandTPMinted(operId_, params, _qTPMinted, _qACtotalNeeded, _feeCalcs);
+        (
+            uint256 _qACtoMintTC,
+            uint256 _qACtoMintTP,
+            uint256 _qACtoSpent,
+            uint256 _qTCMinted,
+            ,
+            MocCore.FeeCalcs memory _feeCalcs
+        ) = bucket_.execMintTCandTP(params);
+        _onDeferredTCandTPMinted(operId_, params, _qTCMinted, _qACtoMintTC, _qACtoMintTP, _qACtoSpent, _feeCalcs);
     }
 
     function _executeRedeemTCandTP(MocOperations bucket_, uint256 operId_) internal override {
         MocCore.RedeemTCandTPParams memory params = operationsRedeemTCandTP[operId_];
-        (uint256 _qACRedeemed, uint256 _qTPRedeemed, , MocCore.FeeCalcs memory _feeCalcs) = bucket_.execRedeemTCandTP(
-            params
+        (
+            uint256 _qACtoRedeemTC,
+            uint256 _qACtoRedeemTP,
+            uint256 _qACtoReceive,
+            uint256 _qTPRedeemed,
+            ,
+            MocCore.FeeCalcs memory _feeCalcs
+        ) = bucket_.execRedeemTCandTP(params);
+        _onDeferredTCandTPRedeemed(
+            operId_,
+            params,
+            _qTPRedeemed,
+            _qACtoRedeemTC,
+            _qACtoRedeemTP,
+            _qACtoReceive,
+            _feeCalcs
         );
-        _onDeferredTCandTPRedeemed(operId_, params, _qTPRedeemed, _qACRedeemed, _feeCalcs);
     }
 
     function _executeSwapTCforTP(MocOperations bucket_, uint256 operId_) internal override {

@@ -444,7 +444,7 @@ describe("Feature: Governance protected RC20 Bucket addition", () => {
         feeTokenPriceProviderAddress: mocContracts.feeTokenPriceProvider.target.toString(),
       });
       newBucket = mocCARC20;
-      await newBucket.setProtThrld(CONSTANTS.ONE);
+      await newBucket.setCoverageThresholds(CONSTANTS.ONE, await newBucket.liqThrld());
     });
     describe("WHEN trying to deploy the changer", () => {
       it("THEN it fails with Invalid value error", async function () {
