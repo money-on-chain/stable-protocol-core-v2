@@ -403,6 +403,8 @@ abstract contract MocRebalancer is MocMultiCollateralBase {
         } else {
             // [N] = [N] * [PREC] / [PREC]
             qACExecFee = _divPrec(liquidationExecCost * baseGasPrice_, acCoinbasePrice);
+            // prevent underflow in extreme cases where the exec fee is higher than the total AC available in the bucket
+            if (qACExecFee >= totalACavailable) qACExecFee = 0;
             // calculates TP liquidation price
             // [PREC] = [PREC] * [N] / ([N] - [N])
             uint256 tpLiqPrice = (pACtp * lckAC) / (totalACavailable - qACExecFee);
