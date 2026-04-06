@@ -92,6 +92,15 @@ timedDescribe("Feature: Moc Tokens roles can be transferred by transferAllRoles"
           ).then(allHasRole => allHasRole.reduce((accum, hasRole) => accum && hasRole, true)),
         ).to.be.true;
       });
+      describe("WHEN roleAdmin tries to grantsAllRoles to itself again", () => {
+        it("THEN it fails as roles are not transferred", async () => {
+          const roleAdminSigner = await ethers.getSigner(roleAdmin);
+          await expect(token.connect(roleAdminSigner).transferAllRoles(roleAdmin)).to.be.revertedWithCustomError(
+            token,
+            "NotYourself",
+          );
+        });
+      });
     });
     describe("WHEN a not admin tries to grantsAllRoles to roleAdmin", () => {
       it("THEN it fails Alice is not the admin", async () => {
