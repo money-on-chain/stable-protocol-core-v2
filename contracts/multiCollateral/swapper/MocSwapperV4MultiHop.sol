@@ -173,7 +173,8 @@ contract MocSwapperV4MultiHop is IMocSwapper, MocUpgradable {
         // combine actions and params into inputs
         inputs[0] = abi.encode(actions, params);
 
-        uint256 balanceBefore = currencyIn.balanceOfSelf();
+        uint256 balanceInBefore = currencyIn.balanceOfSelf();
+        uint256 balanceOutBefore = currencyOut.balanceOfSelf();
 
         // execute the swap
         // use recommended deadline: https://docs.uniswap.org/contracts/v4/quickstart/swap#35-executing-the-swap
@@ -181,10 +182,12 @@ contract MocSwapperV4MultiHop is IMocSwapper, MocUpgradable {
 
         // We must defensively check the swap behaved as expected, spending the full amount and
         // returning at least the required amount.
-        if (currencyIn.balanceOfSelf() != balanceBefore - amountIn_) revert PartialSwap();
+        uint256 balanceInAfter = currencyIn.balanceOfSelf();
+        if (balanceInAfter != balanceInBefore - amountIn_) revert PartialSwap();
 
-        // transfer tokenOut to the recipient
-        amountOut = currencyOut.balanceOfSelf();
+        uint256 balanceOutAfter = currencyOut.balanceOfSelf();
+        // transfer only the amount produced by this swap, not the full contract balance
+        amountOut = balanceOutAfter - balanceOutBefore;
         currencyOut.transfer(recipient_, amountOut);
     }
 
@@ -244,16 +247,20 @@ contract MocSwapperV4MultiHop is IMocSwapper, MocUpgradable {
         // params for the sweep command
         inputs[1] = abi.encode(tokenIn_, address(this));
 
-        uint256 balanceBefore = currencyOut.balanceOfSelf();
+        uint256 balanceInBefore = currencyIn.balanceOfSelf();
+        uint256 balanceOutBefore = currencyOut.balanceOfSelf();
 
         // execute the swap and the sweep
         universalRouter.execute{ value: msg.value }(commands, inputs, block.timestamp + DEADLINE);
 
         // We must defensively check the swap behaved as expected, returning at least the required amount.
-        if (currencyOut.balanceOfSelf() != balanceBefore + amountOut_) revert PartialSwap();
+        uint256 balanceOutAfter = currencyOut.balanceOfSelf();
+        if (balanceOutAfter != balanceOutBefore + amountOut_) revert PartialSwap();
 
-        uint256 surplus = currencyIn.balanceOfSelf();
-        amountIn = amountInMax_ - surplus;
+        uint256 balanceInAfter = currencyIn.balanceOfSelf();
+
+        amountIn = balanceInBefore - balanceInAfter;
+        uint256 surplus = amountInMax_ - amountIn;
         // transfer tokenOut to the recipient
         currencyOut.transfer(recipient_, amountOut_);
         // transfer tokenIn back to the sender
