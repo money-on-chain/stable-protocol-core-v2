@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: UNLICENSED
-pragma solidity 0.8.20;
+pragma solidity 0.8.24;
 
 import { IMocRC20 } from "../interfaces/IMocRC20.sol";
 import { IGovernor, Governed } from "../governance/Governed.sol";
 /* solhint-disable-next-line max-line-length */
-import { AccessControlEnumerableUpgradeable } from "@openzeppelin/contracts-upgradeable/access/AccessControlEnumerableUpgradeable.sol";
+import { AccessControlEnumerableUpgradeable, AccessControlUpgradeable, IAccessControlUpgradeable } from "@openzeppelin/contracts-upgradeable/access/AccessControlEnumerableUpgradeable.sol";
 import { ERC20Upgradeable } from "@openzeppelin/contracts-upgradeable/token/ERC20/ERC20Upgradeable.sol";
 import { UUPSUpgradeable } from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 
@@ -17,7 +17,9 @@ contract MocRC20 is IMocRC20, AccessControlEnumerableUpgradeable, ERC20Upgradeab
     bytes32 private constant MINTER_ROLE = keccak256("MINTER_ROLE");
     bytes32 private constant BURNER_ROLE = keccak256("BURNER_ROLE");
 
+    // ------- Custom Errors -------
     error NotUniqueRole(bytes32 role);
+    error NotYourself();
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -25,21 +27,29 @@ contract MocRC20 is IMocRC20, AccessControlEnumerableUpgradeable, ERC20Upgradeab
     }
 
     /**
-     * See {__MocRC20_init}.
+     * @notice contract initializer
+     * @dev grants `DEFAULT_ADMIN_ROLE`, `MINTER_ROLE` and `BURNER_ROLE` to `admin_` address.
+     * @param name_ RC20 token name
+     * @param symbol_ RC20 token symbol
+     * @param admin_ address of the admin
+     * @param governor_ address of the governor
      */
     function initialize(
         string memory name_,
         string memory symbol_,
         address admin_,
         IGovernor governor_
-    ) external virtual initializer {
+    ) external initializer {
         __MocRC20_init(name_, symbol_, admin_, governor_);
     }
 
     /**
-     * @dev Grants `DEFAULT_ADMIN_ROLE`, `MINTER_ROLE` and `BURNER_ROLE` to `admin` address.
-     *
-     * See {ERC20_init}.
+     * @notice contract initializer
+     * @dev grants `DEFAULT_ADMIN_ROLE`, `MINTER_ROLE` and `BURNER_ROLE` to `admin_` address.
+     * @param name_ RC20 token name
+     * @param symbol_ RC20 token symbol
+     * @param admin_ address of the admin
+     * @param governor_ address of the governor
      */
     function __MocRC20_init(
         string memory name_,
@@ -62,7 +72,6 @@ contract MocRC20 is IMocRC20, AccessControlEnumerableUpgradeable, ERC20Upgradeab
      * changes within the system
      * @param newImplementation new implementation contract address(not used)
      */
-    /* solhint-disable-next-line no-empty-blocks */
     function _authorizeUpgrade(address newImplementation) internal override onlyAuthorizedChanger {}
 
     /**
@@ -103,6 +112,7 @@ contract MocRC20 is IMocRC20, AccessControlEnumerableUpgradeable, ERC20Upgradeab
      * May emit a {RoleGranted x3, RoleRevoked x3} event.
      */
     function transferAllRoles(address account) public virtual onlyRole(getRoleAdmin(DEFAULT_ADMIN_ROLE)) {
+        if (account == msg.sender) revert NotYourself();
         // One the new admin account has roles
         if (getRoleMemberCount(DEFAULT_ADMIN_ROLE) != 1) revert NotUniqueRole(DEFAULT_ADMIN_ROLE);
         if (getRoleMemberCount(MINTER_ROLE) != 1) revert NotUniqueRole(MINTER_ROLE);
@@ -114,4 +124,62 @@ contract MocRC20 is IMocRC20, AccessControlEnumerableUpgradeable, ERC20Upgradeab
         _revokeRole(BURNER_ROLE, msg.sender);
         _revokeRole(DEFAULT_ADMIN_ROLE, msg.sender);
     }
+
+    /**
+     * @dev Grants `role` to `account`.
+     *
+     * If `account` had not been already granted `role`, emits a {RoleGranted}
+     * event.
+     *
+     * Requirements:
+     *
+     * - the caller must have ``role``'s admin role  OR
+     *   the caller must have be an authorized Governance changer.
+     *
+     * May emit a {RoleGranted} event.
+     */
+    function grantRole(
+        bytes32 role,
+        address account
+    ) public virtual override(AccessControlUpgradeable, IAccessControlUpgradeable) {
+        _verifyRoleManagementPrivilege(role);
+        _grantRole(role, account);
+    }
+
+    /**
+     * @dev Revokes `role` from `account`.
+     *
+     * If `account` had been granted `role`, emits a {RoleRevoked} event.
+     *
+     * Requirements:
+     *
+     * - the caller must have ``role``'s admin role  OR
+     *   the caller must have be an authorized Governance changer.
+     *
+     * May emit a {RoleRevoked} event.
+     */
+    function revokeRole(
+        bytes32 role,
+        address account
+    ) public virtual override(AccessControlUpgradeable, IAccessControlUpgradeable) {
+        _verifyRoleManagementPrivilege(role);
+        _revokeRole(role, account);
+    }
+
+    // ------- Internal Functions -------
+
+    function _verifyRoleManagementPrivilege(bytes32 role) internal view {
+        if (!governor.isAuthorizedChanger(msg.sender) && !hasRole(getRoleAdmin(role), msg.sender))
+            revert NotAuthorizedChanger();
+    }
+
+    /**
+     * @dev This empty reserved space is put in place to allow future versions to add new
+     * variables without shifting down storage in the inheritance chain.
+     * See https://docs.openzeppelin.com/contracts/4.x/upgradeable#storage_gaps
+     */
+
+    // Purposely left unused to save some state space to allow for future upgrades
+    // slither-disable-next-line unused-state
+    uint256[50] private __gap;
 }

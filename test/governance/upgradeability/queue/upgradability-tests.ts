@@ -1,55 +1,59 @@
 import { expect } from "chai";
 import hre, { deployments, ethers, getNamedAccounts } from "hardhat";
-import { Contract } from "ethers";
-import { MocQueue, MocQueueMock, MocQueueMock__factory, MocQueue__factory } from "../../../../typechain";
-import { deployAeropagusGovernor, ERRORS, getNetworkDeployParams } from "../../../helpers/utils";
+import {
+  IGovernor,
+  MocQueue,
+  MocQueueMock,
+  MocQueueMock__factory,
+  MocQueue__factory,
+  MocUpgradeChangerMock,
+} from "../../../../typechain";
+import { deployAeropagusGovernor, ERRORS, getNetworkDeployParams, timedDescribe } from "../../../helpers/utils";
 
-describe("Feature: MocQueue Upgradeability UUPS", () => {
+timedDescribe("Feature: MocQueue Upgradeability UUPS", () => {
   let mocQueue: MocQueue;
   let mocQueueAsQueueMock: MocQueueMock;
-  let mocQueueMockImpl: Contract;
-  let governor: Contract;
-  let changeContract: Contract;
-  let wrongChangeContract: Contract;
+  let mocQueueMockImpl: MocQueueMock;
+  let governor: IGovernor;
+  let changeContract: MocUpgradeChangerMock;
+  let wrongChangeContract: MocUpgradeChangerMock;
 
   before(async () => {
     const { deployer } = await getNamedAccounts();
     await deployments.fixture();
 
-    const signer = ethers.provider.getSigner();
+    const [signer] = await ethers.getSigners();
     const deployedMocQueue = await deployments.getOrNull("MocQueueCARC20Proxy");
     if (!deployedMocQueue) throw new Error("No MocQueue deployed.");
     mocQueue = MocQueue__factory.connect(deployedMocQueue.address, signer);
 
     // set a real governor
     governor = await deployAeropagusGovernor(deployer);
-    await mocQueue.changeGovernor(governor.address);
+    await mocQueue.changeGovernor(governor.target.toString());
 
     const MocQueueMockFactory = await ethers.getContractFactory("MocQueueMock");
     mocQueueMockImpl = await MocQueueMockFactory.deploy();
 
     const changerFactory = await ethers.getContractFactory("MocUpgradeChangerMock");
-    changeContract = await changerFactory.deploy(mocQueue.address, mocQueueMockImpl.address);
+    changeContract = await changerFactory.deploy(mocQueue.target.toString(), mocQueueMockImpl.target.toString());
 
     wrongChangeContract = await changerFactory.deploy(
-      (
-        await deployments.get("MocQueueCARC20Proxy")
-      ).implementation!,
-      mocQueueMockImpl.address,
+      (await deployments.get("MocQueueCARC20Proxy")).implementation!,
+      mocQueueMockImpl.target.toString(),
     );
   });
 
   describe("GIVEN a Changer contract is set up to upgrade MocQueue", () => {
     describe("WHEN update the contract calling the implementation", () => {
       it("THEN tx reverts because update only can be called by a proxy", async () => {
-        await expect(governor.executeChange(wrongChangeContract.address)).to.be.revertedWith(
+        await expect(governor.executeChange(wrongChangeContract.target.toString())).to.be.revertedWith(
           "Function must be called through delegatecall",
         );
       });
     });
     describe("WHEN the governor didn't authorize the upgrade", () => {
       it("THEN it fails, as it's protected by onlyAuthorizedChanger", async () => {
-        await expect(mocQueue.upgradeTo(mocQueueMockImpl.address)).to.be.revertedWithCustomError(
+        await expect(mocQueue.upgradeTo(mocQueueMockImpl.target.toString())).to.be.revertedWithCustomError(
           mocQueue,
           ERRORS.NOT_AUTH_CHANGER,
         );
@@ -57,8 +61,9 @@ describe("Feature: MocQueue Upgradeability UUPS", () => {
     });
     describe("WHEN the owner updates the contract through governance", () => {
       before(async function () {
-        await governor.executeChange(changeContract.address);
-        mocQueueAsQueueMock = MocQueueMock__factory.connect(mocQueue.address, ethers.provider.getSigner());
+        await governor.executeChange(changeContract.target.toString());
+        const [signer] = await ethers.getSigners();
+        mocQueueAsQueueMock = MocQueueMock__factory.connect(mocQueue.target.toString(), signer);
       });
       it("THEN the new method and values are returned correctly", async function () {
         const newVariable = await mocQueueAsQueueMock.newVariable();
@@ -66,8 +71,8 @@ describe("Feature: MocQueue Upgradeability UUPS", () => {
 
         // This method returns the sum of and "old" state variable (protThrld) and the newVariable
         const newAndOldVariable = await mocQueueAsQueueMock.getCustomMockValue();
-        const { tcMintExecFee } = getNetworkDeployParams(hre).queueParams.execFeeParams;
-        expect(newAndOldVariable).to.be.equal(tcMintExecFee.add(42));
+        const { tcMintExecCost } = getNetworkDeployParams(hre).queueParams.execCostParams;
+        expect(newAndOldVariable).to.be.equal(tcMintExecCost + 42n);
       });
     });
   });

@@ -1,10 +1,10 @@
 import { ethers } from "hardhat";
 import { expect } from "chai";
 import { MocCACoinbase } from "../../typechain";
-import { pEth } from "../helpers/utils";
+import { pEth, timedDescribe } from "../helpers/utils";
 import { fixtureDeployedMocCoinbase } from "./fixture";
 
-describe("Feature: MocCoinbase fallback", function () {
+timedDescribe("Feature: MocCoinbase fallback", function () {
   let mocImpl: MocCACoinbase;
 
   describe("GIVEN a MocCoinbase implementation deployed with mocQueueMock", function () {
@@ -16,7 +16,7 @@ describe("Feature: MocCoinbase fallback", function () {
       beforeEach(async () => {
         const [deployer] = await ethers.getSigners();
         await deployer.sendTransaction({
-          to: mocImpl.address,
+          to: mocImpl.target.toString(),
           value: pEth(100),
         });
       });

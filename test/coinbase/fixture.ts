@@ -1,6 +1,5 @@
 import { deployments, getNamedAccounts } from "hardhat";
 import memoizee from "memoizee";
-import { time } from "@nomicfoundation/hardhat-network-helpers";
 import {
   ERC20Mock,
   ERC20Mock__factory,
@@ -16,28 +15,32 @@ import {
   DataProviderMock__factory,
   MocQueue,
   MocQueue__factory,
+  MocMultiCollateralGuard,
+  MocMultiCollateralGuard__factory,
 } from "../../typechain";
-import { deployAndAddPeggedTokens, pEth, deployMocQueue } from "../helpers/utils";
+import { deployAndAddPeggedTokens, pEth, deployMocQueue, time } from "../helpers/utils";
 
+export type MoCCoinbaseContracts = {
+  mocImpl: MocCACoinbase;
+  mocCollateralToken: MocRC20;
+  mocPeggedTokens: MocRC20[];
+  priceProviders: PriceProviderMock[];
+  feeToken: ERC20Mock;
+  feeTokenPriceProvider: PriceProviderMock;
+  mocQueue: MocQueue;
+  mocMultiCollateralGuard: MocMultiCollateralGuard;
+  maxAbsoluteOpProvider: DataProviderMock;
+  maxOpDiffProvider: DataProviderMock;
+};
 export const fixtureDeployedMocCoinbase = memoizee(
   (
     amountPegTokens: number,
     tpParams?: any,
-    useMockQueue?: boolean,
-  ): (() => Promise<{
-    mocImpl: MocCACoinbase;
-    mocCollateralToken: MocRC20;
-    mocPeggedTokens: MocRC20[];
-    priceProviders: PriceProviderMock[];
-    feeToken: ERC20Mock;
-    feeTokenPriceProvider: PriceProviderMock;
-    mocQueue: MocQueue;
-    maxAbsoluteOpProvider: DataProviderMock;
-    maxOpDiffProvider: DataProviderMock;
-  }>) => {
+    queueContract?: "MocQueue" | "MocQueueMock" | "MocQueueBasefeeMock",
+  ): (() => Promise<MoCCoinbaseContracts>) => {
     return deployments.createFixture(async ({ ethers }) => {
       await deployments.fixture();
-      const signer = ethers.provider.getSigner();
+      const [signer] = await ethers.getSigners();
 
       const deployedMocContract = await deployments.getOrNull("MocCACoinbaseProxy");
       if (!deployedMocContract) throw new Error("No MocCACoinbase deployed.");
@@ -59,13 +62,27 @@ export const fixtureDeployedMocCoinbase = memoizee(
       if (!deployedMocVendors) throw new Error("No MocVendors deployed.");
       const mocVendors: MocVendors = MocVendors__factory.connect(deployedMocVendors.address, signer);
 
+      const deployedMocMultiCollateralGuard = await deployments.getOrNull("MocMultiCollateralGuardCoinbaseProxy");
+      if (!deployedMocMultiCollateralGuard) throw new Error("No MocMultiCollateralGuard deployed.");
+      const mocMultiCollateralGuard: MocMultiCollateralGuard = MocMultiCollateralGuard__factory.connect(
+        deployedMocMultiCollateralGuard.address,
+        signer,
+      );
+
       // initialize vendor with 10% markup
       const { vendor } = await getNamedAccounts();
 
       let mocQueue: MocQueue;
-      if (useMockQueue) {
-        mocQueue = await deployMocQueue("MocQueueMock");
-        await Promise.all([mocImpl.setMocQueue(mocQueue.address), mocQueue.registerBucket(mocImpl.address)]);
+      // MocQueueBasefeeMock is the default Queue for testing environments
+      if (queueContract && queueContract != "MocQueueBasefeeMock") {
+        mocQueue = await deployMocQueue({
+          contractName: queueContract,
+          mocMultiCollateralGuardAddress: deployedMocMultiCollateralGuard.address,
+        });
+        await Promise.all([
+          mocImpl.setMocQueue(mocQueue.target.toString()),
+          mocQueue.registerBucket(mocImpl.target.toString()),
+        ]);
       } else {
         mocQueue = MocQueue__factory.connect(await mocImpl.mocQueue(), signer);
       }
@@ -82,6 +99,7 @@ export const fixtureDeployedMocCoinbase = memoizee(
         feeToken,
         feeTokenPriceProvider,
         mocQueue,
+        mocMultiCollateralGuard,
         maxAbsoluteOpProvider,
         maxOpDiffProvider,
       };

@@ -1,33 +1,41 @@
 import hre, { ethers, getNamedAccounts, network } from "hardhat";
 import { anyValue } from "@nomicfoundation/hardhat-chai-matchers/withArgs";
 import { expect } from "chai";
-import { ContractTransaction } from "ethers";
-import { BigNumber } from "@ethersproject/bignumber";
+import { ContractTransactionResponse, BigNumberish, Signer, AbiCoder, keccak256, getBigInt } from "ethers";
 import { Address } from "hardhat-deploy/types";
-import { mineUpTo } from "@nomicfoundation/hardhat-network-helpers";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import {
   ERC20Mock,
-  MocCore,
   MocRC20,
   MocRC20__factory,
-  MocTC,
   ERC777Mock,
-  MocTC__factory,
   PriceProviderMock,
   DataProviderMock,
   MocQueue,
   MocQueue__factory,
-  CommissionSplitter__factory,
+  MocCARC20__factory,
+  MocCARC20,
+  MocCACoinbase,
+  MocRC20Decimals,
+  MocRC20Decimals__factory,
+  CommissionSplitterRC20__factory,
+  CommissionSplitterCoinbase__factory,
+  CommissionSplitterRC20,
+  CommissionSplitterCoinbase,
 } from "../../typechain";
 import { IGovernor } from "../../typechain/contracts/interfaces/IGovernor";
 import { IGovernor__factory } from "../../typechain/factories/contracts/interfaces/IGovernor__factory";
 import GovernorCompiled from "../governance/aeropagusImports/Governor.json";
+import { BURNER_ROLE, CONSTANTS, DEFAULT_ADMIN_ROLE, MINTER_ROLE } from "../../scripts/utils";
+import { MoCRC20Contracts } from "../rc20/fixture";
+import { MoCCoinbaseContracts } from "../coinbase/fixture";
 import { getNetworkDeployParams, getGovernorAddresses } from "./utils";
 
+export * from "@nomicfoundation/hardhat-network-helpers";
 export * from "../../scripts/utils";
 
 export const GAS_LIMIT_PATCH = 30000000;
-const PCT_BASE = BigNumber.from((1e18).toString());
+const PCT_BASE = BigInt(1e18);
 
 export enum OperType {
   none, // avoid using zero as Type
@@ -42,11 +50,151 @@ export enum OperType {
   swapTPforTP,
 }
 
-export function pEth(eth: string | number): BigNumber {
+export function pEth(eth: string | number): bigint {
   let ethStr: string;
   if (typeof eth === "number") ethStr = eth.toLocaleString("fullwide", { useGrouping: false }).replace(",", ".");
   else ethStr = eth;
-  return ethers.utils.parseEther(ethStr);
+  return ethers.parseEther(ethStr);
+}
+
+export async function resetFork(jsonRpcUrl?: string, blockNumber?: number): Promise<void> {
+  const params =
+    jsonRpcUrl === undefined
+      ? []
+      : [
+          {
+            forking: {
+              jsonRpcUrl,
+              ...(blockNumber === undefined ? {} : { blockNumber }),
+            },
+          },
+        ];
+
+  await network.provider.request({
+    method: "hardhat_reset",
+    params,
+  });
+}
+
+const { coreParams, feeParams, settlementParams, mocAddresses, queueParams } = getNetworkDeployParams(hre);
+
+export function mocInitialize(
+  mocCore: any, // MocCARC20 | MocCACoinbase,
+  mocTC: Address,
+  mocCoreExpansion: Address,
+  mocVendors: Address,
+  mocQueue: Address,
+  extraArgs: { acTokenAddress?: Address; transferMaxGas?: BigNumberish },
+) {
+  return ({
+    mocGovernorAddress = mocAddresses.governorAddress,
+    mocPauserAddress = mocAddresses.pauserAddress,
+    feeTokenAddress = mocAddresses.feeTokenAddress,
+    feeTokenPriceProviderAddress = mocAddresses.feeTokenPriceProviderAddress,
+    mocTCAddress = mocTC,
+    mocCoreExpansionAddress = mocCoreExpansion,
+    feeFlowAddress = mocAddresses.mocFeeFlowAddress,
+    mocAppreciationBeneficiaryAddress = mocAddresses.mocAppreciationBeneficiaryAddress,
+    mocVendorsAddress = mocVendors,
+    mocQueueAddress = mocQueue,
+    protThrld = coreParams.protThrld,
+    liqThrld = coreParams.liqThrld,
+    feeRetainer = feeParams.feeRetainer,
+    tcMintFee = feeParams.tcMintFee,
+    tcRedeemFee = feeParams.tcRedeemFee,
+    swapTPforTPFee = feeParams.swapTPforTPFee,
+    swapTPforTCFee = feeParams.swapTPforTCFee,
+    swapTCforTPFee = feeParams.swapTCforTPFee,
+    redeemTCandTPFee = feeParams.redeemTCandTPFee,
+    mintTCandTPFee = feeParams.mintTCandTPFee,
+    feeTokenPct = feeParams.feeTokenPct,
+    emaCalculationTimeSpan = coreParams.emaCalculationTimeSpan,
+    settlementTimeSpan = settlementParams.settlementTimeSpan,
+    successFee = coreParams.successFee,
+    appreciationFactor = coreParams.appreciationFactor,
+    tcInterestCollectorAddress = mocAddresses.tcInterestCollectorAddress,
+    tcInterestRate = coreParams.tcInterestRate,
+    tcInterestPaymentTimeSpan = coreParams.tcInterestPaymentTimeSpan,
+    maxAbsoluteOpProviderAddress = mocAddresses.maxAbsoluteOpProviderAddress,
+    maxOpDiffProviderAddress = mocAddresses.maxOpDiffProviderAddress,
+    decayTimeSpan = coreParams.decayTimeSpan,
+    allowDifferentRecipient = coreParams.allowDifferentRecipient,
+  }: {
+    mocGovernorAddress?: Address;
+    mocPauserAddress?: Address;
+    feeTokenAddress?: Address;
+    feeTokenPriceProviderAddress?: Address;
+    mocTCAddress?: Address;
+    mocCoreExpansionAddress?: Address;
+    feeFlowAddress?: Address;
+    mocAppreciationBeneficiaryAddress?: Address;
+    mocVendorsAddress?: Address;
+    mocQueueAddress?: Address;
+    protThrld?: BigNumberish;
+    liqThrld?: BigNumberish;
+    feeRetainer?: BigNumberish;
+    tcMintFee?: BigNumberish;
+    tcRedeemFee?: BigNumberish;
+    swapTPforTPFee?: BigNumberish;
+    swapTPforTCFee?: BigNumberish;
+    swapTCforTPFee?: BigNumberish;
+    redeemTCandTPFee?: BigNumberish;
+    mintTCandTPFee?: BigNumberish;
+    feeTokenPct?: BigNumberish;
+    emaCalculationTimeSpan?: BigNumberish;
+    settlementTimeSpan?: BigNumberish;
+    successFee?: BigNumberish;
+    appreciationFactor?: BigNumberish;
+    tcInterestCollectorAddress?: Address;
+    tcInterestRate?: BigNumberish;
+    tcInterestPaymentTimeSpan?: BigNumberish;
+    maxAbsoluteOpProviderAddress?: Address;
+    maxOpDiffProviderAddress?: Address;
+    decayTimeSpan?: BigNumberish;
+    allowDifferentRecipient?: Boolean;
+  } = {}) => {
+    return mocCore.initialize({
+      initializeCoreParams: {
+        initializeBaseBucketParams: {
+          mocQueueAddress,
+          feeTokenAddress,
+          feeTokenPriceProviderAddress,
+          tcTokenAddress: mocTCAddress,
+          mocFeeFlowAddress: feeFlowAddress,
+          mocAppreciationBeneficiaryAddress,
+          protThrld,
+          liqThrld,
+          operationsFeeParams: {
+            feeRetainer,
+            tcMintFee,
+            tcRedeemFee,
+            swapTPforTPFee,
+            swapTPforTCFee,
+            swapTCforTPFee,
+            redeemTCandTPFee,
+            mintTCandTPFee,
+            feeTokenPct,
+          },
+          successFee,
+          appreciationFactor,
+          settlementTimeSpan,
+          tcInterestCollectorAddress,
+          tcInterestRate,
+          tcInterestPaymentTimeSpan,
+          maxAbsoluteOpProviderAddress,
+          maxOpDiffProviderAddress,
+          decayTimeSpan,
+          allowDifferentRecipient,
+        },
+        governorAddress: mocGovernorAddress,
+        pauserAddress: mocPauserAddress,
+        mocCoreExpansion: mocCoreExpansionAddress,
+        emaCalculationTimeSpan,
+        mocVendors: mocVendorsAddress,
+      },
+      ...extraArgs,
+    });
+  };
 }
 
 export async function deployPeggedToken({
@@ -59,9 +207,12 @@ export async function deployPeggedToken({
   const factory = await ethers.getContractFactory("MocRC20");
   const mocRC20Impl = await factory.deploy();
   const erc1967ProxyFactory = await ethers.getContractFactory("ERC1967Proxy");
-  const erc1967Proxy = await erc1967ProxyFactory.deploy(mocRC20Impl.address, "0x");
+  const erc1967Proxy = await erc1967ProxyFactory.deploy(mocRC20Impl.target, "0x");
+  let deployer;
+  ({ deployer } = await getNamedAccounts());
+  const signer = await ethers.getSigner(deployer);
 
-  const mocRC20Proxy = MocRC20__factory.connect(erc1967Proxy.address, ethers.provider.getSigner());
+  const mocRC20Proxy = MocRC20__factory.connect(await erc1967Proxy.getAddress(), signer);
   await mocRC20Proxy.initialize("PeggedToken", "PeggedToken", adminAddress, governorAddress);
   return mocRC20Proxy;
 }
@@ -69,39 +220,125 @@ export async function deployPeggedToken({
 export async function deployAndInitTC({
   adminAddress,
   governorAddress,
+  decimals,
 }: {
   adminAddress: Address;
   governorAddress: Address;
-}): Promise<MocTC> {
-  const mocTCFactory = await ethers.getContractFactory("MocTC");
+  decimals?: bigint;
+}): Promise<MocRC20> {
+  const mocTCFactory = await ethers.getContractFactory(decimals ? "MocRC20Decimals" : "MocRC20");
   const newMocTCImpl = await mocTCFactory.deploy();
   const erc1967ProxyFactory = await ethers.getContractFactory("ERC1967Proxy");
-  const erc1967Proxy = await erc1967ProxyFactory.deploy(newMocTCImpl.address, "0x");
-  const mocTCProxy = MocTC__factory.connect(erc1967Proxy.address, ethers.provider.getSigner());
-  await mocTCProxy.initialize("mocCT", "CT", adminAddress, governorAddress);
-  return mocTCProxy;
+  const erc1967Proxy = await erc1967ProxyFactory.deploy(newMocTCImpl.target, "0x");
+  let deployer;
+  ({ deployer } = await getNamedAccounts());
+  const signer = await ethers.getSigner(deployer);
+
+  const mocTCProxy = decimals
+    ? MocRC20Decimals__factory.connect(erc1967Proxy.target.toString(), signer)
+    : MocRC20__factory.connect(erc1967Proxy.target.toString(), signer);
+
+  if (decimals) {
+    await (mocTCProxy as MocRC20Decimals)["initialize(string,string,uint8,address,address)"](
+      "mocCT",
+      "CT",
+      decimals,
+      adminAddress,
+      governorAddress,
+    );
+  } else {
+    await (mocTCProxy as MocRC20).initialize("mocCT", "CT", adminAddress, governorAddress);
+  }
+  return mocTCProxy as MocRC20;
 }
 
-export const deployMocQueue = async (contractName: "MocQueueMock" | "MocQueue"): Promise<MocQueue> => {
+export const deployMocQueue = async ({
+  contractName,
+  mocMultiCollateralGuardAddress,
+  pauser,
+}: {
+  contractName: "MocQueueMock" | "MocQueue" | "MocQueueBasefeeMock";
+  mocMultiCollateralGuardAddress: Address;
+  pauser?: Address;
+}): Promise<MocQueue> => {
   const mocQueueFactory = await ethers.getContractFactory(contractName);
   const mocQueueImpl = await mocQueueFactory.deploy();
   const erc1967ProxyFactory = await ethers.getContractFactory("ERC1967Proxy");
-  const erc1967Proxy = await erc1967ProxyFactory.deploy(mocQueueImpl.address, "0x");
-  const mocQueueProxy = MocQueue__factory.connect(erc1967Proxy.address, ethers.provider.getSigner());
-  const { queueParams, mocAddresses } = getNetworkDeployParams(hre);
+  const erc1967Proxy = await erc1967ProxyFactory.deploy(mocQueueImpl.target, "0x");
+  let deployer: Address;
+  ({ deployer } = await getNamedAccounts());
+  const signer = await ethers.getSigner(deployer);
+  const mocQueueProxy = MocQueue__factory.connect(erc1967Proxy.target.toString(), signer);
   await mocQueueProxy.initialize(
-    await getGovernorAddresses(hre),
-    mocAddresses.pauserAddress,
+    (await getGovernorAddresses(hre)).governorAddress,
+    pauser || mocAddresses.pauserAddress,
+    mocMultiCollateralGuardAddress,
     queueParams.minOperWaitingBlk,
-    queueParams.maxOperPerBatch,
-    queueParams.execFeeParams,
+    queueParams.maxOperWaitingBlk,
+    queueParams.execCostParams,
   );
   return mocQueueProxy;
 };
 
-export const deployCommissionSplitter = async ({
+export async function deployBucket({
   governorAddress,
+  mocMultiCollateralGuardAddress,
+  mocCoreExpansionAddress,
+  mocVendorsAddress,
+  feeTokenAddress,
+  feeTokenPriceProviderAddress,
+}: {
+  governorAddress: Address;
+  mocMultiCollateralGuardAddress: Address;
+  mocCoreExpansionAddress: Address;
+  mocVendorsAddress: Address;
+  feeTokenAddress: Address;
+  feeTokenPriceProviderAddress: Address;
+}): Promise<{ mocCARC20: MocCARC20; mocQueue: MocQueue; acToken: ERC20Mock; tcToken: MocRC20 }> {
+  const { deployer, pauser } = await getNamedAccounts();
+  const factory = await ethers.getContractFactory("MocCARC20");
+  const mocCARC20Impl = await factory.deploy();
+  const erc1967ProxyFactory = await ethers.getContractFactory("ERC1967Proxy");
+  const erc1967Proxy = await erc1967ProxyFactory.deploy(mocCARC20Impl.target, "0x");
+  const signer = await ethers.getSigner(deployer);
+  const mocCARC20 = MocCARC20__factory.connect(erc1967Proxy.target.toString(), signer);
+  const acToken = await deployAsset();
+  const tcToken = await deployAndInitTC({ adminAddress: deployer, governorAddress });
+  const mocQueue = await deployMocQueue({
+    contractName: "MocQueueBasefeeMock",
+    mocMultiCollateralGuardAddress,
+    pauser,
+  });
+
+  const DataProviderMockFactory = await ethers.getContractFactory("DataProviderMock");
+  const maxAbsoluteOpProviderAddress = (await DataProviderMockFactory.deploy(CONSTANTS.MAX_UINT256)).target.toString();
+  const maxOpDiffProviderAddress = (await DataProviderMockFactory.deploy(CONSTANTS.MAX_UINT256)).target.toString();
+  await mocInitialize(
+    mocCARC20,
+    tcToken.target.toString(),
+    mocCoreExpansionAddress,
+    mocVendorsAddress,
+    mocQueue.target.toString(),
+    {
+      acTokenAddress: acToken.target.toString(),
+    },
+  )({
+    mocGovernorAddress: governorAddress,
+    feeTokenAddress,
+    feeTokenPriceProviderAddress,
+    maxAbsoluteOpProviderAddress,
+    maxOpDiffProviderAddress,
+    mocPauserAddress: pauser,
+  });
+  await tcToken.transferAllRoles(mocCARC20.target);
+  await mocQueue.registerBucket(mocCARC20.target);
+
+  return { mocCARC20, mocQueue, acToken, tcToken };
+}
+
+export const deployCommissionSplitter = async ({
   acToken,
+  governorAddress,
   feeToken,
   acTokenAddressRecipient1,
   acTokenAddressRecipient2,
@@ -110,136 +347,182 @@ export const deployCommissionSplitter = async ({
   feeTokenAddressRecipient2,
   feeTokenPctToRecipient1,
 }: {
+  acToken?: Address;
   governorAddress: Address;
-  acToken: Address;
   feeToken: Address;
   acTokenAddressRecipient1: Address;
   acTokenAddressRecipient2: Address;
-  acTokenPctToRecipient1: BigNumber;
+  acTokenPctToRecipient1: BigNumberish;
   feeTokenAddressRecipient1: Address;
   feeTokenAddressRecipient2: Address;
-  feeTokenPctToRecipient1: BigNumber;
+  feeTokenPctToRecipient1: BigNumberish;
 }) => {
-  const commissionSplitterFactory = await ethers.getContractFactory("CommissionSplitter");
+  let deployer: Address;
+  ({ deployer } = await getNamedAccounts());
+  const signer = await ethers.getSigner(deployer);
+  const commissionSplitterFactory = await ethers.getContractFactory(
+    acToken ? "CommissionSplitterRC20" : "CommissionSplitterCoinbase",
+  );
   const commissionSplitterImpl = await commissionSplitterFactory.deploy();
   const erc1967ProxyFactory = await ethers.getContractFactory("ERC1967Proxy");
-  const erc1967Proxy = await erc1967ProxyFactory.deploy(commissionSplitterImpl.address, "0x");
-  const commissionSplitterProxy = CommissionSplitter__factory.connect(
-    erc1967Proxy.address,
-    ethers.provider.getSigner(),
-  );
-  await commissionSplitterProxy.initialize(
-    governorAddress,
-    acToken,
-    feeToken,
-    acTokenAddressRecipient1,
-    acTokenAddressRecipient2,
-    acTokenPctToRecipient1,
-    feeTokenAddressRecipient1,
-    feeTokenAddressRecipient2,
-    feeTokenPctToRecipient1,
-  );
+  const erc1967Proxy = await erc1967ProxyFactory.deploy(commissionSplitterImpl.target.toString(), "0x");
+  const commissionSplitterProxy = acToken
+    ? CommissionSplitterRC20__factory.connect(erc1967Proxy.target.toString(), signer)
+    : CommissionSplitterCoinbase__factory.connect(erc1967Proxy.target.toString(), signer);
+
+  if (acToken) {
+    await (commissionSplitterProxy as CommissionSplitterRC20).initialize(
+      acToken,
+      governorAddress,
+      feeToken,
+      acTokenAddressRecipient1,
+      acTokenAddressRecipient2,
+      acTokenPctToRecipient1,
+      feeTokenAddressRecipient1,
+      feeTokenAddressRecipient2,
+      feeTokenPctToRecipient1,
+    );
+  } else {
+    await (commissionSplitterProxy as CommissionSplitterCoinbase).initialize(
+      governorAddress,
+      feeToken,
+      acTokenAddressRecipient1,
+      acTokenAddressRecipient2,
+      acTokenPctToRecipient1,
+      feeTokenAddressRecipient1,
+      feeTokenAddressRecipient2,
+      feeTokenPctToRecipient1,
+    );
+  }
   return commissionSplitterProxy;
 };
 
 export const tpParamsDefault = {
   price: PCT_BASE, // 1
-  ctarg: PCT_BASE.mul(4), // 4
-  mintFee: PCT_BASE.mul(5).div(100), // 5%
-  redeemFee: PCT_BASE.mul(5).div(100), // 5%
-  initialEma: PCT_BASE, // 1
-  smoothingFactor: PCT_BASE.mul(47619048).div(10000000000), // 0,047619048
+  tpCtarg: PCT_BASE * 4n, // 4
+  tpMintFee: (PCT_BASE * 5n) / 100n, // 5%
+  tpRedeemFee: (PCT_BASE * 5n) / 100n, // 5%
+  tpEma: PCT_BASE, // 1
+  tpEmaSf: (PCT_BASE * 47619048n) / 10000000000n, // 0,047619048
+};
+
+export const bucketParamsDefault = {
+  acCoinbasePrice: PCT_BASE, // 1
+  maxACtoSwap: PCT_BASE * 1000n, // 10k
+  rtcThrld: (PCT_BASE * 15n) / 100n, // 1.5
+  rebalancingThrld: PCT_BASE * 2n, // 2
+  penaltyRate: (PCT_BASE * 7n) / 1000n, // 0.7%
 };
 
 export const tpParams = [
   {
     price: pEth(235),
-    ctarg: pEth(5),
-    initialEma: pEth(212.04),
-    smoothingFactor: pEth(0.05),
+    tpCtarg: pEth(5),
+    tpEma: pEth(212.04),
+    tpEmaSf: pEth(0.05),
   },
   {
     price: pEth(5.25),
-    ctarg: pEth(4),
-    initialEma: pEth(5.04),
-    smoothingFactor: pEth(0.05),
-    mintFee: PCT_BASE.mul(1).div(1000), // 0.1%
+    tpCtarg: pEth(4),
+    tpEma: pEth(5.04),
+    tpEmaSf: pEth(0.05),
+    tpMintFee: PCT_BASE / 1000n, // 0.1%
   },
   {
     price: pEth(934.58),
-    ctarg: pEth(3.5),
-    initialEma: pEth(837.33),
-    smoothingFactor: pEth(0.01),
+    tpCtarg: pEth(3.5),
+    tpEma: pEth(837.33),
+    tpEmaSf: pEth(0.01),
   },
   {
     price: pEth(20.1),
-    ctarg: pEth(3),
-    initialEma: pEth(20.23),
-    smoothingFactor: pEth(0.01),
+    tpCtarg: pEth(3),
+    tpEma: pEth(20.23),
+    tpEmaSf: pEth(0.01),
   },
   {
     price: pEth(5.25),
-    ctarg: pEth(6),
-    initialEma: pEth(5.04),
-    smoothingFactor: pEth(0.05),
-    mintFee: PCT_BASE.mul(1).div(1000), // 0.1%
+    tpCtarg: pEth(6),
+    tpEma: pEth(5.04),
+    tpEmaSf: pEth(0.05),
+    tpMintFee: PCT_BASE / 1000n, // 0.1%
   },
 ];
 
 const getTPparams = ({
   price = tpParamsDefault.price,
-  ctarg = tpParamsDefault.ctarg,
-  mintFee = tpParamsDefault.mintFee,
-  redeemFee = tpParamsDefault.redeemFee,
-  initialEma = tpParamsDefault.initialEma,
-  smoothingFactor = tpParamsDefault.smoothingFactor,
+  tpCtarg = tpParamsDefault.tpCtarg,
+  tpMintFee = tpParamsDefault.tpMintFee,
+  tpRedeemFee = tpParamsDefault.tpRedeemFee,
+  tpEma = tpParamsDefault.tpEma,
+  tpEmaSf = tpParamsDefault.tpEmaSf,
 }) => {
   return {
     price,
-    ctarg,
-    mintFee,
-    redeemFee,
-    initialEma,
-    smoothingFactor,
+    tpCtarg,
+    tpMintFee,
+    tpRedeemFee,
+    tpEma,
+    tpEmaSf,
   };
 };
 
+export async function deployAndAddPeggedToken(
+  mocImpl: MocCARC20 | MocCACoinbase,
+  tpParams?: any,
+  mocPeggedTokenToAdd?: MocRC20,
+  assignRoles: boolean = true,
+): Promise<{ mocPeggedToken: MocRC20; priceProvider: PriceProviderMock }> {
+  const { deployer } = await getNamedAccounts();
+  const governorAddress = await mocImpl.governor();
+  const mocPeggedToken = mocPeggedTokenToAdd || (await deployPeggedToken({ adminAddress: deployer, governorAddress }));
+  const params = tpParams ? getTPparams(tpParams) : getTPparams({});
+  const priceProvider = await deployPriceProvider(params.price);
+  await mocImpl.addPeggedToken(mocPeggedToken.target, {
+    priceProviderAddress: priceProvider.target,
+    tpCtarg: params.tpCtarg,
+    tpMintFee: params.tpMintFee,
+    tpRedeemFee: params.tpRedeemFee,
+    tpEma: params.tpEma,
+    tpEmaSf: params.tpEmaSf,
+  });
+  // conditional as Role granting is only possible with mock governor
+  if (assignRoles) {
+    await mocPeggedToken.grantRole(DEFAULT_ADMIN_ROLE, mocImpl.target);
+    await mocPeggedToken.grantRole(MINTER_ROLE, mocImpl.target);
+    await mocPeggedToken.grantRole(BURNER_ROLE, mocImpl.target);
+  }
+  return { mocPeggedToken, priceProvider };
+}
+
 export async function deployAndAddPeggedTokens(
-  mocImpl: MocCore,
+  mocImpl: MocCARC20 | MocCACoinbase,
   amountPegTokens: number,
   tpParams?: any[],
-): Promise<{
-  mocPeggedTokens: MocRC20[];
-  priceProviders: PriceProviderMock[];
-}> {
+  mocPeggedTokenToAdd?: MocRC20[],
+  assignRoles: boolean = true,
+): Promise<{ mocPeggedTokens: MocRC20[]; priceProviders: PriceProviderMock[] }> {
   const mocPeggedTokens: Array<MocRC20> = [];
   const priceProviders: Array<PriceProviderMock> = [];
-  const governorAddress = await mocImpl.governor();
   for (let i = 0; i < amountPegTokens; i++) {
-    const peggedToken = await deployPeggedToken({ adminAddress: mocImpl.address, governorAddress });
-    const params = tpParams ? getTPparams(tpParams[i]) : getTPparams({});
-    const priceProvider = await deployPriceProvider(params.price);
-    await mocImpl.addPeggedToken({
-      tpTokenAddress: peggedToken.address,
-      priceProviderAddress: priceProvider.address,
-      tpCtarg: params.ctarg,
-      tpMintFee: params.mintFee,
-      tpRedeemFee: params.redeemFee,
-      tpEma: params.initialEma,
-      tpEmaSf: params.smoothingFactor,
-    });
-    mocPeggedTokens.push(peggedToken);
+    const { mocPeggedToken, priceProvider } = await deployAndAddPeggedToken(
+      mocImpl,
+      tpParams && tpParams[i],
+      mocPeggedTokenToAdd && mocPeggedTokenToAdd[i],
+      assignRoles,
+    );
+    mocPeggedTokens.push(mocPeggedToken);
     priceProviders.push(priceProvider);
   }
   return { mocPeggedTokens, priceProviders };
 }
 
-export async function deployPriceProvider(price: BigNumber): Promise<PriceProviderMock> {
+export async function deployPriceProvider(price: bigint): Promise<PriceProviderMock> {
   const factory = await ethers.getContractFactory("PriceProviderMock");
   return factory.deploy(price);
 }
 
-export async function deployDataProvider(data: BigNumber): Promise<DataProviderMock> {
+export async function deployDataProvider(data: bigint): Promise<DataProviderMock> {
   const factory = await ethers.getContractFactory("DataProviderMock");
   return factory.deploy(data);
 }
@@ -247,8 +530,9 @@ export async function deployDataProvider(data: BigNumber): Promise<DataProviderM
 export async function deployAeropagusGovernor(deployer: Address): Promise<IGovernor> {
   const factory = await ethers.getContractFactory(GovernorCompiled.abi, GovernorCompiled.bytecode);
   const governor = await factory.deploy();
-  await governor.functions["initialize(address)"](deployer);
-  return IGovernor__factory.connect(governor.address, ethers.provider.getSigner());
+  await governor.waitForDeployment();
+  await governor.getFunction("initialize(address)")(deployer);
+  return IGovernor__factory.connect(governor.target.toString(), await ethers.getSigner(deployer));
 }
 
 export async function deployAsset(): Promise<ERC20Mock> {
@@ -267,10 +551,17 @@ export async function deployAssetERC777(): Promise<ERC777Mock> {
   return asset;
 }
 
-export type Balance = BigNumber;
-export type OperId = BigNumber;
+export type Balance = bigint;
+export type OperId = bigint;
 
 export const ethersGetBalance = (account: Address) => ethers.provider.getBalance(account);
+export const ethersSendValue = async (from: Address, to: Address, value: Balance) => {
+  const signer = await ethers.getSigner(from);
+  return signer.sendTransaction({
+    to,
+    value,
+  });
+};
 
 export const ERRORS = {
   ERC20_TRANF_EXCEEDS_BALANCE: "ERC20: transfer amount exceeds balance",
@@ -304,8 +595,8 @@ export const ERRORS = {
   REENTRACYGUARD: "ReentrancyGuard: reentrant call",
   TRANSFER_FAIL: "TransferFailed",
   UNSTOPPABLE: "Unstoppable",
-  MISSING_BLOCKS_TO_SETTLEMENT: "MissingBlocksToSettlement",
-  MISSING_BLOCKS_TO_TC_INTEREST_PAYMENT: "MissingBlocksToTCInterestPayment",
+  MISSING_TIME_TO_SETTLEMENT: "MissingTimeToSettlement",
+  MISSING_TIME_TO_TC_INTEREST_PAYMENT: "MissingTimeToTCInterestPayment",
   EXEC_FEE_PAYMENT_FAILED: "ExecutionFeePaymentFailed",
   WRONG_EXEC_FEES: "WrongExecutionFee",
   MAX_FLUX_CAPACITOR_REACHED: "MaxFluxCapacitorOperationReached",
@@ -313,9 +604,32 @@ export const ERRORS = {
   MISSING_PROVIDER_DATA: "MissingProviderData",
   BUCKET_ALREADY_REGISTERED: "BucketAlreadyRegistered",
   ONLY_QUEUE: "OnlyQueue",
+  NOT_BUCKET: "NotMocBucket",
+  TP_AMOUNT_UNEQUAL_LENGTH: "TpAmountUnequalLength",
+  TP_NOT_IN_BASE_BUCKET: "TpNotInBaseBucket",
+  TP_TOTAL_SUPPLY_NOT_ZERO: "TPTotalSupplyNotZero",
+  BUCKET_ALREADY_EXISTS: "BucketAlreadyExists",
+  INCOMPATIBLE_BUCKET: "IncompatibleBucket",
+  UNEQUAL_LENGTH: "UnequalLength",
+  BUCKET_DOES_NOT_EXIST: "BucketDoesNotExist",
+  BUCKET_PARAM_DUPLICATED: "BucketParamDuplicated",
+  ONLY_MULTICOLLATERALGUARD: "OnlyMultiCollateralGuard",
+  MICRO_LIQUIDATION_NOT_AVAILABLE: "MicroLiquidationNotAvailable",
+  LIQUIDATION_NOT_AVAILABLE: "LiquidationNotAvailable",
+  LIQUIDATION_IN_PROCESS: "LiquidationInProcess",
+  BUCKET_NOT_LIQUIDATED: "BucketNotLiquidated",
+  BUCKET_NOT_AVAILABLE: "NoTargetBucketAvailableToRebalance",
+  BUCKET_EMPTY: "BucketEmpty",
 };
 
-const getSelectorFor = (error: string) => ethers.utils.hexDataSlice(ethers.utils.id(error), 0, 4);
+const getSelectorFor = (error: string) => ethers.dataSlice(ethers.id(error), 0, 4);
+
+const getErrorSelectorFor = (error: string) => {
+  const functionSelector = ethers.id("Error(string)").slice(0, 10);
+  const encodedErrorMessage = AbiCoder.defaultAbiCoder().encode(["string"], [error]);
+  // Concatenate function selector and encoded message
+  return functionSelector + encodedErrorMessage.slice(2);
+};
 
 export const ERROR_SELECTOR = {
   LOW_COVERAGE: getSelectorFor(ERRORS.LOW_COVERAGE + "(uint256,uint256)"),
@@ -332,14 +646,20 @@ export const ERROR_SELECTOR = {
   TRANSFER_FAILED: getSelectorFor(ERRORS.TRANSFER_FAIL + "()"),
   LIQUIDATED: getSelectorFor(ERRORS.LIQUIDATED + "()"),
   PAUSED: getSelectorFor(ERRORS.NOT_WHEN_PAUSED + "()"),
+  MISSING_PROVIDER_PRICE: getSelectorFor(ERRORS.MISSING_PROVIDER_PRICE + "(address)"),
+  ERC20_MINT_TO_ZERO_ADDRESS: getErrorSelectorFor(ERRORS.ERC20_MINT_TO_ZERO_ADDRESS),
 };
 
-export function mineNBlocks(blocks: number, secondsPerBlock: number = 1): Promise<any> {
+export function mineNBlocks(blocks: number | bigint, secondsPerBlock: number = 1): Promise<any> {
   return network.provider.send("hardhat_mine", ["0x" + blocks.toString(16), "0x" + secondsPerBlock.toString(16)]);
 }
 
 export function getBlock(block: any) {
   return ethers.provider.getBlock(block);
+}
+
+export function getSigner(account: Address): Promise<Signer> {
+  return ethers.getSigner(account);
 }
 
 export async function ensureERC1820(): Promise<void> {
@@ -365,7 +685,7 @@ export async function ensureERC1820(): Promise<void> {
 }
 
 export function expectEventFor(mocContracts: any, eventName: string): any {
-  return async (tx: ContractTransaction, rawArgs: any[]) => {
+  return async (tx: ContractTransactionResponse, rawArgs: any[]) => {
     // TODO: replace with withNamedArgs when https://github.com/NomicFoundation/hardhat/issues/4166#issuecomment-1640291151 is ready
     let args = [...rawArgs, anyValue];
     await expect(tx)
@@ -374,14 +694,30 @@ export function expectEventFor(mocContracts: any, eventName: string): any {
   };
 }
 
+// reads the value of a given internal array by accessing the storage slot
+export async function getArrayValueAt(contract: Address, slot: number, index: number): Promise<bigint> {
+  // Calculate the base slot for the array data (keccak256(slot))
+  const dataSlot = keccak256(ethers.zeroPadValue(ethers.toBeHex(slot), 32));
+  const elementSlot = getBigInt(dataSlot) + BigInt(index);
+  const valueHex = await ethers.provider.getStorage(contract, elementSlot);
+  return getBigInt(valueHex);
+}
+
 // Simulation params, that can be picked up from ENV variables
 export const simParams = () => {
   return {
     tpAmount: process.env.TP_AMOUNT ? Math.max(Number(process.env.TP_AMOUNT), 2) : 5,
-    gasPrice: process.env.GAS_PRICE || 65800000,
+    gasPricesWei: {
+      min: Number(process.env.GAS_PRICE_MIN) || 65800000,
+      avg: Number(process.env.GAS_PRICE_AVG) || 65800000,
+      median: Number(process.env.GAS_PRICE_MEDIAN) || 65800000,
+      max: Number(process.env.GAS_PRICE_MAX) || 65800000,
+    },
     blockGasLimit: process.env.BLOCK_GAS_LIMIT || 6800000,
-    btcUsdPrice: process.env.BTCUSD_PRICE || 43000,
+    gasAdjustmentMultiplier: 1.2,
+    feeTokenPrice: Number(process.env.FEE_TOKEN_PRICE) || 95000,
     execFee: {
+      bucketAmount: process.env.EXEC_FEE_BUCKET_AMOUNT ? Number(process.env.EXEC_FEE_BUCKET_AMOUNT) : 2,
       iter: process.env.EXEC_FEE_ITER ? Number(process.env.EXEC_FEE_ITER) : 10,
       avgOperPerBatch: process.env.EXEC_FEE_AVG_OPER_PER_BATCH ? Number(process.env.EXEC_FEE_AVG_OPER_PER_BATCH) : 1,
       tpAmount: process.env.EXEC_FEE_TP_AMOUNT ? Number(process.env.EXEC_FEE_TP_AMOUNT) : 1,
@@ -393,4 +729,91 @@ export const simParams = () => {
   };
 };
 
-export { mineUpTo };
+export function timedDescribe(name: string, tests: Function): void {
+  describe(name, function () {
+    let startTime: number;
+
+    before(function () {
+      startTime = Date.now();
+    });
+    tests();
+    after(function () {
+      const endTime = Date.now();
+
+      console.log(`${endTime - startTime} milliseconds to complete ${name} suite `);
+    });
+  });
+}
+
+type SetupFunction = () => Promise<unknown>;
+
+export function finalDescribe(setup: SetupFunction, name: string, tests: Function) {
+  describe(name, async function () {
+    before(setup);
+    tests();
+  });
+}
+
+export function finalFixturedDescribe(setup: SetupFunction, name: string, tests: Function) {
+  const setupFixture = () => {
+    return loadFixture(setup);
+  };
+  finalDescribe(setupFixture, name, tests);
+}
+
+export function describeEspecial(beforeEachComponent: SetupFunction, name: string, tests: Function) {
+  function setuppedDescribe(name2: string, tests2: Function) {
+    describe(name2, function () {
+      before(beforeEachComponent);
+      tests2();
+    });
+  }
+  function setuppedIt(name2: string, assertion: Function) {
+    it(name2, async function () {
+      await beforeEachComponent();
+      assertion();
+    });
+  }
+
+  describe(name, async function () {
+    before(setup);
+    tests(setuppedDescribe, setuppedIt);
+  });
+}
+
+export type BaseSetupFunction = () => Promise<{ mocContracts: MoCContracts; mocFunctions: MoCFunctions }>;
+
+export type MoCContracts = MoCRC20Contracts | MoCCoinbaseContracts;
+
+export type MoCFunctions = {
+  mintTC: Function;
+  mintTP: Function;
+  mintTCandTP: Function;
+  swapTPforTP: Function;
+  swapTCforTP: Function;
+  swapTPforTC: Function;
+  assetBalanceOf: Function;
+  assertACResult: Function;
+  acBalanceOf: Function;
+  refreshACBalance: Function;
+
+  redeemTC: Function;
+  redeemTP: Function;
+  redeemTCandTP: Function;
+  liqRedeemTP: Function;
+  tcBalanceOf: Function;
+  tpBalanceOf: Function;
+  tcTransfer: Function;
+  tpTransfer: Function;
+  coinbaseTransfer: Function;
+  tTransfer: Function;
+  pokePrice: Function;
+  executeQueue: Function;
+  execWrap: Function;
+};
+
+export enum FailType {
+  notFail,
+  failWithFalse,
+  failWithRevert,
+}

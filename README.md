@@ -98,7 +98,7 @@ Or if you want more flexibility, first execute the command
 and once inside the docker container run
 
 ```sh
-solc-select 0.8.20
+solc-select 0.8.24
 cd project
 ```
 
@@ -118,59 +118,9 @@ slither will execute the static analysis using the configuration at `slither.con
 
 for more information [here](https://github.com/crytic/slither)
 
-#### Echidna
-
-`echidna-test` takes a contract and a list of invariants (properties that should always remain true) as input. For each invariant, it generates random sequences of calls to the contract and checks if the invariant holds. If it can find some way to falsify the invariant, it prints the call sequence that does so. If it can't, you have some assurance the contract is safe.
-Invariants are expressed as Solidity functions with names that begin with echidna_, have no arguments, and return a boolean.
-
-After finishing, a coverage folder will be created containing a copy of the source code with coverage annotations.
-
-* '*' if an execution ended with a STOP
-* 'r' if an execution ended with a REVERT
-* 'o' if an execution ended with an out-of-gas error
-* 'e' if an execution ended with any other error (zero division, assertion failure, etc)
-
-the configuration file default.yalm allows users to choose EVM and test generation parameters
-
-##### Docker option
-
-First, get the last docker image
-
-`docker pull trailofbits/eth-security-toolbox`
-
-compile contracts
-
-`npm run compile`
-
-then, to execute in assertion mode run this command passing file and contract name as argument
-
-`npm run echidna-docker-assertion --file=echidna/EchidnaMocCoreTester.sol --contract=EchidnaMocCoreTester`
-
-or to execute in property mode run this command passing file and contract name as argument
-
-`npm run echidna-docker-property --file=echidna/EchidnaMocCoreTester.sol --contract=EchidnaMocCoreTester`
-
-##### Echidna local option
-
-First, install echidna
-
-`brew install echidna`
-
-then, to execute in assertion mode run this command passing contract name as argument
-
-`npm run echidna-assertion --contract=EchidnaMocCoreTester`
-
-or to execute in property mode run this command passing contract name as argument
-
-`npm run echidna-property --contract=EchidnaMocCoreTester`
-
-echidna will execute fuzzing tests using the configuration at `echidna/default.yaml`
-
-for more information [here](https://github.com/crytic/echidna)
-
 #### Mythril
 
-Mythril is a security analysis tool for EVM bytecode. It detects security vulnerabilities in smart contracts built for Ethereum, Hedera, Quorum, Vechain, Roostock, Tron and other EVM-compatible blockchains. It uses symbolic execution, SMT solving and taint analysis to detect a variety of security vulnerabilities
+Mythril is a security analysis tool for EVM bytecode. It detects security vulnerabilities in smart contracts built for any EVM-compatible blockchains. It uses symbolic execution, SMT solving and taint analysis to detect a variety of security vulnerabilities
 
 First, install from Pypi (Python 3.6-3.9)
 
@@ -180,9 +130,9 @@ compile contracts
 
 `npm run compile`
 
-then, for example, execute this command to analyze MocCACoinbase contracts
+then, for example, execute this command to analyze MocCACoinbase contract
 
-`npm run mythril:MocCACoinbase`
+`npm run mythril -- ./contracts/collateral/coinbase/MocCACoinbase.sol`
 
 for more information [here](https://github.com/ConsenSys/mythril)
 

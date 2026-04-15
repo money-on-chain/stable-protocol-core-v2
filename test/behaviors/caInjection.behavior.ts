@@ -22,10 +22,10 @@ const caInjectionBehavior = function () {
     });
     describe("WHEN a user transfers CA tokens to the contract address", function () {
       before(async function () {
-        await collateralAsset.connect(await ethers.getSigner(alice)).transfer(mocImpl.address, pEth(5));
+        await collateralAsset.connect(await ethers.getSigner(alice)).transfer(mocImpl.target.toString(), pEth(5));
       });
       it("THEN moc AC balance increases", async function () {
-        assertPrec(15, await collateralAsset.balanceOf(mocImpl.address));
+        assertPrec(15, await collateralAsset.balanceOf(mocImpl.target.toString()));
       });
       it("THEN nothing changes on the model", async function () {
         assertPrec(10, await mocImpl.nACcb());

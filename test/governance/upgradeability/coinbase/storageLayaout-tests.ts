@@ -1,10 +1,10 @@
 import { ethers, upgrades } from "hardhat";
-import { Contract } from "ethers";
-import { tpParams } from "../../../helpers/utils";
+import { timedDescribe, tpParams } from "../../../helpers/utils";
 import { fixtureDeployedMocCoinbase } from "../../../coinbase/fixture";
+import { MocCACoinbase } from "../../../../typechain";
 
-describe("Feature: Check MocCoinbase storage layout compatibility using openzeppelin hardhat upgrade ", () => {
-  let mocProxy: Contract;
+timedDescribe("Feature: Check MocCoinbase storage layout compatibility using openzeppelin hardhat upgrade ", () => {
+  let mocProxy: MocCACoinbase;
   describe("GIVEN a Moc Proxy is deployed", () => {
     before(async () => {
       const fixtureDeploy = fixtureDeployedMocCoinbase(tpParams.length, tpParams);
@@ -15,8 +15,8 @@ describe("Feature: Check MocCoinbase storage layout compatibility using openzepp
         const mocCoinbaseFactory = await ethers.getContractFactory("MocCACoinbase");
         const mocCoinbaseMockFactory = await ethers.getContractFactory("MocCoinbaseMock");
         // forces the import of an existing proxy to be used with this plugin
-        await upgrades.forceImport(mocProxy.address, mocCoinbaseFactory);
-        await upgrades.upgradeProxy(mocProxy.address, mocCoinbaseMockFactory);
+        await upgrades.forceImport(mocProxy.target.toString(), mocCoinbaseFactory);
+        await upgrades.upgradeProxy(mocProxy.target.toString(), mocCoinbaseMockFactory);
       });
     });
     describe("WHEN check storage layout compatibility between MocCore and MocCoreExpansion", () => {

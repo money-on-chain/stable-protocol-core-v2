@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: UNLICENSED
-pragma solidity 0.8.20;
+pragma solidity 0.8.24;
 
 import { IChangeContract } from "../../interfaces/IChangeContract.sol";
 import { UUPSUpgradeable } from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
@@ -11,9 +11,9 @@ import { UUPSUpgradeable } from "@openzeppelin/contracts-upgradeable/proxy/utils
   system. This doesn't initialize the upgraded contract, that should be done extending
   this one or taking it as a guide
  */
-abstract contract UpgraderUUPSChangerTemplate is IChangeContract {
-    UUPSUpgradeable public immutable proxy;
-    address public immutable newImplementation;
+contract UpgraderUUPSChangerTemplate is IChangeContract {
+    UUPSUpgradeable public immutable PROXY;
+    address public immutable NEW_IMPLEMENTATION;
 
     /** 
     @notice Constructor
@@ -21,8 +21,8 @@ abstract contract UpgraderUUPSChangerTemplate is IChangeContract {
     @param newImplementation_ Address of the contract the proxy will delegate to
   */
     constructor(UUPSUpgradeable proxy_, address newImplementation_) {
-        proxy = proxy_;
-        newImplementation = newImplementation_;
+        PROXY = proxy_;
+        NEW_IMPLEMENTATION = newImplementation_;
     }
 
     /**
@@ -43,7 +43,7 @@ abstract contract UpgraderUUPSChangerTemplate is IChangeContract {
     @dev IMPORTANT: This function should not be overridden
    */
     function _upgrade() internal {
-        proxy.upgradeTo(newImplementation);
+        PROXY.upgradeTo(NEW_IMPLEMENTATION);
     }
 
     /**
@@ -51,12 +51,12 @@ abstract contract UpgraderUUPSChangerTemplate is IChangeContract {
     @dev This function can be overridden by child changers to upgrade contracts that
     require some preparation before the upgrade
    */
-    function _beforeUpgrade() internal virtual;
+    function _beforeUpgrade() internal virtual {}
 
     /**
     @notice Intended to do the final tweaks after the upgrade, for example initialize the contract
     @dev This function can be overridden by child changers to upgrade contracts that
     require some changes after the upgrade
    */
-    function _afterUpgrade() internal virtual;
+    function _afterUpgrade() internal virtual {}
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: UNLICENSED
-pragma solidity 0.8.20;
+pragma solidity 0.8.24;
 
 import { MocVendors } from "../vendors/MocVendors.sol";
 import { MocEma } from "./MocEma.sol";
@@ -10,8 +10,6 @@ import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
 // ------- External Structs -------
 
 struct PeggedTokenParams {
-    // Pegged Token contract address to add
-    address tpTokenAddress;
     // priceProviderAddress Pegged Token price provider contract address
     address priceProviderAddress;
     // Pegged Token target coverage [PREC]
@@ -172,7 +170,7 @@ abstract contract MocCommons is MocEma {
         uint256 qTP_,
         uint256 qAC_
     );
-    event PeggedTokenChange(uint256 i_, PeggedTokenParams peggedTokenParams_);
+    event PeggedTokenChange(uint256 i_, address indexed tpTokenAddress_, PeggedTokenParams peggedTokenParams_);
 
     // ------- Initializer -------
 
@@ -257,50 +255,28 @@ abstract contract MocCommons is MocEma {
 
     /**
      * @notice evaluates if there are enough Pegged Token available to mint, reverts if it`s not
-     * @param i_ Pegged Token index
      * @param qTP_ amount of Pegged Token to mint [N]
-     * @param pACtp_ Pegged Token price [PREC]
-     * @param ctargemaCA_ target coverage adjusted by the moving average of the value of the Collateral Asset [PREC]
-     * @param lckAC_ amount of Collateral Asset locked by Pegged Token [PREC]
-     * @param nACgain_ amount of collateral asset to be distributed during settlement [N]
+     * @param tpAvailableToMint_ amount of Pegged Token available to mint [N]
      */
-    function _evalTPavailableToMint(
-        uint256 i_,
-        uint256 qTP_,
-        uint256 pACtp_,
-        uint256 ctargemaCA_,
-        uint256 lckAC_,
-        uint256 nACgain_
-    ) internal view {
-        uint256 ctargemaTP = _getCtargemaTP(i_, pACtp_);
-        uint256 tpAvailableToMint = _getTPAvailableToMint(ctargemaCA_, ctargemaTP, pACtp_, lckAC_, nACgain_);
+    function _evalTPavailableToMint(uint256 qTP_, uint256 tpAvailableToMint_) internal pure {
         // check if there are enough TP available to mint
-        if (tpAvailableToMint < qTP_) revert InsufficientTPtoMint(qTP_, tpAvailableToMint);
+        if (tpAvailableToMint_ < qTP_) revert InsufficientTPtoMint(qTP_, tpAvailableToMint_);
     }
 
     /**
      * @notice evaluates if there is enough Collateral Token available to redeem, reverts if there's not
      * @param qTC_ amount of Collateral Token to redeem [N]
-     * @param ctargemaCA_ target coverage adjusted by the moving average of the value of the Collateral Asset [PREC]
-     * @param lckAC_ amount of Collateral Asset locked by Pegged Token [PREC]
-     * @param nACgain_ amount of Collateral Asset that will be distributed at
-     *         settlement because Pegged Token devaluation [N]
+     * @param tcAvailableToRedeem_ amount of Collateral Token available to redeem [N]
      */
-    function _evalTCAvailableToRedeem(
-        uint256 qTC_,
-        uint256 ctargemaCA_,
-        uint256 lckAC_,
-        uint256 nACgain_
-    ) internal view {
-        uint256 tcAvailableToRedeem = _getTCAvailableToRedeem(ctargemaCA_, lckAC_, nACgain_);
+    function _evalTCAvailableToRedeem(uint256 qTC_, uint256 tcAvailableToRedeem_) internal pure {
         // check if there are enough TC available to redeem
-        if (tcAvailableToRedeem < qTC_) revert InsufficientTCtoRedeem(qTC_, tcAvailableToRedeem);
+        if (tcAvailableToRedeem_ < qTC_) revert InsufficientTCtoRedeem(qTC_, tcAvailableToRedeem_);
     }
 
     /**
      * @notice ask to oracles for flux capacitor settings
-     * @return absolute maximum transaction allowed for a certain number of blocks
-     * @return differential maximum transaction allowed for a certain number of blocks
+     * @return absolute maximum transaction allowed for a certain number of seconds
+     * @return differential maximum transaction allowed for a certain number of seconds
      */
     function _peekFluxCapacitorSettings() internal view returns (uint256, uint256) {
         bytes32 maxAbsoluteOp;
@@ -319,26 +295,33 @@ abstract contract MocCommons is MocEma {
 
     /**
      * @notice returns lineal decay factor
-     * @param blocksAmount_ amount of blocks to ask for the decay
+     * @param timeSpan_ amount of seconds to ask for the decay
      * @return newAbsoluteAccumulator absolute accumulator updated by lineal decay factor [N]
      * @return newDifferentialAccumulator differential accumulator updated by lineal decay factor [N]
      */
     function _calcAccWithDecayFactor(
-        uint256 blocksAmount_
+        uint256 timeSpan_
     ) internal view returns (uint256 newAbsoluteAccumulator, int256 newDifferentialAccumulator) {
-        unchecked {
-            // [N] = [N] - [N]
-            uint256 blocksElapsed = block.number + blocksAmount_ - lastOperationBlockNumber;
-            // [PREC] = [N] * [PREC] / [N]
-            uint256 blocksRatio = (blocksElapsed * PRECISION) / decayBlockSpan;
-            if (blocksRatio >= ONE) return (0, 0);
-            uint256 decayFactor = ONE - blocksRatio;
-            // [N] = [N] * [PREC] / [PREC]
-            newAbsoluteAccumulator = (absoluteAccumulator * decayFactor) / PRECISION;
-            // [N] = [N] * [PREC] / [PREC]
-            newDifferentialAccumulator = (differentialAccumulator * int256(decayFactor)) / int256(PRECISION);
-            return (newAbsoluteAccumulator, newDifferentialAccumulator);
-        }
+        // [N] = [N] - [N]
+        uint256 timeElapsed = block.timestamp + timeSpan_ - lastOperationTimeStamp;
+        // [PREC] = [N] * [PREC] / [N]
+        uint256 timeRatio = (timeElapsed * PRECISION) / decayTimeSpan;
+        if (timeRatio >= ONE) return (0, 0);
+        uint256 decayFactor = ONE - timeRatio;
+        // [N] = [N] * [PREC] / [PREC]
+        newAbsoluteAccumulator = (absoluteAccumulator * decayFactor) / PRECISION;
+        // [N] = [N] * [PREC] / [PREC]
+        newDifferentialAccumulator = (differentialAccumulator * int256(decayFactor)) / int256(PRECISION);
+        return (newAbsoluteAccumulator, newDifferentialAccumulator);
+    }
+
+    /**
+     * @notice indicates whether or not Flux Capacitor is enabled
+     * @dev decayTimeSpan zero, is used as an indicator that the FC tracking and
+     * validations will not apply.
+     */
+    function _isFluxCapacitorEnabled() internal view returns (bool) {
+        return decayTimeSpan != 0;
     }
 
     /**
@@ -350,6 +333,8 @@ abstract contract MocCommons is MocEma {
      * @param redeemFlag_ true if it is a redeem TP operation
      */
     function _updateAccumulators(uint256 qAC_, bool redeemFlag_) internal {
+        if (!_isFluxCapacitorEnabled()) return;
+
         (uint256 maxAbsoluteOperation, uint256 maxOperationalDifference) = _peekFluxCapacitorSettings();
         (uint256 newAbsoluteAccumulator, int256 newDifferentialAccumulator) = _calcAccWithDecayFactor(0);
         unchecked {
@@ -368,7 +353,7 @@ abstract contract MocCommons is MocEma {
             // update storage
             absoluteAccumulator = newAbsoluteAccumulator;
             differentialAccumulator = newDifferentialAccumulator;
-            lastOperationBlockNumber = block.number;
+            lastOperationTimeStamp = block.timestamp;
         }
     }
 
@@ -393,7 +378,6 @@ abstract contract MocCommons is MocEma {
     /**
      * @notice internal common function used to calc max AC allowed to mint or redeem TP
      *  due to accumulators
-     * // TODO: move this function to a MocView contract
      * @param newAbsoluteAccumulator_ absolute accumulator updated by lineal decay factor [N]
      * @param a_ on mint = AA - DA ; on redeem = AA + DA
      * @param b_ on mint = AA + DA ; on redeem = AA - DA
@@ -416,11 +400,15 @@ abstract contract MocCommons is MocEma {
 
     /**
      * @notice gets the max amount of AC allowed to operate to mint TP with, restricted by accumulators
-     * // TODO: move this function to a MocView contract
+     * @param timeSpan_ amount of seconds to project the decay into the future
      * @return maxQAC minimum regarding maxAbsoluteOperation and maxOperationalDifference
      */
-    function maxQACToMintTP() external view returns (uint256 maxQAC) {
-        (uint256 newAbsoluteAccumulator, int256 newDifferentialAccumulator) = _calcAccWithDecayFactor(1);
+    function maxQACToMintTP(uint256 timeSpan_) external view returns (uint256 maxQAC) {
+        // If FC is disabled, there is no protocol limit to the amount to be operated
+        if (!_isFluxCapacitorEnabled()) {
+            return UINT256_MAX;
+        }
+        (uint256 newAbsoluteAccumulator, int256 newDifferentialAccumulator) = _calcAccWithDecayFactor(timeSpan_);
         // X = mint amount
         // (AA + X) - |DA + X| <= MODA && X >= 0
         // 1) if DA + X >= 0 ---> AA + X - DA - X <= MODA ---> AA - DA <= MODA
@@ -434,11 +422,15 @@ abstract contract MocCommons is MocEma {
 
     /**
      * @notice gets the max amount of AC allowed to operate to redeem TP with, restricted by accumulators
-     * // TODO: move this function to a MocView contract
+     * @param timeSpan_ amount of seconds to project the decay into the future
      * @return maxQAC minimum regarding maxAbsoluteOperation and maxOperationalDifference
      */
-    function maxQACToRedeemTP() external view returns (uint256 maxQAC) {
-        (uint256 newAbsoluteAccumulator, int256 newDifferentialAccumulator) = _calcAccWithDecayFactor(1);
+    function maxQACToRedeemTP(uint256 timeSpan_) external view returns (uint256 maxQAC) {
+        // If FC is disabled, there is no protocol limit to the amount to be operated
+        if (!_isFluxCapacitorEnabled()) {
+            return UINT256_MAX;
+        }
+        (uint256 newAbsoluteAccumulator, int256 newDifferentialAccumulator) = _calcAccWithDecayFactor(timeSpan_);
         // X = redeem amount
         // (AA + X) - |DA - X| <= MODA && X >= 0
         // 1) if DA - X < 0 ---> AA + X + DA - X <= MODA ---> AA + DA <= MODA

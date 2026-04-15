@@ -1,10 +1,10 @@
 import { ethers } from "hardhat";
 import { expect } from "chai";
 import { MocCARC20 } from "../../typechain";
-import { pEth } from "../helpers/utils";
+import { pEth, timedDescribe } from "../helpers/utils";
 import { fixtureDeployedMocRC20 } from "./fixture";
 
-describe("Feature: MocCARC20 rejects coinbase transfers", function () {
+timedDescribe("Feature: MocCARC20 rejects coinbase transfers", function () {
   let mocImpl: MocCARC20;
 
   describe("GIVEN a MocCARC20 implementation deployed", function () {
@@ -16,7 +16,7 @@ describe("Feature: MocCARC20 rejects coinbase transfers", function () {
         const [deployer] = await ethers.getSigners();
         await expect(
           deployer.sendTransaction({
-            to: mocImpl.address,
+            to: mocImpl.target.toString(),
             value: pEth(100),
           }),
         ).to.be.reverted;

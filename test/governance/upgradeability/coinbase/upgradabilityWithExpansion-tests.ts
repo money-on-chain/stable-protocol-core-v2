@@ -1,20 +1,20 @@
 import { expect } from "chai";
 import { ethers, getNamedAccounts } from "hardhat";
-import { Contract } from "ethers";
-
 import {
+  IGovernor,
   MocCACoinbase,
   MocCoinbaseWithExpansionMock,
   MocCoinbaseWithExpansionMock__factory,
+  MocUpgradeChangerWithExpansionMock,
 } from "../../../../typechain";
 import { fixtureDeployedMocCoinbase } from "../../../coinbase/fixture";
-import { deployAeropagusGovernor, tpParams } from "../../../helpers/utils";
+import { deployAeropagusGovernor, timedDescribe, tpParams } from "../../../helpers/utils";
 
-describe("Feature: MocCoinbase Upgradeability UUPS", () => {
+timedDescribe("Feature: MocCoinbase Upgradeability UUPS", () => {
   let mocProxy: MocCACoinbase;
   let mocProxyAsCoinbaseMock: MocCoinbaseWithExpansionMock;
-  let governor: Contract;
-  let changeContractWithExpansion: Contract;
+  let governor: IGovernor;
+  let changeContractWithExpansion: MocUpgradeChangerWithExpansionMock;
 
   before(async () => {
     const { deployer } = await getNamedAccounts();
@@ -23,7 +23,7 @@ describe("Feature: MocCoinbase Upgradeability UUPS", () => {
 
     // set a real governor
     governor = await deployAeropagusGovernor(deployer);
-    await mocProxy.changeGovernor(governor.address);
+    await mocProxy.changeGovernor(governor.target.toString());
 
     const MocCoinbaseMockFactory = await ethers.getContractFactory("MocCoinbaseWithExpansionMock");
     const mocCoinbaseMockImpl = await MocCoinbaseMockFactory.deploy();
@@ -33,20 +33,18 @@ describe("Feature: MocCoinbase Upgradeability UUPS", () => {
 
     const changerWithExpansionFactory = await ethers.getContractFactory("MocUpgradeChangerWithExpansionMock");
     changeContractWithExpansion = await changerWithExpansionFactory.deploy(
-      mocProxy.address,
-      mocCoinbaseMockImpl.address,
-      mocCoreExpansionMock.address,
+      mocProxy.target.toString(),
+      mocCoinbaseMockImpl.target.toString(),
+      mocCoreExpansionMock.target.toString(),
     );
   });
 
   describe("GIVEN a Changer contract and a new MocCoreExpansion are set up to upgrade MocCoinbase", () => {
     describe("WHEN the owner updates the contract through governance", () => {
       before(async () => {
-        await governor.executeChange(changeContractWithExpansion.address);
-        mocProxyAsCoinbaseMock = MocCoinbaseWithExpansionMock__factory.connect(
-          mocProxy.address,
-          ethers.provider.getSigner(),
-        );
+        await governor.executeChange(await changeContractWithExpansion.getAddress());
+        const [signer] = await ethers.getSigners();
+        mocProxyAsCoinbaseMock = MocCoinbaseWithExpansionMock__factory.connect(await mocProxy.getAddress(), signer);
       });
       it("THEN the new method and values are returned correctly", async function () {
         const newVariable = await mocProxyAsCoinbaseMock.newVariable();
@@ -57,7 +55,8 @@ describe("Feature: MocCoinbase Upgradeability UUPS", () => {
         expect(newAndOldVariable).to.be.equal(54);
 
         // This method returns the sum of and "old" state variable (protThrld) and the newVariable using the new MocCoreExpansion
-        const newAndOldVariableWithExpansion = await mocProxyAsCoinbaseMock.callStatic.getExpansionCustomMockValue();
+        //const mocProxyAsContract = await (mocProxyAsCoinbaseMock as Contract);
+        const newAndOldVariableWithExpansion = await mocProxyAsCoinbaseMock.getExpansionCustomMockValue.staticCall();
         expect(newAndOldVariableWithExpansion).to.be.equal(54);
       });
     });

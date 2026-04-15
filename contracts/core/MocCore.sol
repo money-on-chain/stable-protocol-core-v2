@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: UNLICENSED
-pragma solidity 0.8.20;
+pragma solidity 0.8.24;
 
 import { MocCommons, PeggedTokenParams, MocVendors } from "./MocCommons.sol";
 import { MocCoreExpansion } from "./MocCoreExpansion.sol";
+import { IMocRC20 } from "../interfaces/IMocRC20.sol";
 import { Address } from "@openzeppelin/contracts/utils/Address.sol";
 import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
 
 /**
  * @title MocCore
@@ -17,8 +19,8 @@ abstract contract MocCore is MocCommons {
     event SettlementExecuted();
     event TCInterestPayment(uint256 interestAmount_);
     // ------- Custom Errors -------
-    error MissingBlocksToSettlement();
-    error MissingBlocksToTCInterestPayment();
+    error MissingTimeToSettlement();
+    error MissingTimeToTCInterestPayment();
     // ------- Structs -------
 
     struct InitializeCoreParams {
@@ -29,8 +31,8 @@ abstract contract MocCore is MocCommons {
         address pauserAddress;
         // Moc Core Expansion contract address
         address mocCoreExpansion;
-        // amount of blocks to wait between Pegged ema calculation
-        uint256 emaCalculationBlockSpan;
+        // amount of seconds to wait between Pegged ema calculation
+        uint256 emaCalculationTimeSpan;
         // address for MocVendors
         address mocVendors;
     }
@@ -47,6 +49,7 @@ abstract contract MocCore is MocCommons {
      *        governorAddress The address that will define when a change contract is authorized
      *        pauserAddress_ The address that is authorized to pause this contract
      *        mocCoreExpansion Moc Core Expansion contract address
+     *        mocQueueAddress address for MocQueue contract
      *        feeTokenAddress Fee Token contract address
      *        feeTokenPriceProviderAddress Fee Token price provider contract address
      *        tcTokenAddress Collateral Token contract address
@@ -68,21 +71,21 @@ abstract contract MocCore is MocCommons {
      *          in Collateral Asset to Moc Fee Flow during the settlement [PREC]
      *        appreciationFactor pct of the gain because Pegged Tokens devaluation that is returned
      *          in Pegged Tokens to appreciation beneficiary during the settlement [PREC]]
-     *        bes number of blocks between settlements
+     *        settlementTimeSpan time between settlements
      *        tcInterestCollectorAddress TC interest collector address
      *        tcInterestRate pct interest charged to TC holders on the total collateral in the protocol [PREC]
-     *        tcInterestPaymentBlockSpan amount of blocks to wait for next TC interest payment
+     *        tcInterestPaymentTimeSpan amount of seconds to wait for next TC interest payment
      *        maxAbsoluteOpProviderAddress max absolute operation provider address
      *        maxOpDiffProviderAddress max operation difference provider address
-     *        decayBlockSpan number of blocks that have to elapse for the linear decay factor to be 0
-     *        emaCalculationBlockSpan amount of blocks to wait between Pegged ema calculation
+     *        decayTimeSpan number of seconds that have to elapse for the linear decay factor to be 0
+     *        emaCalculationTimeSpan amount of seconds to wait between Pegged ema calculation
      *        mocVendors address for MocVendors contract.
      */
     function __MocCore_init(InitializeCoreParams calldata initializeCoreParams_) internal onlyInitializing {
         mocCoreExpansion = initializeCoreParams_.mocCoreExpansion;
         __MocUpgradable_init(initializeCoreParams_.governorAddress, initializeCoreParams_.pauserAddress);
         __MocBaseBucket_init_unchained(initializeCoreParams_.initializeBaseBucketParams);
-        __MocEma_init_unchained(initializeCoreParams_.emaCalculationBlockSpan);
+        __MocEma_init_unchained(initializeCoreParams_.emaCalculationTimeSpan);
         __MocCommons_init_unchained(initializeCoreParams_.mocVendors);
     }
 
@@ -106,6 +109,20 @@ abstract contract MocCore is MocCommons {
      * @return balance `account`'s total amount of Collateral Asset
      */
     function acBalanceOf(address account) internal view virtual returns (uint256 balance);
+
+    /**
+     * @notice Collateral Asset token address. address(0) for coinbase
+     * @dev this function must be overridden by the AC implementation
+     * @return acToken Collateral Asset token address. address(0) for coinbase
+     */
+    function acToken() external view virtual returns (address acToken);
+
+    /**
+     * @notice Refreshes the AC holdings for the Bucket
+     * @dev Intended to be use as notification after an RC20 AC transfer to this contract
+     *   this function must be overridden by the AC implementation
+     */
+    function refreshACBalance() external virtual;
 
     // ------- Internal Functions -------
 
@@ -193,12 +210,23 @@ abstract contract MocCore is MocCommons {
         notPaused
         returns (uint256 qACtoRedeem, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        (uint256 ctargemaCA, uint256[] memory pACtps) = _updateEmasAndCalcCtargemaCA();
+        // emas are updated here
+        (
+            uint256 combinedCglb,
+            uint256 combinedCtargemaCA,
+            uint256 tcAvailableToRedeem,
+            uint256[] memory pACtps
+        ) = _getMocMultiCollateralGuard().getCombinedAndTC(address(this));
+        // evaluates whether or not the system coverage is healthy enough to redeem TC
+        // evaluating the multi collateral status, reverts if it's not
+        _evalCombinedCoverage(combinedCglb, combinedCtargemaCA);
+
+        uint256 ctargemaCA = _calcCtargemaCA(pACtps);
         // evaluates whether or not the system coverage is healthy enough to redeem TC
         // given the target coverage adjusted by the moving average, reverts if it's not
         (uint256 lckAC, uint256 nACgain) = _evalCoverage(ctargemaCA, pACtps);
         // evaluates if there are enough Collateral Tokens available to redeem, reverts if there are not
-        _evalTCAvailableToRedeem(params_.qTC, ctargemaCA, lckAC, nACgain);
+        _evalTCAvailableToRedeem(params_.qTC, tcAvailableToRedeem);
         // calculate how many total qAC are redeemed
         // [N] = [N] * [PREC] / [PREC]
         uint256 qACtotalToRedeem = _mulPrec(params_.qTC, _getPTCac(lckAC, nACgain));
@@ -250,15 +278,26 @@ abstract contract MocCore is MocCommons {
         notPaused
         returns (uint256 qACtotalNeeded, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
     {
-        (uint256 ctargemaCA, uint256[] memory pACtps) = _updateEmasAndCalcCtargemaCA();
+        // emas are updated here
+        (
+            uint256 combinedCglb,
+            uint256 combinedCtargemaCA,
+            uint256 tpAvailableToMint,
+            uint256[] memory pACtps
+        ) = _getMocMultiCollateralGuard().getCombinedAndTP(address(this), params_.tp);
+        // evaluates whether or not the system coverage is healthy enough to mint TP
+        // evaluating the multi collateral status, reverts if it's not
+        _evalCombinedCoverage(combinedCglb, combinedCtargemaCA);
+
+        uint256 ctargemaCA = _calcCtargemaCA(pACtps);
         uint256 i = _tpi(params_.tp);
         uint256 pACtp = pACtps[i];
         _updateTPtracking(i, pACtp);
         // evaluates whether or not the system coverage is healthy enough to mint TP
         // given the target coverage adjusted by the moving average, reverts if it's not
-        (uint256 lckAC, uint256 nACgain) = _evalCoverage(ctargemaCA, pACtps);
+        _evalCoverage(ctargemaCA, pACtps);
         // evaluates if there are enough TP available to mint, reverts if it's not
-        _evalTPavailableToMint(i, params_.qTP, pACtp, ctargemaCA, lckAC, nACgain);
+        _evalTPavailableToMint(params_.qTP, tpAvailableToMint);
         // calculate how many qAC are needed to mint TP
         // [N] = [N] * [PREC] / [PREC]
         uint256 qACNeededtoMint = _divPrec(params_.qTP, pACtp);
@@ -348,7 +387,9 @@ abstract contract MocCore is MocCommons {
      *      sender_ address who sends Collateral Asset
      *      recipient_ address who receives the Collateral Token and Pegged Token
      *      vendor_ address who receives a markup. If its address(0) no markup is applied
-     * @return qACtotalNeeded amount of AC used to mint Collateral Token and Pegged Token
+     * @return qACtoMintTC amount of AC used to mint Collateral Token
+     * @return qACtoMintTP amount of AC used to mint Pegged Token
+     * @return qACtoSpent total amount of AC spent by `sender_` for TC and TP mint plus fees
      * @return qTCtoMint amount of Collateral Token minted
      * @return qFeeTokenTotalNeeded amount of Fee Token used by `sender_` to pay fees. 0 if qAC is used instead
      * @return feeCalcs platform fee detail breakdown
@@ -359,17 +400,24 @@ abstract contract MocCore is MocCommons {
         internal
         notLiquidated
         notPaused
-        returns (uint256 qACtotalNeeded, uint256 qTCtoMint, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
+        returns (
+            uint256 qACtoMintTC,
+            uint256 qACtoMintTP,
+            uint256 qACtoSpent,
+            uint256 qTCtoMint,
+            uint256 qFeeTokenTotalNeeded,
+            FeeCalcs memory feeCalcs
+        )
     {
         bytes memory payload = abi.encodeCall(MocCoreExpansion(mocCoreExpansion).mintTCandTPto, (params_));
-        (qACtotalNeeded, qTCtoMint, qFeeTokenTotalNeeded, feeCalcs) = abi.decode(
+        (qACtoMintTC, qACtoMintTP, qACtoSpent, qTCtoMint, qFeeTokenTotalNeeded, feeCalcs) = abi.decode(
             Address.functionDelegateCall(mocCoreExpansion, payload),
-            (uint256, uint256, uint256, FeeCalcs)
+            (uint256, uint256, uint256, uint256, uint256, FeeCalcs)
         );
         // All locked AC is either unlock or returned, no longer on pending Operation
         qACLockedInPending -= params_.qACmax;
         // transfers any AC change to the sender and distributes fees
-        _distOpResults(params_.sender, params_.sender, params_.qACmax - qACtotalNeeded, params_.vendor, feeCalcs);
+        _distOpResults(params_.sender, params_.sender, params_.qACmax - qACtoSpent, params_.vendor, feeCalcs);
     }
 
     /**
@@ -387,7 +435,9 @@ abstract contract MocCore is MocCommons {
      *      sender_ address who sends Collateral Token and Pegged Token
      *      recipient_ address who receives the Collateral Asset
      *      vendor_ address who receives a markup. If its address(0) no markup is applied
-     * @return qACtoRedeem amount of AC sent to `recipient_`
+     * @return qACtoRedeemTC amount of AC sent to `recipient_` due to TC redemption
+     * @return qACtoRedeemTP amount of AC sent to `recipient_` due to TP redemption
+     * @return qACtoReceive total amount of AC sent to `recipient_` after fees
      * @return qTPtoRedeem amount of Pegged Token redeemed
      * @return qFeeTokenTotalNeeded amount of Fee Token used by `sender_` to pay fees. 0 if qAC is used instead
      * @return feeCalcs platform fee detail breakdown
@@ -398,15 +448,22 @@ abstract contract MocCore is MocCommons {
         internal
         notLiquidated
         notPaused
-        returns (uint256 qACtoRedeem, uint256 qTPtoRedeem, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
+        returns (
+            uint256 qACtoRedeemTC,
+            uint256 qACtoRedeemTP,
+            uint256 qACtoReceive,
+            uint256 qTPtoRedeem,
+            uint256 qFeeTokenTotalNeeded,
+            FeeCalcs memory feeCalcs
+        )
     {
         bytes memory payload = abi.encodeCall(MocCoreExpansion(mocCoreExpansion).redeemTCandTPto, (params_));
-        (qACtoRedeem, qTPtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = abi.decode(
+        (qACtoRedeemTC, qACtoRedeemTP, qACtoReceive, qTPtoRedeem, qFeeTokenTotalNeeded, feeCalcs) = abi.decode(
             Address.functionDelegateCall(mocCoreExpansion, payload),
-            (uint256, uint256, uint256, FeeCalcs)
+            (uint256, uint256, uint256, uint256, uint256, FeeCalcs)
         );
         // transfers qAC to the recipient and distributes fees
-        _distOpResults(params_.sender, params_.recipient, qACtoRedeem, params_.vendor, feeCalcs);
+        _distOpResults(params_.sender, params_.recipient, qACtoReceive, params_.vendor, feeCalcs);
     }
 
     /**
@@ -646,10 +703,10 @@ abstract contract MocCore is MocCommons {
      *  stores amount of locked AC by Pegged Tokens at this moment and distribute success fee
      */
     function execSettlement() external notPaused {
-        // check if it is in the corresponding block to execute the settlement
-        if (block.number < bns) revert MissingBlocksToSettlement();
+        // check if it is in the corresponding time to execute the settlement
+        if (block.timestamp < nextSettlementTime) revert MissingTimeToSettlement();
         unchecked {
-            bns = block.number + bes;
+            nextSettlementTime = block.timestamp + settlementTimeSpan;
         }
         emit SettlementExecuted();
         _distributeSuccessFee();
@@ -657,16 +714,16 @@ abstract contract MocCore is MocCommons {
 
     /**
      * @notice executes the interest payment of the TC holders
-     *  can only be executed after a block span
+     *  can only be executed after `tcInterestPaymentTimeSpan`
      * @dev
      *  -   The amount is not differential, it's a snapshot of the moment it's executed
      *  -   It does not check coverage
      */
     function tcHoldersInterestPayment() external notPaused {
-        // check if it is in the corresponding block to execute the interest payment
-        if (block.number < nextTCInterestPayment) revert MissingBlocksToTCInterestPayment();
+        // check if it is in the corresponding time to execute the interest payment
+        if (block.timestamp < nextTCInterestPayment) revert MissingTimeToTCInterestPayment();
         unchecked {
-            nextTCInterestPayment = block.number + tcInterestPaymentBlockSpan;
+            nextTCInterestPayment = block.timestamp + tcInterestPaymentTimeSpan;
         }
         // [N] = [N] * [PREC] / [PREC]
         uint256 interestAmount = _mulPrec(nACcb, tcInterestRate);
@@ -675,6 +732,35 @@ abstract contract MocCore is MocCommons {
         nACcb -= interestAmount;
         // transfer interests to the interest collector address, reverts if fail
         acTransfer(tcInterestCollectorAddress, interestAmount);
+    }
+
+    /**
+     * @notice removes TPs from the bucket and send AC to the MultiCollateralGuard contract
+     *  called during a rebalancing process
+     * @dev only called by MultiCollateralGuard contract
+     * @param tp_ Pegged Token address
+     * @param qTP_ amount of TPs to remove
+     * @param qAC_ amount of AC to sent
+     */
+    function rebalance(address tp_, uint256 qTP_, uint256 qAC_) external onlyMultiCollateralGuard {
+        uint256 tpIndex = _tpi(tp_);
+        _updateTPtracking(tpIndex, _getPACtp(tpIndex));
+        _withdrawTP(tpIndex, qTP_, qAC_);
+        acTransfer(msg.sender, qAC_);
+    }
+
+    /**
+     * @notice adds TPs to the bucket
+     *  called during a rebalancing process
+     * @dev only called by MultiCollateralGuard contract
+     * @param tp_ Pegged Token address
+     * @param qTP_ amount of TPs to add
+     */
+    function acceptRebalance(address tp_, uint256 qTP_) external onlyMultiCollateralGuard {
+        uint256 tpIndex = _tpi(tp_);
+        _updateTPtracking(tpIndex, _getPACtp(tpIndex));
+        // qAC will be taking on account when the AC is transferred
+        _depositTP(tpIndex, qTP_, 0 /*qAC*/);
     }
 
     // ------- Only Authorized Changer Functions -------
@@ -692,24 +778,31 @@ abstract contract MocCore is MocCommons {
      * @notice add a Pegged Token to the protocol
      * @dev Note that the ema value, should consider `nextEmaCalculation`
      *  This function is implemented in MocCoreExpansion but with this contract context
-     * @param peggedTokenParams_ params of Pegged Token to add
-     * @dev
-     *      tpTokenAddress Pegged Token contract address to add
+     *  @param tpToken_ Pegged Token contract to add
+     *  peggedTokenParams_ params of Pegged Token to add:
      *      priceProviderAddress Pegged Token price provider contract address
      *      tpCtarg Pegged Token target coverage [PREC]
      *      tpMintFee additional fee pct applied on mint [PREC]
      *      tpRedeemFee additional fee pct applied on redeem [PREC]
      *      tpEma initial Pegged Token exponential moving average [PREC]
      *      tpEmaSf Pegged Token smoothing factor [PREC]
+     * @dev Pegged Token should be added using the corresponding changer template, which
+     *      should guarantee that it is added on all the buckets(mandatory for multiCollateral)
      *
      *  Requirements:
      *
      * - the caller must have governance authorization.
-     * - tpTokenAddress must be a MocRC20, with mint, burn roles already settled
+     * - tpToken must be a MocRC20, with mint, burn roles already settled
      *  for this contract
      */
-    function addPeggedToken(PeggedTokenParams calldata peggedTokenParams_) external onlyAuthorizedChanger {
-        bytes memory payload = abi.encodeCall(MocCoreExpansion(mocCoreExpansion).addPeggedToken, (peggedTokenParams_));
+    function addPeggedToken(
+        IMocRC20 tpToken_,
+        PeggedTokenParams calldata peggedTokenParams_
+    ) external onlyAuthorizedChanger {
+        bytes memory payload = abi.encodeCall(
+            MocCoreExpansion(mocCoreExpansion).addPeggedToken,
+            (tpToken_, peggedTokenParams_)
+        );
         // slither-disable-next-line unused-return
         Address.functionDelegateCall(mocCoreExpansion, payload);
     }
@@ -718,9 +811,8 @@ abstract contract MocCore is MocCommons {
      * @notice modifies a Pegged Token of the protocol
      * @dev Note that the ema value, should consider `nextEmaCalculation`
      *  This function is implemented in MocCoreExpansion but with this contract context
-     * @param peggedTokenParams_ params of Pegged Token to add
-     * @dev
-     *      tpTokenAddress Pegged Token contract address to identify the token to edit
+     *  @param tpToken_ Pegged Token contract to edit
+     *  peggedTokenParams_ params of Pegged Token to edit:
      *      priceProviderAddress Pegged Token price provider contract address
      *      tpCtarg Pegged Token target coverage [PREC]
      *      tpMintFee additional fee pct applied on mint [PREC]
@@ -733,10 +825,39 @@ abstract contract MocCore is MocCommons {
      * - the caller must have governance authorization.
      * - the tpTokenAddress must exists
      */
-    function editPeggedToken(PeggedTokenParams calldata peggedTokenParams_) external onlyAuthorizedChanger {
-        bytes memory payload = abi.encodeCall(MocCoreExpansion(mocCoreExpansion).editPeggedToken, (peggedTokenParams_));
+    function editPeggedToken(
+        IMocRC20 tpToken_,
+        PeggedTokenParams calldata peggedTokenParams_
+    ) external onlyAuthorizedChanger {
+        bytes memory payload = abi.encodeCall(
+            MocCoreExpansion(mocCoreExpansion).editPeggedToken,
+            (tpToken_, peggedTokenParams_)
+        );
         // slither-disable-next-line unused-return
         Address.functionDelegateCall(mocCoreExpansion, payload);
+    }
+
+    /**
+     * @notice liquidate the bucket, settling the TPs liquidation prices and blocking all mint & redeem operations.
+     * @dev it should only be used when it is the only bucket available
+     *  because it is a single collateral protocol or a multi collateral but the rest has already been liquidated
+     *
+     * May emit a {ContractLiquidated} event.
+     */
+    function liquidate() external notPaused onlyMultiCollateralGuard {
+        liquidated = true;
+        // Freeze current Peg Price given the AC available
+        bytes memory payload = abi.encodeCall(MocCoreExpansion(mocCoreExpansion).settleLiquidationPrices, ());
+        Address.functionDelegateCall(mocCoreExpansion, payload);
+    }
+
+    /**
+     * @notice set liquidated
+     * @dev only called by MocMultiCollateralGuard after rebalancing all the TPs to other buckets.
+     *  This bucket will be removed from the multi collateral protocol as well
+     */
+    function setLiquidated() external notPaused onlyMultiCollateralGuard {
+        liquidated = true;
     }
 
     /**
@@ -751,85 +872,201 @@ abstract contract MocCore is MocCommons {
     // ------- Getters Functions -------
 
     /**
-     * @notice get Collateral Token price
+     * @notice gets Pegged Token minted
+     * @return nTP
+     */
+    function getNTP(address tp_) external view returns (uint256 nTP) {
+        return pegContainer[_tpi(tp_)].nTP;
+    }
+
+    /**
+     * @notice gets Collateral Token price
      * @return pTCac [PREC]
      */
     function getPTCac() external view returns (uint256 pTCac) {
-        (uint256 lckAC, uint256 nACgain) = _getLckACandACgain();
+        (uint256 lckAC, uint256 nACgain) = _getLckACandACgain(_getPACtps());
         return _getPTCac(lckAC, nACgain);
     }
 
     /**
-     * @notice get bucket global coverage
+     * @notice calc Collateral Token price given an array of TP prices
+     * @param pACtps_ All tps prices [PREC]
+     * @return pTCac [PREC]
+     */
+    function calcPTCac(uint256[] calldata pACtps_) external view returns (uint256 pTCac) {
+        (uint256 lckAC, uint256 nACgain) = _getLckACandACgain(pACtps_);
+        return _getPTCac(lckAC, nACgain);
+    }
+
+    /**
+     * @notice gets all TP prices
+     * @return pACtps All tps prices [PREC]
+     */
+    function getPACtps() external view returns (uint256[] memory pACtps) {
+        return _getPACtps();
+    }
+
+    /**
+     * @notice get the min or max last publication block among all Pegged Tokens
+     * @param useMaxLastPublicationBlock_ use the max last publication block to trigger the queue execution
+     * @return lastPublicationBlock the max last block where there was a price publication
+     */
+    function getLastPublicationBlock(
+        bool useMaxLastPublicationBlock_
+    ) external view returns (uint256 lastPublicationBlock) {
+        lastPublicationBlock = pegContainer[0].priceProvider.getLastPublicationBlock();
+        uint256 pegAmount = pegContainer.length;
+        for (uint256 i = 1; i < pegAmount; i = unchecked_inc(i)) {
+            uint256 tpLastPublicationBlock = pegContainer[i].priceProvider.getLastPublicationBlock();
+            lastPublicationBlock = useMaxLastPublicationBlock_
+                ? Math.max(lastPublicationBlock, tpLastPublicationBlock)
+                : Math.min(lastPublicationBlock, tpLastPublicationBlock);
+        }
+    }
+
+    /**
+     * @notice gets bucket global coverage
      * @return cglob [PREC]
      */
     function getCglb() external view returns (uint256 cglob) {
-        (uint256 lckAC, uint256 nACgain) = _getLckACandACgain();
+        (uint256 lckAC, uint256 nACgain) = _getLckACandACgain(_getPACtps());
         return _getCglb(lckAC, nACgain);
     }
 
     /**
-     * @notice get amount of Collateral Asset locked by Pegged Token
-     * @return lckAC [PREC]
+     * @notice calc bucket global coverage given an array of TP prices
+     * @param pACtps_ All tps prices [PREC]
+     * @return cglob [PREC]
      */
-    function getLckAC() external view returns (uint256 lckAC) {
-        (lckAC, ) = _getLckACandACgain();
-        return lckAC;
+    function calcCglb(uint256[] calldata pACtps_) external view returns (uint256 cglob) {
+        (uint256 lckAC, uint256 nACgain) = _getLckACandACgain(pACtps_);
+        return _getCglb(lckAC, nACgain);
     }
 
     /**
-     * @notice get amount of Collateral Token available to redeem
+     * @notice gets amount of Collateral Asset locked by Pegged Token
+     * @return lckAC [PREC]
+     */
+    function getLckAC() external view returns (uint256 lckAC) {
+        (lckAC, ) = _getLckACandACgain(_getPACtps());
+    }
+
+    /**
+     * @notice calc amount of Collateral Asset locked by Pegged Token given an array of TP prices
+     * @param pACtps_ All tps prices [PREC]
+     * @return lckAC [PREC]
+     */
+    function calcLckAC(uint256[] calldata pACtps_) external view returns (uint256 lckAC) {
+        (lckAC, ) = _getLckACandACgain(pACtps_);
+    }
+
+    /**
+     * @notice calc global coverage and amount of Collateral Asset locked by Pegged Token given an array of TP prices
+     * @param i_ Pegged Token index
+     * @notice gets amount of Collateral Asset locked by a given Pegged Token
+     * @return lckAC [PREC]
+     */
+    function getLckACByTP(uint256 i_) external view returns (uint256 lckAC) {
+        uint256 pACtp = _getPACtp(i_);
+        (uint256 tpGain, ) = _getPnLTP(i_, pACtp);
+        // [N] = ([N] + [N]) * [PREC] / [PREC]
+        return _divPrec(pegContainer[i_].nTP + tpGain, pACtp);
+    }
+
+    /**
+     * @notice gets global coverage and amount of Collateral Asset locked by Pegged Token
+     * @return cglob [PREC]
+     * @return lckAC [PREC]
+     */
+    function calcCglbAndLckAC(uint256[] calldata pACtps_) external view returns (uint256 cglob, uint256 lckAC) {
+        uint256 nACgain;
+        (lckAC, nACgain) = _getLckACandACgain(pACtps_);
+        return (_getCglb(lckAC, nACgain), lckAC);
+    }
+
+    /**
+     * @notice calc amount of Collateral Asset available considering how many are locked by Pegged Token adjusted by EMA
+     *  given an array of TP prices
+     * @param pACtps_ All tps prices [PREC]
+     * @return lckACemaAdjusted [PREC]
+     */
+    function calcLckACemaAdjusted(uint256[] calldata pACtps_) external view returns (int256 lckACemaAdjusted) {
+        uint256 ctargemaCA = _calcCtargemaCA(pACtps_);
+        (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps_);
+        return _getLckACemaAdjusted(ctargemaCA, lckAC, nACgain);
+    }
+
+    /**
+     * @notice gets amount of Collateral Token available to redeem signed
      * @dev because it is a view function we are not calculating the new ema,
      *  since we are using the last ema calculation, this may differ a little from the real amount
      *  of TC available to redeem. Consider it an approximation.
      * @return tcAvailableToRedeem [N]
      */
     function getTCAvailableToRedeem() external view returns (uint256 tcAvailableToRedeem) {
-        (uint256 ctargemaCA, uint256[] memory pACtps) = _calcCtargemaCA();
-        (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
+        return calcTCAvailableToRedeem(_getPACtps());
+    }
+
+    /**
+     * @notice calc amount of Collateral Token available to redeem signed given an array of TP prices
+     * @dev because it is a view function we are not calculating the new ema,
+     *  since we are using the last ema calculation, this may differ a little from the real amount
+     *  of TC available to redeem. Consider it an approximation.
+     * @param pACtps_ All tps prices [PREC]
+     * @return tcAvailableToRedeem [N]
+     */
+    function calcTCAvailableToRedeem(uint256[] memory pACtps_) public view returns (uint256 tcAvailableToRedeem) {
+        uint256 ctargemaCA = _calcCtargemaCA(pACtps_);
+        (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps_);
         return _getTCAvailableToRedeem(ctargemaCA, lckAC, nACgain);
     }
 
     /**
-     * @notice get amount of Pegged Token available to mint
+     * @notice gets amount of Pegged Token available to mint signed
      * @dev because it is a view function we are not calculating the new ema,
      *  since we are using the last ema calculation, this may differ a little from the real amount
      *  of TP available to mint. Consider it an approximation.
      * @param tp_ Pegged Token address
-     * @return tpAvailableToMint [N]
+     * @return tpAvailableToMintSigned [N]
      */
-    function getTPAvailableToMint(address tp_) external view returns (int256 tpAvailableToMint) {
-        (uint256 ctargemaCA, uint256[] memory pACtps) = _calcCtargemaCA();
+    function getTPAvailableToMint(address tp_) external view returns (int256 tpAvailableToMintSigned) {
+        return calcTPAvailableToMint(tp_, _getPACtps());
+    }
+
+    /**
+     * @notice calc amount of Pegged Token available to mint signed given an array of TP prices
+     * @dev because it is a view function we are not calculating the new ema,
+     *  since we are using the last ema calculation, this may differ a little from the real amount
+     *  of TP available to mint. Consider it an approximation.
+     * @param tp_ Pegged Token address
+     * @param pACtps_ All tps prices [PREC]
+     * @return tpAvailableToMintSigned [N]
+     */
+    function calcTPAvailableToMint(
+        address tp_,
+        uint256[] memory pACtps_
+    ) public view returns (int256 tpAvailableToMintSigned) {
+        uint256 ctargemaCA = _calcCtargemaCA(pACtps_);
+        (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps_);
         uint256 i = _tpi(tp_);
-        uint256 pACtp = pACtps[i];
-        (uint256 lckAC, uint256 nACgain) = _calcLckACandACgain(pACtps);
+        uint256 pACtp = pACtps_[i];
         return _getTPAvailableToMintSigned(ctargemaCA, _getCtargemaTP(i, pACtp), pACtp, lckAC, nACgain);
     }
 
     /**
-     * @notice get total Collateral Asset available
+     * @notice gets total Collateral Asset available
      * @return totalACavailable [N]
      */
     function getTotalACavailable() external view returns (uint256 totalACavailable) {
-        (, uint256 nACgain) = _getLckACandACgain();
+        (, uint256 nACgain) = _getLckACandACgain(_getPACtps());
         return _getTotalACavailable(nACgain);
     }
 
     /**
-     * @notice get Collateral Token leverage
-     * @return leverageTC [PREC]
+     * @notice returns true if bucket can be liquidated
      */
-    function getLeverageTC() external view returns (uint256 leverageTC) {
-        (uint256 lckAC, uint256 nACgain) = _getLckACandACgain();
-        return _getLeverageTC(lckAC, nACgain);
-    }
-
-    /**
-     * @notice get the number of blocks remaining for settlement
-     */
-    function getBts() external view returns (uint256) {
-        if (block.number >= bns) return 0;
-        return bns - block.number;
+    function isLiquidationAvailable() external view returns (bool) {
+        return liqEnabled && !liquidated && isLiquidationReached();
     }
 
     /**

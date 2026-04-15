@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: UNLICENSED
-pragma solidity 0.8.20;
+pragma solidity 0.8.24;
 
 import { Governed } from "./Governed.sol";
 
@@ -10,7 +10,7 @@ import { Governed } from "./Governed.sol";
  * @dev This contract was heavily based on the _Pausable_ contract of openzeppelin-eth but
  * it was modified in order to being able to turn on and off its stoppability
  */
-contract Stoppable is Governed {
+abstract contract Stoppable is Governed {
     event Paused(address account);
     event Unpaused(address account);
 

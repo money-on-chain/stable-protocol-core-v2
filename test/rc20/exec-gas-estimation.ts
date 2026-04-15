@@ -5,8 +5,9 @@ import { gasEstimationExecSizeBehavior } from "../behaviors/gas-estimation-queue
 import { gasEstimationExecBehavior } from "../behaviors/gas-estimation-exec.behavior";
 import { fixtureDeployedMocRC20 } from "./fixture";
 
+const describeConditional = process.env.GAS_ESTIMATION === "true" ? describe : describe.skip;
 // Gets excluded from coverage by regEx "gas estimation"
-describe("Feature: MocCARC20 queuing gas estimation", function () {
+describeConditional("Feature: MocCARC20 queuing gas estimation", function () {
   const { tpAmount } = simParams();
   describe(`GIVEN a MocCARC2 implementation deployed with ${tpAmount} Pegged Tokens`, async function () {
     beforeEach(async function () {
@@ -14,12 +15,14 @@ describe("Feature: MocCARC20 queuing gas estimation", function () {
       this.mocContracts = await fixtureDeploy();
       this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
     });
-    gasEstimationBehavior();
+    gasEstimationBehavior("RSK", simParams());
   });
 });
-describe("Feature: MocCARC20 execution gas estimation", function () {
+describeConditional("Feature: MocCARC20 execution gas estimation", function () {
   const {
     execFee: { tpAmount, iter, avgOperPerBatch },
+    gasPricesWei,
+    feeTokenPrice,
   } = simParams();
   // Will simulate iter amount of "random" Operations for each type, with the queue
   // filled with "avgOperPerBatch" on each batch execution
@@ -29,10 +32,18 @@ describe("Feature: MocCARC20 execution gas estimation", function () {
       this.mocContracts = await fixtureDeploy();
       this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
     });
-    gasEstimationExecBehavior(tpAmount, iter, avgOperPerBatch);
+    gasEstimationExecBehavior({
+      network: "rsk",
+      bucketAmount: 1,
+      tpAmount,
+      iterations: iter,
+      avgOperPerBatch,
+      gasPricesWei,
+      feeTokenPrice,
+    });
   });
 });
-describe("Feature: MocQueue with MocCARC20 batch size gas estimation", function () {
+describeConditional("Feature: MocQueue with MocCARC20 batch size gas estimation", function () {
   const {
     batchSize: { tpAmount, operPerBatch },
   } = simParams();
@@ -41,7 +52,7 @@ describe("Feature: MocQueue with MocCARC20 batch size gas estimation", function 
       const fixtureDeploy = fixtureDeployedMocRC20(tpAmount);
       this.mocContracts = await fixtureDeploy();
       this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
-      await this.mocContracts.mocQueue.setMaxOperPerBatch(1000);
+      await this.mocContracts.mocMultiCollateralGuard.setMaxOperPerBatch(1000);
     });
     gasEstimationExecSizeBehavior(tpAmount, operPerBatch);
   });

@@ -1,66 +1,89 @@
 import { expect } from "chai";
 import hre, { getNamedAccounts, ethers } from "hardhat";
-import { ContractTransaction } from "ethers";
-import { BigNumber } from "@ethersproject/bignumber";
+import { ContractTransactionResponse, Signer } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import {
   Balance,
-  CONSTANTS,
-  ENQUEUER_ROLE,
   ERRORS,
   OperId,
   OperType,
   ethersGetBalance,
   tpParams,
   getNetworkDeployParams,
+  timedDescribe,
+  setNextBlockBaseFeePerGas,
+  pEth,
+  noVendor,
 } from "../helpers/utils";
-import { MocCARC20, MocQueue, NonPayableMock } from "../../typechain";
+import { ERC20Mock, MocCARC20, MocMultiCollateralGuard, MocQueue, NonPayableMock } from "../../typechain";
 import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 
-describe("Feature: MocQueue with a MocCARC20 bucket", function () {
-  const vendor = CONSTANTS.ZERO_ADDRESS;
-  const { execFeeParams } = getNetworkDeployParams(hre).queueParams;
+timedDescribe("Feature: MocQueue with a MocCARC20 bucket", function () {
+  const BASEFEE = 20n;
+  const gasPrice = BASEFEE * 10n;
+  const {
+    queueParams: { execCostParams },
+    multiCollateralParams: { coinbaseExecFeeRecipient },
+  } = getNetworkDeployParams(hre);
+  const tcMintExecCost = BigInt(execCostParams.tcMintExecCost);
+  const netParams = { value: tcMintExecCost * BASEFEE, gasPrice };
   let mocFunctions: any;
-  let deployer: Address;
   let executor: Address;
+  let txFee: Balance;
 
   describe("GIVEN a MocQueue MocCARC20 implementation deployed", function () {
     let mocImpl: MocCARC20;
     let mocQueue: MocQueue;
+    let mocMultiCollateralGuard: MocMultiCollateralGuard;
     let tp: Address;
     let operId: OperId;
     let alice: Address;
+    let aliceSigner: Signer;
     let bob: Address;
+    let bobSigner: Signer;
     let executorBalanceBefore: Balance;
-    let expectEnqueuerRevert: (queueTx: Promise<ContractTransaction>) => any;
+    let execFeeRecipientBalanceBefore: Balance;
+    let execQueueWithBaseFee: (basefee?: bigint) => Promise<{ tx: ContractTransactionResponse; fee: bigint }>;
+    let expectEnqueuerRevert: (queueTx: Promise<ContractTransactionResponse>) => any;
     let commonParams: { sender: Address; recipient: Address; vendor: Address };
     beforeEach(async function () {
-      ({ deployer, alice, bob } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, false);
+      ({ executor, alice, bob } = await getNamedAccounts());
+      [aliceSigner, bobSigner] = await Promise.all([alice, bob].map(async it => await ethers.getSigner(it)));
+      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, "MocQueue");
       const mocContracts = await fixtureDeploy();
       mocFunctions = await mocFunctionsRC20(mocContracts);
+      let collateralAsset: ERC20Mock;
+      ({ mocImpl, mocQueue, mocMultiCollateralGuard, collateralAsset } = mocContracts);
+      tp = mocContracts.mocPeggedTokens[0].target.toString();
+      commonParams = { sender: alice, recipient: bob, vendor: noVendor };
+      mocMultiCollateralGuard = await mocMultiCollateralGuard.connect(await ethers.getSigner(executor));
+      // Give CA allowance for Alice and Bob so they can operate
+      await Promise.all(
+        [aliceSigner, bobSigner].map(async it =>
+          collateralAsset.connect(it).increaseAllowance(mocImpl.target.toString(), pEth(1000)),
+        ),
+      );
+      execQueueWithBaseFee = async (baseFee: bigint = BASEFEE) => {
+        await setNextBlockBaseFeePerGas(baseFee);
+        const tx = await mocMultiCollateralGuard.execute({ gasPrice });
 
-      ({
-        mocImpl,
-        mocQueue,
-        mocPeggedTokens: [{ address: tp }],
-      } = mocContracts);
-      commonParams = { sender: alice, recipient: bob, vendor };
+        const txReceipt = await tx.wait();
+        return { tx, fee: txReceipt ? txReceipt.gasUsed * txReceipt.gasPrice : 0n };
+      };
+      await mocQueue.initOperId(42, 42);
       expectEnqueuerRevert = queuePromise =>
-        expect(queuePromise).to.be.revertedWith(
-          `AccessControl: account ${deployer.toLowerCase()} is missing role ${ENQUEUER_ROLE}`,
-        );
+        expect(queuePromise).to.be.revertedWithCustomError(mocQueue, ERRORS.NOT_BUCKET);
     });
     describe("WHEN the queue is empty", function () {
       it("THEN isEmpty returns true", async function () {
         expect(await mocQueue.isEmpty()).to.be.true;
       });
       it("THEN readyToExecute return false", async function () {
-        expect(await mocQueue.readyToExecute()).to.be.false;
+        expect(await mocMultiCollateralGuard.readyToExecute()).to.be.false;
       });
       it("THEN executing it has no effect", async function () {
-        await mocFunctions.executeQueue();
+        await mocMultiCollateralGuard.execute();
       });
     });
     describe("WHEN an unauthorized account tries to queue a mint TC Operation", function () {
@@ -110,128 +133,151 @@ describe("Feature: MocQueue with a MocCARC20 bucket", function () {
         );
       });
     });
-    describe("WHEN both Alice and Bob register a valid operation", function () {
-      let queueTxAlice: ContractTransaction;
-      let queueTxBob: ContractTransaction;
-      let execTx: ContractTransaction;
+    describe("WHEN both Alice and Bob queue a valid operation each", function () {
+      let queueTxAlice: ContractTransactionResponse;
+      let queueTxBob: ContractTransactionResponse;
+      let execTx: ContractTransactionResponse;
       beforeEach(async function () {
-        executor = deployer;
         operId = await mocQueue.operIdCount();
-        queueTxAlice = await mocFunctions.mintTC({ from: alice, qTC: 10, qACmax: 100, execute: false });
-        queueTxBob = await mocFunctions.mintTC({ from: bob, qTC: 10, qACmax: 100, execute: false });
+        const qTC = pEth(10);
+        const qACmax = pEth(100);
+        await setNextBlockBaseFeePerGas(BASEFEE);
+        queueTxAlice = await mocImpl.connect(aliceSigner).mintTC(qTC, qACmax, alice, noVendor, netParams);
+        await setNextBlockBaseFeePerGas(BASEFEE);
+        queueTxBob = await mocImpl.connect(bobSigner).mintTC(qTC, qACmax, bob, noVendor, netParams);
       });
       it("THEN readyToExecute return true", async function () {
-        expect(await mocQueue.readyToExecute()).to.be.true;
+        expect(await mocMultiCollateralGuard.readyToExecute()).to.be.true;
       });
       it("THEN two operation queued event are emitted", async function () {
         await expect(queueTxAlice)
           .to.emit(mocQueue, "OperationQueued")
-          .withArgs(mocImpl.address, operId, OperType.mintTC);
+          .withArgs(mocImpl.target.toString(), operId, OperType.mintTC);
         await expect(queueTxBob)
           .to.emit(mocQueue, "OperationQueued")
-          .withArgs(mocImpl.address, operId.add(1), OperType.mintTC);
+          .withArgs(mocImpl.target.toString(), operId + 1n, OperType.mintTC);
       });
-      it("THEN mocQueue receives coinbase for those two operations", async function () {
-        const mocQueueBalance = await ethersGetBalance(mocQueue.address);
-        expect(mocQueueBalance).to.be.equal(execFeeParams.tcMintExecFee.mul(2));
+      it("THEN mocMultiCollateralGuardBalance receives coinbase for those two operations", async function () {
+        const mocMultiCollateralGuardBalance = await ethersGetBalance(mocMultiCollateralGuard.target.toString());
+        expect(mocMultiCollateralGuardBalance).to.be.equal(tcMintExecCost * 2n * BASEFEE);
       });
       describe("AND an authorized user tries to receive the execution fee on a non payable contract", () => {
         let nonPayable: NonPayableMock;
         beforeEach(async () => {
           const factory = await ethers.getContractFactory("NonPayableMock");
-          nonPayable = await factory.deploy();
+          nonPayable = await factory.deploy({ gasPrice });
+          await mocMultiCollateralGuard.setCoinbaseExecFeeRecipient(nonPayable.target, { gasPrice });
         });
-        it("THEN tx fails because contract cannot receive the execution fee", async () => {
-          await expect(
-            mocFunctions.executeQueue({ from: executor, recipient: nonPayable.address }),
-          ).to.be.revertedWithCustomError(mocQueue, ERRORS.EXEC_FEE_PAYMENT_FAILED);
+        it("THEN CoinbaseExecFeePaymentFailed event is emitted because contract cannot receive the execution fee", async () => {
+          ({ tx: execTx } = await execQueueWithBaseFee());
+          await expect(execTx)
+            .to.emit(mocMultiCollateralGuard, "CoinbaseExecFeePaymentFailed")
+            .withArgs(tcMintExecCost * 2n * BASEFEE);
+          // execution fees remain in the mocMultiCollateralGuard
+          const mocMultiCollateralGuardBalance = await ethersGetBalance(mocMultiCollateralGuard.target.toString());
+          expect(mocMultiCollateralGuardBalance).to.be.equal(tcMintExecCost * 2n * BASEFEE);
         });
       });
       describe("AND queue is executed", function () {
         beforeEach(async function () {
-          executorBalanceBefore = await ethersGetBalance(deployer);
-          execTx = await mocFunctions.executeQueue({ from: executor });
+          executorBalanceBefore = await ethersGetBalance(executor);
+          execFeeRecipientBalanceBefore = await ethersGetBalance(coinbaseExecFeeRecipient);
+          ({ tx: execTx, fee: txFee } = await execQueueWithBaseFee());
         });
         it("THEN two operation executed event are emitted", async function () {
           await expect(execTx).to.emit(mocQueue, "OperationExecuted").withArgs(executor, operId);
-          await expect(execTx).to.emit(mocQueue, "OperationExecuted").withArgs(executor, operId.add(1));
+          await expect(execTx)
+            .to.emit(mocQueue, "OperationExecuted")
+            .withArgs(executor, operId + 1n);
         });
         it("THEN execution Fees are delivered", async function () {
-          const mocQueueBalance = await ethersGetBalance(mocQueue.address);
-          expect(mocQueueBalance).to.be.equal(0);
-          const executorBalanceAfter = await ethersGetBalance(deployer);
-          expect(executorBalanceAfter).to.be.equal(execFeeParams.tcMintExecFee.mul(2).add(executorBalanceBefore));
+          const mocMultiCollateralGuardBalance = await ethersGetBalance(mocMultiCollateralGuard.target.toString());
+          expect(mocMultiCollateralGuardBalance).to.be.equal(0);
+          const exeFeeRecipientBalanceAfter = await ethersGetBalance(coinbaseExecFeeRecipient);
+          const expectedBalance = execFeeRecipientBalanceBefore + tcMintExecCost * 2n * BASEFEE;
+          expect(exeFeeRecipientBalanceAfter).to.be.equal(expectedBalance);
+        });
+        it("THEN executor is charged with tx fee and does not receive execution fee", async function () {
+          const executorBalanceAfter = await ethersGetBalance(executor);
+          expect(executorBalanceAfter).to.be.equal(executorBalanceBefore - txFee);
         });
         it("THEN readyToExecute return false", async function () {
-          expect(await mocQueue.readyToExecute()).to.be.false;
+          expect(await mocMultiCollateralGuard.readyToExecute()).to.be.false;
         });
       });
-      describe("WHEN updateExecutionFees is invoked increasing the fee", () => {
-        let newTcMintExecFee: BigNumber;
+      describe("WHEN updateExecutionCosts is invoked increasing the fee", () => {
+        let newTcMintExecCost: bigint;
         beforeEach(async function () {
-          newTcMintExecFee = (await mocQueue.execFee(OperType.mintTC)).add(1000);
-          const execFeeParamsToUpdate = Object.assign({}, execFeeParams, { tcMintExecFee: newTcMintExecFee });
-          await mocQueue.updateExecutionFees(execFeeParamsToUpdate);
+          newTcMintExecCost = (await mocQueue.execCost(OperType.mintTC)) + 1000n;
+          const execCostParamsToUpdate = Object.assign({}, execCostParams, { tcMintExecCost: newTcMintExecCost });
+          await mocQueue.updateExecutionCosts(execCostParamsToUpdate, { gasPrice });
         });
         it("THEN exec fee gets updated", async function () {
-          const actualTcMintExecFee = await mocQueue.execFee(OperType.mintTC);
-          expect(newTcMintExecFee, "tcMintExecFee").to.be.equal(actualTcMintExecFee);
+          const actualTcMintExecCost = await mocQueue.execCost(OperType.mintTC);
+          expect(newTcMintExecCost, "tcMintExecCost").to.be.equal(actualTcMintExecCost);
         });
         describe("AND queue is executed", function () {
           beforeEach(async function () {
-            executorBalanceBefore = await ethersGetBalance(deployer);
-            await mocFunctions.executeQueue({ from: executor });
+            execFeeRecipientBalanceBefore = await ethersGetBalance(coinbaseExecFeeRecipient);
+            ({ fee: txFee } = await execQueueWithBaseFee());
           });
-          it("THEN old execution fees are delivered and mocQueue balance is 0", async function () {
-            const mocQueueBalance = await ethersGetBalance(mocQueue.address);
-            expect(mocQueueBalance).to.be.equal(0);
-            const executorBalanceAfter = await ethersGetBalance(deployer);
-            expect(executorBalanceAfter).to.be.equal(execFeeParams.tcMintExecFee.mul(2).add(executorBalanceBefore));
+          it("THEN old execution fees are delivered and mocMultiCollateralGuard balance is 0", async function () {
+            const mocMultiCollateralGuardBalance = await ethersGetBalance(mocMultiCollateralGuard.target.toString());
+            expect(mocMultiCollateralGuardBalance).to.be.equal(0);
+            const execFeeRecipientBalanceAfter = await ethersGetBalance(coinbaseExecFeeRecipient);
+            // prev balance + execFee * BASEFEE paid by two TcMint Operations
+            const expectedBalance = execFeeRecipientBalanceBefore + tcMintExecCost * 2n * BASEFEE;
+            expect(execFeeRecipientBalanceAfter).to.be.equal(expectedBalance);
           });
         });
-        describe("AND funds are sent to mocQueue to to cover the fees difference", () => {
+        describe("AND funds are sent to mocMultiCollateralGuard to to cover the fees difference", () => {
           beforeEach(async function () {
             const [deployer] = await ethers.getSigners();
             await deployer.sendTransaction({
-              to: mocQueue.address,
-              value: 2000,
+              to: mocMultiCollateralGuard.target.toString(),
+              value: 2000n * BASEFEE,
+              gasPrice,
             });
           });
           describe("AND queue is executed", function () {
             beforeEach(async function () {
-              executorBalanceBefore = await ethersGetBalance(deployer);
-              await mocFunctions.executeQueue({ from: executor });
+              execFeeRecipientBalanceBefore = await ethersGetBalance(coinbaseExecFeeRecipient);
+              ({ fee: txFee } = await execQueueWithBaseFee());
             });
-            it("THEN new execution fees are delivered and mocQueue balance is 0", async function () {
-              const mocQueueBalance = await ethersGetBalance(mocQueue.address);
-              expect(mocQueueBalance).to.be.equal(0);
-              const executorBalanceAfter = await ethersGetBalance(deployer);
-              expect(executorBalanceAfter).to.be.equal(newTcMintExecFee.mul(2).add(executorBalanceBefore));
+            it("THEN new execution fees are delivered and mocMultiCollateralGuard balance is 0", async function () {
+              const mocMultiCollateralGuardBalance = await ethersGetBalance(mocMultiCollateralGuard.target.toString());
+              expect(mocMultiCollateralGuardBalance).to.be.equal(0);
+              const execFeeRecipientBalanceAfter = await ethersGetBalance(coinbaseExecFeeRecipient);
+              // prev balance + execFee * BASEFEE paid by two TcMint Operations
+              const expectedBalance = execFeeRecipientBalanceBefore + newTcMintExecCost * 2n * BASEFEE;
+              expect(execFeeRecipientBalanceAfter).to.be.equal(expectedBalance);
             });
           });
         });
       });
-      describe("WHEN updateExecutionFees is invoked decreasing the fee", () => {
-        let newTcMintExecFee: BigNumber;
+      describe("WHEN updateExecutionCosts is invoked decreasing the fee", () => {
+        let newTcMintExecCost: bigint;
         beforeEach(async function () {
-          newTcMintExecFee = (await mocQueue.execFee(OperType.mintTC)).sub(1000);
-          const execFeeParamsToUpdate = Object.assign({}, execFeeParams, { tcMintExecFee: newTcMintExecFee });
-          await mocQueue.updateExecutionFees(execFeeParamsToUpdate);
+          newTcMintExecCost = tcMintExecCost - 1000n;
+          const execCostParamsToUpdate = Object.assign({}, execCostParams, { tcMintExecCost: newTcMintExecCost });
+          await mocQueue.updateExecutionCosts(execCostParamsToUpdate, { gasPrice });
         });
         it("THEN exec fee gets updated", async function () {
-          const actualTcMintExecFee = await mocQueue.execFee(OperType.mintTC);
-          expect(newTcMintExecFee, "tcMintExecFee").to.be.equal(actualTcMintExecFee);
+          const actualTcMintExecCost = await mocQueue.execCost(OperType.mintTC);
+          expect(newTcMintExecCost, "tcMintExecCost").to.be.equal(actualTcMintExecCost);
         });
         describe("AND queue is executed", function () {
           beforeEach(async function () {
-            executorBalanceBefore = await ethersGetBalance(deployer);
-            await mocFunctions.executeQueue({ from: executor });
+            execFeeRecipientBalanceBefore = await ethersGetBalance(coinbaseExecFeeRecipient);
+            ({ fee: txFee } = await execQueueWithBaseFee());
           });
-          it("THEN old execution fees are delivered and the difference remains in the mocQueue", async function () {
-            const mocQueueBalance = await ethersGetBalance(mocQueue.address);
-            expect(mocQueueBalance).to.be.equal(execFeeParams.tcMintExecFee.sub(newTcMintExecFee).mul(2));
-            const executorBalanceAfter = await ethersGetBalance(deployer);
-            expect(executorBalanceAfter).to.be.equal(newTcMintExecFee.mul(2).add(executorBalanceBefore));
+          it("THEN old execution fees are delivered and the difference remains in the mocMultiCollateralGuard", async function () {
+            const mocMultiCollateralGuardBalance = await ethersGetBalance(mocMultiCollateralGuard.target.toString());
+            expect(mocMultiCollateralGuardBalance).to.be.equal((tcMintExecCost - newTcMintExecCost) * 2n * BASEFEE);
+            const execFeeRecipientBalanceAfter = await ethersGetBalance(coinbaseExecFeeRecipient);
+            // prev balance + execFee * BASEFEE paid by two TcMint Operations
+            const expectedBalance = execFeeRecipientBalanceBefore + newTcMintExecCost * 2n * BASEFEE;
+            expect(execFeeRecipientBalanceAfter).to.be.equal(expectedBalance);
           });
         });
       });
@@ -242,8 +288,8 @@ describe("Feature: MocQueue with a MocCARC20 bucket", function () {
         await expect(queueTx).to.be.revertedWithCustomError(mocQueue, ERRORS.WRONG_EXEC_FEES);
       });
     });
-    describe("WHEN Alice tries to register an operation, sending more execution fees than expected", function () {
-      let queueTx: ContractTransaction;
+    describe("WHEN Alice tries to register an operation, sending far more execution fees than expected", function () {
+      let queueTx: ContractTransactionResponse;
       beforeEach(async function () {
         queueTx = mocFunctions.mintTC({ from: alice, qTC: 10, qACmax: 1, execute: false, netParams: { value: 5e10 } });
       });
@@ -252,70 +298,114 @@ describe("Feature: MocQueue with a MocCARC20 bucket", function () {
       });
     });
     describe("WHEN Bob registers an invalid operation, and Alice a valid afterwards", function () {
-      let execTx: ContractTransaction;
+      let execTx: ContractTransactionResponse;
+      // Alice base fee had a 10% increase
+      const newBasefee = BigInt(Number(BASEFEE) * 1.1);
       beforeEach(async function () {
-        executor = deployer;
-        executorBalanceBefore = await ethersGetBalance(executor);
+        execFeeRecipientBalanceBefore = await ethersGetBalance(coinbaseExecFeeRecipient);
         operId = await mocQueue.operIdCount();
-        await mocFunctions.mintTC({ from: bob, qTC: 10, qACmax: 1, execute: false });
-        await mocFunctions.mintTC({ from: alice, qTC: 10, qACmax: 100, execute: false });
+        const qTC = pEth(10);
+        let qACmax = pEth(1);
+        await setNextBlockBaseFeePerGas(BASEFEE);
+        let tx = await mocImpl.connect(bobSigner).mintTC(qTC, qACmax, bob, noVendor, netParams);
+        await tx.wait();
+        qACmax = pEth(100);
+        await setNextBlockBaseFeePerGas(newBasefee);
+        const newNetParams = { value: tcMintExecCost * newBasefee, gasPrice };
+        tx = await mocImpl.connect(aliceSigner).mintTC(qTC, qACmax, alice, noVendor, newNetParams);
+        await tx.wait();
       });
       describe("AND queue is executed", function () {
         beforeEach(async function () {
-          execTx = await mocFunctions.executeQueue({ from: executor });
+          ({ tx: execTx, fee: txFee } = await execQueueWithBaseFee(newBasefee));
         });
         it("THEN one OperationError event is emitted for Bob", async function () {
           await expect(execTx).to.emit(mocQueue, "OperationError");
         });
         it("THEN two operation executed event are emitted", async function () {
           await expect(execTx).to.emit(mocQueue, "OperationExecuted").withArgs(executor, operId);
-          await expect(execTx).to.emit(mocQueue, "OperationExecuted").withArgs(executor, operId.add(1));
+          await expect(execTx)
+            .to.emit(mocQueue, "OperationExecuted")
+            .withArgs(executor, operId + 1n);
         });
         it("THEN execution Fees are delivered the same", async function () {
-          const mocQueueBalance = await ethersGetBalance(mocQueue.address);
-          expect(mocQueueBalance).to.be.equal(0);
-          const executorBalanceAfter = await ethersGetBalance(deployer);
-          expect(executorBalanceAfter).to.be.equal(execFeeParams.tcMintExecFee.mul(2).add(executorBalanceBefore));
+          const mocMultiCollateralGuardBalance = await ethersGetBalance(mocMultiCollateralGuard.target.toString());
+          expect(mocMultiCollateralGuardBalance).to.be.equal(0);
+          const execFeeRecipientBalanceAfter = await ethersGetBalance(coinbaseExecFeeRecipient);
+          // prev balance + execFee * BASEFEE paid by two TcMint Operations
+          const expectedBalance = execFeeRecipientBalanceBefore + tcMintExecCost * (BASEFEE + newBasefee);
+          expect(execFeeRecipientBalanceAfter).to.be.equal(expectedBalance);
         });
       });
     });
     describe("WHEN if more than max batch size valid operations are queued", function () {
-      let execTx: ContractTransaction;
-      const maxSize = 10;
+      let execTx: ContractTransactionResponse;
+      const maxSize = 15n;
       beforeEach(async function () {
-        executor = deployer;
         operId = await mocQueue.operIdCount();
-        await Promise.all(
-          Array.from(Array(maxSize + 1).keys()).map(i =>
-            mocFunctions.mintTC({ from: i % 2 == 0 ? alice : bob, qTC: i, execute: false }),
-          ),
-        );
+        // queues maxSize + 1 mintTC operations
+        for (let i = 0; i < Number(maxSize) + 1; i++) {
+          await setNextBlockBaseFeePerGas(BASEFEE);
+          let signer = i % 2 == 0 ? aliceSigner : bobSigner;
+          await (
+            await mocImpl.connect(signer).mintTC(i, i * 100, i % 2 == 0 ? alice : bob, noVendor, netParams)
+          ).wait();
+        }
       });
       describe("AND queue is executed", function () {
         beforeEach(async function () {
-          execTx = await mocFunctions.executeQueue({ from: executor });
-          //const gasUsed = (await execTx.wait()).gasUsed.toNumber();
-          //console.log("GAS USED ON FULL QUEUE EXEC:", gasUsed);
+          ({ tx: execTx } = await execQueueWithBaseFee());
         });
         it("THEN only max batch size operations are executed", async function () {
           await expect(execTx)
             .to.emit(mocQueue, "OperationExecuted")
-            .withArgs(executor, operId.add(maxSize - 1));
-          expect(await mocQueue.firstOperId()).to.be.equal(operId.add(maxSize));
+            .withArgs(executor, operId + (maxSize - 1n));
+          expect(await mocQueue.firstOperId()).to.be.equal(operId + maxSize);
         });
-        describe("AND if queue is executed again", function () {
-          let receiverBalanceBefore: Balance;
+        describe("AND if queue is executed again after a basefee increase", function () {
+          const newBasefee = BigInt(Number(BASEFEE) * 1.2);
           beforeEach(async function () {
-            receiverBalanceBefore = await ethersGetBalance(alice);
-            execTx = await mocFunctions.executeQueue({ from: executor, recipient: alice });
+            executorBalanceBefore = await ethersGetBalance(executor);
+            execFeeRecipientBalanceBefore = await ethersGetBalance(coinbaseExecFeeRecipient);
+            ({ tx: execTx, fee: txFee } = await execQueueWithBaseFee(newBasefee));
           });
           it("THEN the remaining operations are executed", async function () {
-            await expect(execTx).to.emit(mocQueue, "OperationExecuted").withArgs(executor, operId.add(maxSize));
-            expect(await mocQueue.firstOperId()).to.be.equal(operId.add(maxSize + 1));
+            await expect(execTx)
+              .to.emit(mocQueue, "OperationExecuted")
+              .withArgs(executor, operId + maxSize);
+            expect(await mocQueue.firstOperId()).to.be.equal(operId + maxSize + 1n);
           });
-          it("THEN execution Fees are delivered to the receiver account", async function () {
-            const receiverBalanceAfter = await ethersGetBalance(alice);
-            expect(receiverBalanceAfter).to.be.equal(execFeeParams.tcMintExecFee.add(receiverBalanceBefore));
+          it("THEN accumulated execution Fees are delivered to the receiver account", async function () {
+            const execFeeRecipientBalanceAfter = await ethersGetBalance(coinbaseExecFeeRecipient);
+            const expectedBalance = execFeeRecipientBalanceBefore + tcMintExecCost * BASEFEE;
+            expect(execFeeRecipientBalanceAfter).to.be.equal(expectedBalance);
+          });
+          it("THEN executor is only charged with tx fee", async function () {
+            const executorBalanceAfter = await ethersGetBalance(executor);
+            expect(executorBalanceAfter).to.be.equal(executorBalanceBefore - txFee);
+          });
+        });
+        describe("AND if queue is executed again after a basefee decrease", function () {
+          const newBasefee = BigInt(Number(BASEFEE) * 0.7);
+          beforeEach(async function () {
+            execFeeRecipientBalanceBefore = await ethersGetBalance(coinbaseExecFeeRecipient);
+            ({ tx: execTx, fee: txFee } = await execQueueWithBaseFee(newBasefee));
+          });
+          it("THEN the remaining operations are executed", async function () {
+            await expect(execTx)
+              .to.emit(mocQueue, "OperationExecuted")
+              .withArgs(executor, operId + maxSize);
+            expect(await mocQueue.firstOperId()).to.be.equal(operId + maxSize + 1n);
+          });
+          it("THEN less than accumulated execution Fees are delivered to the receiver account", async function () {
+            const execFeeRecipientBalanceAfter = await ethersGetBalance(coinbaseExecFeeRecipient);
+            const expectedBalance = execFeeRecipientBalanceBefore + tcMintExecCost * newBasefee;
+            expect(execFeeRecipientBalanceAfter).to.be.equal(expectedBalance);
+          });
+          it("THEN the base fee difference remain in the MC contract", async function () {
+            const mcBalanceAfter = await ethersGetBalance(mocMultiCollateralGuard.target.toString());
+            const expectedMcBalance = tcMintExecCost * (BASEFEE - newBasefee);
+            expect(mcBalanceAfter).to.be.equal(expectedMcBalance);
           });
         });
       });

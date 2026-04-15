@@ -1,70 +1,83 @@
 // @ts-nocheck
 import hre, { ethers } from "hardhat";
-import { BigNumber } from "ethers";
 import { getNetworkDeployParams, noVendor } from "../../scripts/utils";
-import { ethersGetBalance, pEth } from "./utils";
-import { mocFunctionsCommons } from "./mocFunctionsCommons";
+import { MoCFunctions, ethersGetBalance, pEth } from "./utils";
+import { mocFunctionsCommons, toACmax } from "./mocFunctionsCommons";
 import { assertPrec } from "./assertHelper";
 
 const gasPrice = 0;
 
 const mintTC =
-  (mocImpl, tcMintExecFee) =>
-  async ({ from, to, qTC, qACmax = qTC * 10, vendor = noVendor, applyPrecision = true, execFee = tcMintExecFee }) => {
+  (mocImpl, tcMintExecCost: bigint) =>
+  async ({
+    from,
+    to,
+    qTC,
+    qACmax = toACmax(qTC),
+    vendor = noVendor,
+    applyPrecision = true,
+    execFee = tcMintExecCost,
+    netParams = {},
+  }) => {
     const signer = await ethers.getSigner(from);
     if (applyPrecision) {
       qTC = pEth(qTC);
-      qACmax = pEth(qACmax).add(execFee);
+      qACmax = pEth(qACmax.toString()) + execFee;
     } else qACmax += execFee;
-    return mocImpl.connect(signer).mintTC(qTC, to || from, vendor, { value: qACmax, gasPrice });
+    netParams = { ...{ gasPrice }, ...netParams, ...{ value: qACmax } };
+    return mocImpl.connect(signer).mintTC(qTC, to || from, vendor, netParams);
   };
 
 const mintTP =
-  (mocImpl, mocPeggedTokens, tpMintExecFee) =>
+  (mocImpl, mocPeggedTokens, tpMintExecCost: bigint) =>
   async ({
     i = 0,
     tp,
     from,
     to,
     qTP,
-    qACmax = qTP * 10,
+    qACmax = toACmax(qTP),
     vendor = noVendor,
     applyPrecision = true,
-    execFee = tpMintExecFee,
+    execFee = tpMintExecCost,
+    netParams = {},
   }) => {
     const signer = await ethers.getSigner(from);
     if (applyPrecision) {
       qTP = pEth(qTP);
-      qACmax = pEth(qACmax).add(execFee);
+      qACmax = pEth(qACmax.toString()) + execFee;
     } else qACmax += execFee;
-    tp = tp || mocPeggedTokens[i].address;
-    return mocImpl.connect(signer).mintTP(tp, qTP, to || from, vendor, { value: qACmax, gasPrice });
+    tp = tp || mocPeggedTokens[i].target.toString();
+    netParams = { ...{ gasPrice }, ...netParams, ...{ value: qACmax } };
+    return mocImpl.connect(signer).mintTP(tp, qTP, to || from, vendor, netParams);
   };
 
 const mintTCandTP =
-  (mocImpl, mocPeggedTokens, mintTCandTPExecFee) =>
+  (mocImpl, mocPeggedTokens, mintTCandTPExecCost: bigint) =>
   async ({
     i = 0,
     tp,
     from,
     to,
     qTP,
-    qACmax = qTP * 10,
+    qACmax = toACmax(qTP),
     vendor = noVendor,
     applyPrecision = true,
-    execFee = mintTCandTPExecFee,
+    execFee = mintTCandTPExecCost,
+    netParams = {},
   }) => {
     const signer = await ethers.getSigner(from);
     if (applyPrecision) {
       qTP = pEth(qTP);
-      qACmax = pEth(qACmax).add(execFee);
+      qACmax = pEth(qACmax.toString()) + execFee;
     } else qACmax += execFee;
-    tp = tp || mocPeggedTokens[i].address;
-    return mocImpl.connect(signer).mintTCandTP(tp, qTP, to || from, vendor, { value: qACmax, gasPrice });
+    tp = tp || mocPeggedTokens[i].target.toString();
+    netParams = { ...{ gasPrice }, ...netParams, ...{ value: qACmax } };
+    return mocImpl.connect(signer).mintTCandTP(tp, qTP, to || from, vendor, netParams);
   };
 
 const swapTPforTP =
-  (mocImpl, mocPeggedTokens, swapTPforTPExecFee) =>
+  (mocImpl, mocPeggedTokens, swapTPforTPExecCost: bigint) =>
   async ({
     iFrom = 0,
     iTo = 1,
@@ -74,27 +87,29 @@ const swapTPforTP =
     to,
     qTP,
     qTPmin = 0,
-    qACmax = qTP * 10,
+    qACmax = toACmax(qTP),
     vendor = noVendor,
     applyPrecision = true,
-    execFee = swapTPforTPExecFee,
+    execFee = swapTPforTPExecCost,
+    netParams = {},
   }) => {
     const signer = await ethers.getSigner(from);
     if (applyPrecision) {
       qTP = pEth(qTP);
       qTPmin = pEth(qTPmin);
-      qACmax = pEth(qACmax).add(execFee);
+      qACmax = pEth(qACmax.toString()) + execFee;
     } else qACmax += execFee;
     tpFrom = tpFrom || mocPeggedTokens[iFrom];
     tpTo = tpTo || mocPeggedTokens[iTo];
-    await tpFrom.connect(signer).increaseAllowance(mocImpl.address, qTP);
+    await tpFrom.connect(signer).increaseAllowance(mocImpl.target.toString(), qTP);
+    netParams = { ...{ gasPrice }, ...netParams, ...{ value: qACmax } };
     return mocImpl
       .connect(signer)
-      .swapTPforTP(tpFrom.address, tpTo.address, qTP, qTPmin, to || from, vendor, { value: qACmax, gasPrice });
+      .swapTPforTP(tpFrom.target.toString(), tpTo.target.toString(), qTP, qTPmin, to || from, vendor, netParams);
   };
 
 const swapTPforTC =
-  (mocImpl, mocPeggedTokens, swapTPforTCExecFee) =>
+  (mocImpl, mocPeggedTokens, swapTPforTCExecCost: bigint) =>
   async ({
     i = 0,
     tp,
@@ -102,26 +117,26 @@ const swapTPforTC =
     to,
     qTP,
     qTCmin = 0,
-    qACmax = qTP * 10,
+    qACmax = toACmax(qTP),
     vendor = noVendor,
     applyPrecision = true,
-    execFee = swapTPforTCExecFee,
+    execFee = swapTPforTCExecCost,
+    netParams = {},
   }) => {
     const signer = await ethers.getSigner(from);
     if (applyPrecision) {
       qTP = pEth(qTP);
       qTCmin = pEth(qTCmin);
-      qACmax = pEth(qACmax).add(execFee);
+      qACmax = pEth(qACmax.toString()) + execFee;
     } else qACmax += execFee;
     tp = tp || mocPeggedTokens[i];
-    await tp.connect(signer).increaseAllowance(mocImpl.address, qTP);
-    return mocImpl
-      .connect(signer)
-      .swapTPforTC(tp.address, qTP, qTCmin, to || from, vendor, { value: qACmax, gasPrice });
+    await tp.connect(signer).increaseAllowance(mocImpl.target.toString(), qTP);
+    netParams = { ...{ gasPrice }, ...netParams, ...{ value: qACmax } };
+    return mocImpl.connect(signer).swapTPforTC(tp.target.toString(), qTP, qTCmin, to || from, vendor, netParams);
   };
 
 const swapTCforTP =
-  (mocImpl, mocCollateralToken, mocPeggedTokens, swapTCforTPExecFee) =>
+  (mocImpl, mocCollateralToken, mocPeggedTokens, swapTCforTPExecCost: bigint) =>
   async ({
     i = 0,
     tp,
@@ -129,43 +144,45 @@ const swapTCforTP =
     to,
     qTC,
     qTPmin = 0,
-    qACmax = qTC * 10,
+    qACmax = toACmax(qTC),
     vendor = noVendor,
     applyPrecision = true,
-    execFee = swapTCforTPExecFee,
+    execFee = swapTCforTPExecCost,
+    netParams = {},
   }) => {
     const signer = await ethers.getSigner(from);
     if (applyPrecision) {
       qTC = pEth(qTC);
       qTPmin = pEth(qTPmin);
-      qACmax = pEth(qACmax).add(execFee);
+      qACmax = pEth(qACmax.toString()) + execFee;
     } else qACmax += execFee;
-    tp = tp || mocPeggedTokens[i].address;
-    await mocCollateralToken.connect(signer).increaseAllowance(mocImpl.address, qTC);
-    return mocImpl.connect(signer).swapTCforTP(tp, qTC, qTPmin, to || from, vendor, { value: qACmax, gasPrice });
+    tp = tp || mocPeggedTokens[i].target.toString();
+    await mocCollateralToken.connect(signer).increaseAllowance(mocImpl.target.toString(), qTC);
+    netParams = { ...{ gasPrice }, ...netParams, ...{ value: qACmax } };
+    return mocImpl.connect(signer).swapTCforTP(tp, qTC, qTPmin, to || from, vendor, netParams);
   };
 
 const assertACResult =
   () =>
   execFee =>
   (...args) => {
-    if (!BigNumber.isBigNumber(args[0])) {
+    if (typeof args[0] === "number" || typeof args[0] === "string") {
       args[0] = pEth(args[0]);
     }
-    return assertPrec(args[0].add(execFee), ...args.slice(1));
+    return assertPrec(args[0] + execFee, ...args.slice(1));
   };
 
 export const mocFunctionsCoinbase = async ({
   mocImpl,
-  mocQueue,
+  mocMultiCollateralGuard,
   mocCollateralToken,
   mocPeggedTokens,
   priceProviders,
-}) => {
-  const { execFeeParams: execFee } = getNetworkDeployParams(hre).queueParams;
+}): Promise<MoCFunctions> => {
+  const { execCostParams: execFee } = getNetworkDeployParams(hre).queueParams;
   const commonFncs = await mocFunctionsCommons({
     mocImpl,
-    mocQueue,
+    mocMultiCollateralGuard,
     mocCollateralToken,
     mocPeggedTokens,
     priceProviders,
@@ -173,23 +190,23 @@ export const mocFunctionsCoinbase = async ({
   });
   const execWrap = commonFncs.execWrap;
   return {
-    mintTC: execWrap(execFee.tcMintExecFee, mintTC(mocImpl, execFee.tcMintExecFee)),
-    mintTP: execWrap(execFee.tpMintExecFee, mintTP(mocImpl, mocPeggedTokens, execFee.tpMintExecFee)),
+    mintTC: execWrap(execFee.tcMintExecCost, mintTC(mocImpl, execFee.tcMintExecCost)),
+    mintTP: execWrap(execFee.tpMintExecCost, mintTP(mocImpl, mocPeggedTokens, execFee.tpMintExecCost)),
     mintTCandTP: execWrap(
-      execFee.mintTCandTPExecFee,
-      mintTCandTP(mocImpl, mocPeggedTokens, execFee.mintTCandTPExecFee),
+      execFee.mintTCandTPExecCost,
+      mintTCandTP(mocImpl, mocPeggedTokens, execFee.mintTCandTPExecCost),
     ),
     swapTPforTP: execWrap(
-      execFee.swapTPforTPExecFee,
-      swapTPforTP(mocImpl, mocPeggedTokens, execFee.swapTPforTPExecFee),
+      execFee.swapTPforTPExecCost,
+      swapTPforTP(mocImpl, mocPeggedTokens, execFee.swapTPforTPExecCost),
     ),
     swapTPforTC: execWrap(
-      execFee.swapTPforTCExecFee,
-      swapTPforTC(mocImpl, mocPeggedTokens, execFee.swapTPforTCExecFee),
+      execFee.swapTPforTCExecCost,
+      swapTPforTC(mocImpl, mocPeggedTokens, execFee.swapTPforTCExecCost),
     ),
     swapTCforTP: execWrap(
-      execFee.swapTCforTPExecFee,
-      swapTCforTP(mocImpl, mocCollateralToken, mocPeggedTokens, execFee.swapTCforTPExecFee),
+      execFee.swapTCforTPExecCost,
+      swapTCforTP(mocImpl, mocCollateralToken, mocPeggedTokens, execFee.swapTCforTPExecCost),
     ),
     assetBalanceOf: ethersGetBalance,
     acBalanceOf: ethersGetBalance,
