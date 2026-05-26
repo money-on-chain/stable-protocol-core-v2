@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: UNLICENSED
-pragma solidity 0.8.20;
+/* solhint-disable max-states-count */
+pragma solidity 0.8.24;
 
-import { MocTC, IMocRC20 } from "../tokens/MocTC.sol";
+import { IMocRC20 } from "../interfaces/IMocRC20.sol";
 import { IPriceProvider } from "../interfaces/IPriceProvider.sol";
 import { IDataProvider } from "../interfaces/IDataProvider.sol";
 import { MocUpgradable } from "../governance/MocUpgradable.sol";
+import { IMocQueue } from "../interfaces/IMocQueue.sol";
+import { IMocMultiCollateralGuard } from "../interfaces/IMocMultiCollateralGuard.sol";
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 /**
@@ -13,15 +16,12 @@ import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
  * @dev Abstracts all rw operations on the main bucket and expose all calculations relative to its state.
  */
 abstract contract MocBaseBucket is MocUpgradable {
-    // ------- Events -------
-
-    event ContractLiquidated();
-
     // ------- Custom Errors -------
     error MissingProviderPrice(address priceProviderAddress_);
     error Liquidated();
     error LowCoverage(uint256 cglb_, uint256 covThrld_);
     error RecipientMustBeSender();
+    error OnlyMultiCollateralGuard();
 
     // ------- Structs -------
     struct PegContainerItem {
@@ -55,51 +55,56 @@ abstract contract MocBaseBucket is MocUpgradable {
         uint256 protThrld;
         // liquidation coverage threshold [PREC]
         uint256 liqThrld;
-        // pct retain on fees to be re-injected as Collateral, while paying fees with AC [PREC]
-        uint256 feeRetainer;
-        // additional fee pct applied on mint Collateral Tokens operations [PREC]
-        uint256 tcMintFee;
-        // additional fee pct applied on redeem Collateral Tokens operations [PREC]
-        uint256 tcRedeemFee;
-        // additional fee pct applied on swap a Pegged Token for another Pegged Token [PREC]
-        uint256 swapTPforTPFee;
-        // additional fee pct applied on swap a Pegged Token for Collateral Token [PREC]
-        uint256 swapTPforTCFee;
-        // additional fee pct applied on swap Collateral Token for a Pegged Token [PREC]
-        uint256 swapTCforTPFee;
-        // additional fee pct applied on redeem Collateral Token and Pegged Token in one operations [PREC]
-        uint256 redeemTCandTPFee;
-        // additional fee pct applied on mint Collateral Token and Pegged Token in one operation [PREC]
-        uint256 mintTCandTPFee;
-        // pct applied on the top of the operation`s fee when using Fee Token as fee payment method [PREC]
-        // e.g. if tcMintFee = 1%, feeTokenPct = 50% => qFeeToken = 0.5%
-        uint256 feeTokenPct;
+        // operations fees values for each operation type
+        OperationsFeeParams operationsFeeParams;
         // pct of the gain because Pegged Tokens devaluation that is transferred
         // in Collateral Asset to Moc Fee Flow during the settlement [PREC]
         uint256 successFee;
         // pct of the gain because Pegged Tokens devaluation that is returned
         // in Pegged Tokens to appreciation beneficiary during the settlement [PREC]
         uint256 appreciationFactor;
-        // number of blocks between settlements
-        uint256 bes;
+        // time between settlements
+        uint256 settlementTimeSpan;
         // TC interest collector address
         address tcInterestCollectorAddress;
         // pct interest charged to TC holders on the total collateral in the protocol [PREC]
         uint256 tcInterestRate;
-        // amount of blocks to wait for next TC interest payment
-        uint256 tcInterestPaymentBlockSpan;
+        // amount of seconds to wait for next TC interest payment
+        uint256 tcInterestPaymentTimeSpan;
         // max absolute operation provider address:
-        //  absolute maximum transaction allowed for a certain number of blocks
+        //  absolute maximum transaction allowed for a certain number of time
         //  if absoluteAccumulator is above the value provided the operation will be rejected
         address maxAbsoluteOpProviderAddress;
         // max operation difference provider address:
-        //  differential maximum transaction allowed for a certain number of blocks
+        //  differential maximum transaction allowed for a certain number of time
         //  if operationalDifference is above the value provided the operation will be rejected
         address maxOpDiffProviderAddress;
-        // number of blocks that have to elapse for the linear decay factor to be 0
-        uint256 decayBlockSpan;
+        // number of seconds that have to elapse for the linear decay factor to be 0
+        uint256 decayTimeSpan;
         // flag to allow users operate using another address as the recipient of the tokens
         bool allowDifferentRecipient;
+    }
+
+    struct OperationsFeeParams {
+        // additional fee pct applied on Collateral Tokens mint [PREC]
+        uint256 tcMintFee; // 0% = 0; 1% = 10 ** 16; 100% = 10 ** 18
+        // additional fee pct applied on Collateral Tokens redeem [PREC]
+        uint256 tcRedeemFee; // 0% = 0; 1% = 10 ** 16; 100% = 10 ** 18
+        // additional fee pct applied on swap a Pegged Token for another Pegged Token [PREC]
+        uint256 swapTPforTPFee; // 0% = 0; 1% = 10 ** 16; 100% = 10 ** 18
+        // additional fee pct applied on swap a Pegged Token for Collateral Token [PREC]
+        uint256 swapTPforTCFee; // 0% = 0; 1% = 10 ** 16; 100% = 10 ** 18
+        // additional fee pct applied on swap Collateral Token for a Pegged Token [PREC]
+        uint256 swapTCforTPFee; // 0% = 0; 1% = 10 ** 16; 100% = 10 ** 18
+        // additional fee pct applied on redeem Collateral Token and Pegged Token in one operations [PREC]
+        uint256 redeemTCandTPFee; // 0% = 0; 1% = 10 ** 16; 100% = 10 ** 18
+        // additional fee pct applied on mint Collateral Token and Pegged Token in one operation [PREC]
+        uint256 mintTCandTPFee; // 0% = 0; 1% = 10 ** 16; 100% = 10 ** 18
+        // pct retain on fees to be re-injected as Collateral, while paying fees with AC [PREC]
+        uint256 feeRetainer;
+        // pct applied on the top of the operation`s fee when using Fee Token as fee payment method [PREC]
+        // e.g. if tcMintFee = 1%, feeTokenPct = 50% => qFeeToken = 0.5%
+        uint256 feeTokenPct;
     }
 
     // ------- Storage -------
@@ -117,7 +122,7 @@ abstract contract MocBaseBucket is MocUpgradable {
     uint256 internal nACioucb;
 
     // Collateral Token
-    MocTC public tcToken;
+    IMocRC20 public tcToken;
     // Collateral Token in the Collateral Bag
     uint256 public nTCcb;
 
@@ -181,14 +186,14 @@ abstract contract MocBaseBucket is MocUpgradable {
     // Irreversible state, peg lost, contract is terminated and all funds can be withdrawn
     bool public liquidated;
     // flag to allow users operate using another address as the recipient of the tokens
-    bool public allowDifferentRecipient;
+    bool internal _allowDifferentRecipient;
 
     // ------- Storage Settlement -------
 
-    // number of blocks between settlements
-    uint256 public bes;
-    // next settlement block
-    uint256 public bns;
+    // time between settlements
+    uint256 public settlementTimeSpan;
+    // next settlement time
+    uint256 public nextSettlementTime;
 
     // ------- Storage Queue -------
 
@@ -208,21 +213,21 @@ abstract contract MocBaseBucket is MocUpgradable {
     // ------- Storage Flux Capacitor -------
 
     // max absolute operation provider:
-    //  absolute maximum transaction allowed for a certain number of blocks
+    //  absolute maximum transaction volume allowed for a certain number of time
     //  if absoluteAccumulator is above the value provided the operation will be rejected
     IDataProvider public maxAbsoluteOpProvider;
     // max operation difference provider:
-    //  differential maximum transaction allowed for a certain number of blocks
+    //  differential maximum transaction volume allowed for a certain number of time
     //  if operationalDifference is above the value provided the operation will be rejected
     IDataProvider public maxOpDiffProvider;
-    // number of blocks that have to elapse for the linear decay factor to be 0
-    uint256 public decayBlockSpan;
+    // number of seconds that have to elapse for the linear decay factor to be 0
+    uint256 public decayTimeSpan;
     // accumulator increased by minting and redeeming TP operations
     uint256 public absoluteAccumulator;
     // accumulator increased by minting and decreased by redeeming TP operations
     int256 public differentialAccumulator;
-    // last block number where an operation was submitted
-    uint256 public lastOperationBlockNumber;
+    // last time an operation was submitted
+    uint256 public lastOperationTimeStamp;
 
     // ------- Storage TC Holders Interest Payment -------
 
@@ -230,9 +235,9 @@ abstract contract MocBaseBucket is MocUpgradable {
     address public tcInterestCollectorAddress;
     // pct interest charged to TC holders on the total collateral in the protocol [PREC]
     uint256 public tcInterestRate;
-    // amount of blocks to wait for next TC interest payment
-    uint256 public tcInterestPaymentBlockSpan;
-    // next TC interest payment block number
+    // amount of seconds to wait for next TC interest payment
+    uint256 public tcInterestPaymentTimeSpan;
+    // next TC interest payment time
     uint256 public nextTCInterestPayment;
 
     // ------- Modifiers -------
@@ -245,6 +250,12 @@ abstract contract MocBaseBucket is MocUpgradable {
     /// @notice functions with this modifier reverts if recipient is another address and is not allowed
     modifier checkRecipient(address sender_, address recipient_) {
         _checkRecipient(sender_, recipient_);
+        _;
+    }
+
+    /// @notice functions with this modifier can only be called by the MultiCollateralGuard contract
+    modifier onlyMultiCollateralGuard() {
+        if (msg.sender != address(_getMocMultiCollateralGuard())) revert OnlyMultiCollateralGuard();
         _;
     }
 
@@ -274,63 +285,52 @@ abstract contract MocBaseBucket is MocUpgradable {
      *          in Collateral Asset to Moc Fee Flow during the settlement [PREC]
      *        appreciationFactor pct of the gain because Pegged Tokens devaluation that is returned
      *          in Pegged Tokens to appreciation beneficiary during the settlement [PREC]
-     *        bes number of blocks between settlements
+     *        settlementTimeSpan time between settlements
      *        tcInterestCollectorAddress TC interest collector address
      *        tcInterestRate pct interest charged to TC holders on the total collateral in the protocol [PREC]
-     *        tcInterestPaymentBlockSpan amount of blocks to wait for next TC interest payment
+     *        tcInterestPaymentTimeSpan amount of seconds to wait for next TC interest payment
      *        maxAbsoluteOpProviderAddress max absolute operation provider address
      *        maxOpDiffProviderAddress max operation difference provider address
-     *        decayBlockSpan number of blocks that have to elapse for the linear decay factor to be 0
+     *        decayTimeSpan number of seconds that have to elapse for the linear decay factor to be 0
      *        allowDifferentRecipient flag to allow users operate using another address as the recipient of the tokens
      */
     function __MocBaseBucket_init_unchained(
         InitializeBaseBucketParams calldata initializeBaseBucketParams_
     ) internal onlyInitializing {
-        if (initializeBaseBucketParams_.protThrld <= ONE) revert InvalidValue();
-        _checkLessThanOne(initializeBaseBucketParams_.feeRetainer);
-        _checkLessThanOne(initializeBaseBucketParams_.tcMintFee);
-        _checkLessThanOne(initializeBaseBucketParams_.tcRedeemFee);
-        _checkLessThanOne(initializeBaseBucketParams_.swapTPforTPFee);
-        _checkLessThanOne(initializeBaseBucketParams_.swapTPforTCFee);
-        _checkLessThanOne(initializeBaseBucketParams_.swapTCforTPFee);
-        _checkLessThanOne(initializeBaseBucketParams_.redeemTCandTPFee);
-        _checkLessThanOne(initializeBaseBucketParams_.mintTCandTPFee);
-        _checkLessThanOne(initializeBaseBucketParams_.feeTokenPct);
-        _checkLessThanOne(initializeBaseBucketParams_.successFee + initializeBaseBucketParams_.appreciationFactor);
         mocQueue = initializeBaseBucketParams_.mocQueueAddress;
         feeToken = IERC20(initializeBaseBucketParams_.feeTokenAddress);
         feeTokenPriceProvider = IPriceProvider(initializeBaseBucketParams_.feeTokenPriceProviderAddress);
-        tcToken = MocTC(initializeBaseBucketParams_.tcTokenAddress);
+        tcToken = IMocRC20(initializeBaseBucketParams_.tcTokenAddress);
         mocFeeFlowAddress = initializeBaseBucketParams_.mocFeeFlowAddress;
         mocAppreciationBeneficiaryAddress = initializeBaseBucketParams_.mocAppreciationBeneficiaryAddress;
         protThrld = initializeBaseBucketParams_.protThrld;
         liqThrld = initializeBaseBucketParams_.liqThrld;
-        feeRetainer = initializeBaseBucketParams_.feeRetainer;
-        tcMintFee = initializeBaseBucketParams_.tcMintFee;
-        tcRedeemFee = initializeBaseBucketParams_.tcRedeemFee;
-        swapTPforTPFee = initializeBaseBucketParams_.swapTPforTPFee;
-        swapTPforTCFee = initializeBaseBucketParams_.swapTPforTCFee;
-        swapTCforTPFee = initializeBaseBucketParams_.swapTCforTPFee;
-        redeemTCandTPFee = initializeBaseBucketParams_.redeemTCandTPFee;
-        mintTCandTPFee = initializeBaseBucketParams_.mintTCandTPFee;
-        feeTokenPct = initializeBaseBucketParams_.feeTokenPct;
+        tcMintFee = initializeBaseBucketParams_.operationsFeeParams.tcMintFee;
+        tcRedeemFee = initializeBaseBucketParams_.operationsFeeParams.tcRedeemFee;
+        swapTPforTPFee = initializeBaseBucketParams_.operationsFeeParams.swapTPforTPFee;
+        swapTPforTCFee = initializeBaseBucketParams_.operationsFeeParams.swapTPforTCFee;
+        swapTCforTPFee = initializeBaseBucketParams_.operationsFeeParams.swapTCforTPFee;
+        redeemTCandTPFee = initializeBaseBucketParams_.operationsFeeParams.redeemTCandTPFee;
+        mintTCandTPFee = initializeBaseBucketParams_.operationsFeeParams.mintTCandTPFee;
+        feeRetainer = initializeBaseBucketParams_.operationsFeeParams.feeRetainer;
+        feeTokenPct = initializeBaseBucketParams_.operationsFeeParams.feeTokenPct;
         successFee = initializeBaseBucketParams_.successFee;
         appreciationFactor = initializeBaseBucketParams_.appreciationFactor;
-        bes = initializeBaseBucketParams_.bes;
+        settlementTimeSpan = initializeBaseBucketParams_.settlementTimeSpan;
         tcInterestCollectorAddress = initializeBaseBucketParams_.tcInterestCollectorAddress;
         tcInterestRate = initializeBaseBucketParams_.tcInterestRate;
-        tcInterestPaymentBlockSpan = initializeBaseBucketParams_.tcInterestPaymentBlockSpan;
+        tcInterestPaymentTimeSpan = initializeBaseBucketParams_.tcInterestPaymentTimeSpan;
         maxAbsoluteOpProvider = IDataProvider(initializeBaseBucketParams_.maxAbsoluteOpProviderAddress);
         maxOpDiffProvider = IDataProvider(initializeBaseBucketParams_.maxOpDiffProviderAddress);
-        decayBlockSpan = initializeBaseBucketParams_.decayBlockSpan;
-        lastOperationBlockNumber = block.number;
+        decayTimeSpan = initializeBaseBucketParams_.decayTimeSpan;
+        lastOperationTimeStamp = block.timestamp;
         unchecked {
-            bns = block.number + initializeBaseBucketParams_.bes;
-            nextTCInterestPayment = block.number + initializeBaseBucketParams_.tcInterestPaymentBlockSpan;
+            nextSettlementTime = block.timestamp + initializeBaseBucketParams_.settlementTimeSpan;
+            nextTCInterestPayment = block.timestamp + initializeBaseBucketParams_.tcInterestPaymentTimeSpan;
         }
         liquidated = false;
         liqEnabled = false;
-        allowDifferentRecipient = initializeBaseBucketParams_.allowDifferentRecipient;
+        _allowDifferentRecipient = initializeBaseBucketParams_.allowDifferentRecipient;
     }
 
     // ------- Internal Functions -------
@@ -346,7 +346,7 @@ abstract contract MocBaseBucket is MocUpgradable {
      * reverts if recipient is another address and is not allowed
      */
     function _checkRecipient(address sender_, address recipient_) internal view {
-        if (!allowDifferentRecipient && sender_ != recipient_) revert RecipientMustBeSender();
+        if (!_allowDifferentRecipient && sender_ != recipient_) revert RecipientMustBeSender();
     }
 
     /**
@@ -410,8 +410,7 @@ abstract contract MocBaseBucket is MocUpgradable {
         // add qTP and qAC to the Bucket
         _depositTP(i_, qTP_, qAC_);
         // mint qTP to the recipient
-        // slither-disable-next-line unused-return
-        tpTokens[i_].mint(recipient_, qTP_);
+        _mintToken(tpTokens[i_], recipient_, qTP_);
     }
 
     /**
@@ -423,9 +422,8 @@ abstract contract MocBaseBucket is MocUpgradable {
     function _withdrawAndBurnTP(uint256 i_, uint256 qTP_, uint256 qAC_) internal {
         // sub qTP and qAC from the Bucket
         _withdrawTP(i_, qTP_, qAC_);
-        // burn the qTp previously locked from the user
-        // slither-disable-next-line unused-return
-        tpTokens[i_].burn(address(this), qTP_);
+        // burn the qTP previously locked from the user
+        _burnToken(tpTokens[i_], qTP_);
     }
 
     /**
@@ -438,8 +436,7 @@ abstract contract MocBaseBucket is MocUpgradable {
         // add qTC to the Bucket
         _depositTC(qTC_, qAC_);
         // mint qTC to the recipient
-        // slither-disable-next-line unused-return
-        tcToken.mint(recipient_, qTC_);
+        _mintToken(tcToken, recipient_, qTC_);
     }
 
     /**
@@ -451,7 +448,35 @@ abstract contract MocBaseBucket is MocUpgradable {
         // sub qTC and qAC from the Bucket
         _withdrawTC(qTC_, qAC_);
         // burn the qTC previously locked from the user
-        tcToken.burn(address(this), qTC_);
+        _burnToken(tcToken, qTC_);
+    }
+
+    /**
+     * @notice mint tokens
+     * @param token_ IMocRC20 token to mint
+     * @param recipient_ address who receives the tokens
+     * @param amount_ amount of tokens to mint
+     */
+    function _mintToken(IMocRC20 token_, address recipient_, uint256 amount_) internal {
+        // slither-disable-next-line unused-return
+        token_.mint(recipient_, amount_);
+    }
+
+    /**
+     * @notice burn tokens
+     * @param token_ IMocRC20 token to burn
+     * @param amount_ amount of tokens to burn
+     */
+    function _burnToken(IMocRC20 token_, uint256 amount_) internal {
+        // slither-disable-next-line unused-return
+        token_.burn(address(this), amount_);
+    }
+
+    /**
+     * @notice gets MocMultiCollateralGuard contract
+     */
+    function _getMocMultiCollateralGuard() internal view returns (IMocMultiCollateralGuard) {
+        return IMocMultiCollateralGuard(IMocQueue(mocQueue).mocMultiCollateralGuard());
     }
 
     /**
@@ -512,33 +537,6 @@ abstract contract MocBaseBucket is MocUpgradable {
     }
 
     /**
-     * @notice get amount of Pegged Token available to mint
-     * @param ctargemaCA_ target coverage adjusted by the moving average of the value of the Collateral Asset
-     * @param ctargemaTP_ target coverage adjusted by the moving average of the value of a Pegged Token
-     * @param pACtp_ Collateral Asset price in amount of Pegged Token [PREC]
-     * @param lckAC_ amount of Collateral Asset locked by Pegged Token [N]
-     * @param nACgain_ amount of collateral asset to be distributed during settlement [N]
-     * @return tpAvailableToMint [N]
-     */
-    function _getTPAvailableToMint(
-        uint256 ctargemaCA_,
-        uint256 ctargemaTP_,
-        uint256 pACtp_,
-        uint256 lckAC_,
-        uint256 nACgain_
-    ) internal view virtual returns (uint256 tpAvailableToMint) {
-        int256 tpAvailableToMintSigned = _getTPAvailableToMintSigned(
-            ctargemaCA_,
-            ctargemaTP_,
-            pACtp_,
-            lckAC_,
-            nACgain_
-        );
-        if (tpAvailableToMintSigned < 0) return 0;
-        return uint256(tpAvailableToMintSigned);
-    }
-
-    /**
      * @notice evaluates whether or not the coverage is over the cThrld_, reverts if below
      * @param cThrld_ coverage threshold to check for [PREC]
      * @param pACtps_ array of all AC prices for each TP, with [PREC]
@@ -556,31 +554,21 @@ abstract contract MocBaseBucket is MocUpgradable {
     }
 
     /**
-     * @dev Calculates price at liquidation event as a relation between Pegs total supply
-     * and the amount of Asset Collateral available to distribute
+     * @notice evaluates whether or not the coverage is over the cThrld_, reverts if below
+     * @param cThrld_ coverage threshold to check for [PREC]
      */
-    function settleLiquidationPrices() internal {
-        // Total amount of AC available to be redeemed
-        uint256 totalACAvailable = nACcb;
-        // slither-disable-next-line incorrect-equality
-        if (totalACAvailable == 0) return;
-        uint256 pegAmount = pegContainer.length;
-        // this could be get by getLckAC(), but given the prices are needed after,
-        // it's better to cache them here.
-        uint256 lckAC;
-        // Auxiliary cache of pegs pACtp
-        uint256[] memory pACtps = new uint256[](pegAmount);
-        // for each peg, calculates the proportion of AC reserves it's locked
+    function _evalCombinedCoverage(uint256 combinedCglb_, uint256 cThrld_) internal pure {
+        // check if coverage is above the given threshold
+        if (combinedCglb_ < cThrld_) revert LowCoverage(combinedCglb_, cThrld_);
+    }
 
-        for (uint256 i = 0; i < pegAmount; i = unchecked_inc(i)) {
-            pACtps[i] = _getPACtp(i);
-            // [N] = [N] * [PREC] / [PREC]
-            lckAC += _divPrec(pegContainer[i].nTP, pACtps[i]);
-        }
-        for (uint256 i = 0; i < pegAmount; i = unchecked_inc(i)) {
-            // [PREC] = [PREC] * [N] / [N];
-            tpLiqPrices.push((pACtps[i] * lckAC) / totalACAvailable);
-        }
+    /**
+     * @notice indicates whether or not PnL should be tracked
+     * @dev if both successFee and appreciationFactor are zero, there is no point
+     * to track and store PnL, so these features are considered disabled.
+     */
+    function _isPnLTrackingEnabled() internal view returns (bool) {
+        return (successFee != 0 || appreciationFactor != 0);
     }
 
     /**
@@ -589,8 +577,10 @@ abstract contract MocBaseBucket is MocUpgradable {
      * @param pACtp_ Pegged Token price [PREC]
      */
     function _updateTPtracking(uint256 i_, uint256 pACtp_) internal {
-        tpiou[i_] += _calcOtfPnLTP(i_, pACtp_);
-        pACtpLstop[i_] = pACtp_;
+        if (_isPnLTrackingEnabled()) {
+            tpiou[i_] += _calcOtfPnLTP(i_, pACtp_);
+            pACtpLstop[i_] = pACtp_;
+        }
     }
 
     /**
@@ -614,14 +604,15 @@ abstract contract MocBaseBucket is MocUpgradable {
      * @return adjPnLtpi total amount of P&L in Collateral Asset [N]
      */
     function _getPnLTP(uint256 i_, uint256 pACtp_) internal view returns (uint256 tpGain, uint256 adjPnLtpi) {
-        // [N] = [N] + [N]
-        int256 adjPnLtpiAux = tpiou[i_] + _calcOtfPnLTP(i_, pACtp_);
-        if (adjPnLtpiAux > 0) {
-            adjPnLtpi = uint256(adjPnLtpiAux);
-            // [N] = (([PREC] * [PREC] / [PREC]) * [N]) / [PREC]
-            tpGain = _mulPrec(_mulPrec(appreciationFactor, pACtp_), adjPnLtpi);
+        if (_isPnLTrackingEnabled()) {
+            // [N] = [N] + [N]
+            int256 adjPnLtpiAux = tpiou[i_] + _calcOtfPnLTP(i_, pACtp_);
+            if (adjPnLtpiAux > 0) {
+                adjPnLtpi = uint256(adjPnLtpiAux);
+                // [N] = (([PREC] * [PREC] / [PREC]) * [N]) / [PREC]
+                tpGain = _mulPrec(_mulPrec(appreciationFactor, pACtp_), adjPnLtpi);
+            }
         }
-        return (tpGain, adjPnLtpi);
     }
 
     /**
@@ -630,9 +621,8 @@ abstract contract MocBaseBucket is MocUpgradable {
      * @return lckAC [N]
      * @return nACgain [N]
      */
-    function _getLckACandACgain() internal view returns (uint256 lckAC, uint256 nACgain) {
-        uint256[] memory pACtps = _getPACtps();
-        return _calcLckACandACgain(pACtps);
+    function _getLckACandACgain(uint256[] memory pACtps_) internal view returns (uint256 lckAC, uint256 nACgain) {
+        return _calcLckACandACgain(pACtps_);
     }
 
     /**
@@ -680,24 +670,12 @@ abstract contract MocBaseBucket is MocUpgradable {
     }
 
     /**
-     * @notice get Collateral Token leverage
-     * @param lckAC_ amount of Collateral Asset locked by Pegged Token [N]
-     * @param nACgain_ amount of collateral asset to be distributed during settlement [N]
-     * @return leverageTC [PREC]
-     */
-    function _getLeverageTC(uint256 lckAC_, uint256 nACgain_) internal view returns (uint256 leverageTC) {
-        uint256 totalACavailable = _getTotalACavailable(nACgain_);
-        // [PREC] = [N] * [PREC] / ([N] - [N])
-        return _divPrec(totalACavailable, totalACavailable - lckAC_);
-    }
-
-    /**
      * @notice get bucket global coverage
      * @param lckAC_ amount of Collateral Asset locked by Pegged Token [N]
      * @param nACgain_ amount of collateral asset to be distributed during settlement [N]
      * @return cglob [PREC]
      */
-    function _getCglb(uint256 lckAC_, uint256 nACgain_) internal view virtual returns (uint256 cglob) {
+    function _getCglb(uint256 lckAC_, uint256 nACgain_) internal view returns (uint256 cglob) {
         // slither-disable-next-line incorrect-equality
         if (lckAC_ == 0) return UINT256_MAX;
         // [PREC] = [N] * [PREC] / [N]
@@ -718,9 +696,18 @@ abstract contract MocBaseBucket is MocUpgradable {
      * @return true if liquidation state is reached, false otherwise
      */
     function isLiquidationReached() public view returns (bool) {
-        (uint256 lckAC, uint256 nACgain) = _getLckACandACgain();
+        (uint256 lckAC, uint256 nACgain) = _getLckACandACgain(_getPACtps());
         uint256 cglb = _getCglb(lckAC, nACgain);
         return cglb <= liqThrld;
+    }
+
+    /**
+     * @notice get how many Pegged Token equal 1 Collateral Asset
+     * @param tp_ Pegged Token address
+     * @return price [PREC]
+     */
+    function getPACtp(address tp_) external view virtual returns (uint256) {
+        return _getPACtp(_tpi(tp_));
     }
 
     /**
@@ -730,31 +717,6 @@ abstract contract MocBaseBucket is MocUpgradable {
         return tpTokens.length;
     }
 
-    /**
-     * @notice evaluates if liquidation threshold has been reached and liq is Enabled.
-     * If so forces contracts liquidation, blocking all mint & redeem operations.
-     *
-     * May emit a {ContractLiquidated} event.
-     */
-    function evalLiquidation() public virtual notPaused {
-        if (liqEnabled && !liquidated && isLiquidationReached()) {
-            liquidated = true;
-            emit ContractLiquidated();
-            tcToken.pause();
-            // Freeze current Peg Price given the AC available
-            settleLiquidationPrices();
-        }
-    }
-
-    /**
-     * @notice get how many Pegged Token equal 1 Collateral Asset
-     * @param tp_ Pegged Token address
-     * @return price [PREC]
-     */
-    function getPACtp(address tp_) public view virtual returns (uint256) {
-        return _getPACtp(_tpi(tp_));
-    }
-
     // ------- Internal Functions -------
 
     /**
@@ -762,7 +724,7 @@ abstract contract MocBaseBucket is MocUpgradable {
      * @param i_ Pegged Token index
      * @return price [PREC]
      */
-    function _getPACtp(uint256 i_) internal view virtual returns (uint256) {
+    function _getPACtp(uint256 i_) internal view returns (uint256) {
         IPriceProvider priceProvider = pegContainer[i_].priceProvider;
         (uint256 price, bool has) = _peekPrice(priceProvider);
         if (!has) revert MissingProviderPrice(address(priceProvider));
@@ -796,86 +758,18 @@ abstract contract MocBaseBucket is MocUpgradable {
     // ------- Only Authorized Changer Functions -------
 
     /**
-     * @dev sets the fee pct to be retainer on AC fees payments as AC re-injection.
-     * @param feeRetainer_  pct retain on fees to be re-injected as Collateral, while paying fees with AC [PREC]
-     * 0% = 0; 1% = 10 ** 16; 100% = 10 ** 18
+     * @notice sets operations fees values for each operation type
      */
-    function setFeeRetainer(uint256 feeRetainer_) external onlyAuthorizedChanger {
-        feeRetainer = feeRetainer_;
-    }
-
-    /**
-     * @dev sets the fee charged on Token Collateral mint.
-     * @param tcMintFee_ addition fee pct applied on Collateral Tokens mint [PREC]
-     * 0% = 0; 1% = 10 ** 16; 100% = 10 ** 18
-     */
-    function setTcMintFee(uint256 tcMintFee_) external onlyAuthorizedChanger {
-        tcMintFee = tcMintFee_;
-    }
-
-    /**
-     * @dev sets the fee charged on Token Collateral redeem.
-     * @param tcRedeemFee_ addition fee pct applied on Collateral Tokens redeem [PREC]
-     * 0% = 0; 1% = 10 ** 16; 100% = 10 ** 18
-     */
-    function setTcRedeemFee(uint256 tcRedeemFee_) external onlyAuthorizedChanger {
-        tcRedeemFee = tcRedeemFee_;
-    }
-
-    /**
-     * @dev sets the fee charged when swap a Pegged Token for another Pegged Token.
-     * @param swapTPforTPFee_ additional fee pct applied on swap a Pegged Token for another Pegged Token [PREC]
-     * 0% = 0; 1% = 10 ** 16; 100% = 10 ** 18
-     */
-    function setSwapTPforTPFee(uint256 swapTPforTPFee_) external onlyAuthorizedChanger {
-        swapTPforTPFee = swapTPforTPFee_;
-    }
-
-    /**
-     * @dev sets the fee charged when swap a Pegged Token for Collateral Token.
-     * @param swapTPforTCFee_ additional fee pct applied on swap a Pegged Token for Collateral Token [PREC]
-     * 0% = 0; 1% = 10 ** 16; 100% = 10 ** 18
-     */
-    function setSwapTPforTCFee(uint256 swapTPforTCFee_) external onlyAuthorizedChanger {
-        swapTPforTCFee = swapTPforTCFee_;
-    }
-
-    /**
-     * @dev sets the fee charged when swap Collateral Token for a Pegged Token.
-     * @param swapTCforTPFee_ additional fee pct applied on swap Collateral Token for a Pegged Token [PREC]
-     * 0% = 0; 1% = 10 ** 16; 100% = 10 ** 18
-     */
-    function setSwapTCforTPFee(uint256 swapTCforTPFee_) external onlyAuthorizedChanger {
-        swapTCforTPFee = swapTCforTPFee_;
-    }
-
-    /**
-     * @dev sets the fee charged when redeem Collateral Token and Pegged Token in one operation.
-     * @param redeemTCandTPFee_ additional fee pct applied on redeem Collateral Token and Pegged Token [PREC]
-     * 0% = 0; 1% = 10 ** 16; 100% = 10 ** 18
-     */
-    function setRedeemTCandTPFee(uint256 redeemTCandTPFee_) external onlyAuthorizedChanger {
-        redeemTCandTPFee = redeemTCandTPFee_;
-    }
-
-    /**
-     * @dev sets the fee charged when mint Collateral Token and Pegged Token in one operation.
-     * @param mintTCandTPFee_ additional fee pct applied on mint Collateral Token and Pegged Token [PREC]
-     * 0% = 0; 1% = 10 ** 16; 100% = 10 ** 18
-     */
-    function setMintTCandTPFee(uint256 mintTCandTPFee_) external onlyAuthorizedChanger {
-        mintTCandTPFee = mintTCandTPFee_;
-    }
-
-    /**
-     * @dev sets the fee applied on the top of the operation`s fee when using Fee Token as fee payment method.
-     * @param feeTokenPct_ pct applied on the top of the operation`s fee when using Fee Token
-     *  as fee payment method [PREC]
-     *  e.g. if tcMintFee = 1%, FeeTokenPct = 50% => qFeeToken = 0.5%
-     *  0% = 0; 1% = 10 ** 16; 100% = 10 ** 18
-     */
-    function setFeeTokenPct(uint256 feeTokenPct_) external onlyAuthorizedChanger {
-        feeTokenPct = feeTokenPct_;
+    function setOperationsFee(OperationsFeeParams calldata operationsFeeParams_) public onlyAuthorizedChanger {
+        tcMintFee = operationsFeeParams_.tcMintFee;
+        tcRedeemFee = operationsFeeParams_.tcRedeemFee;
+        swapTPforTPFee = operationsFeeParams_.swapTPforTPFee;
+        swapTPforTCFee = operationsFeeParams_.swapTPforTCFee;
+        swapTCforTPFee = operationsFeeParams_.swapTCforTPFee;
+        redeemTCandTPFee = operationsFeeParams_.redeemTCandTPFee;
+        mintTCandTPFee = operationsFeeParams_.mintTCandTPFee;
+        feeRetainer = operationsFeeParams_.feeRetainer;
+        feeTokenPct = operationsFeeParams_.feeTokenPct;
     }
 
     /**
@@ -888,47 +782,27 @@ abstract contract MocBaseBucket is MocUpgradable {
     }
 
     /**
-     * @dev sets Moc Appreciation Beneficiary Address
-     * @param mocAppreciationBeneficiaryAddress_ moc Appreciation Beneficiary new address
-     */
-    function setMocAppreciationBeneficiaryAddress(
-        address mocAppreciationBeneficiaryAddress_
-    ) external onlyAuthorizedChanger {
-        // slither-disable-next-line missing-zero-check
-        mocAppreciationBeneficiaryAddress = mocAppreciationBeneficiaryAddress_;
-    }
-
-    /**
-     * @dev sets Fee Token contract address
+     * @dev sets Fee Token contract and price provider contract addresses
      * @param mocFeeTokenAddress_ Fee Token new contract address
-     */
-    function setFeeTokenAddress(address mocFeeTokenAddress_) external onlyAuthorizedChanger {
-        // slither-disable-next-line missing-zero-check
-        feeToken = IERC20(mocFeeTokenAddress_);
-    }
-
-    /**
-     * @dev sets Fee Token price provider contract address
      * @param mocFeeTokenPriceProviderAddress_ Fee Token price provider new contract address
      */
-    function setFeeTokenPriceProviderAddress(address mocFeeTokenPriceProviderAddress_) external onlyAuthorizedChanger {
+    function setFeeTokenParams(
+        address mocFeeTokenAddress_,
+        address mocFeeTokenPriceProviderAddress_
+    ) external onlyAuthorizedChanger {
+        // slither-disable-next-line missing-zero-check
+        feeToken = IERC20(mocFeeTokenAddress_);
         // slither-disable-next-line missing-zero-check
         feeTokenPriceProvider = IPriceProvider(mocFeeTokenPriceProviderAddress_);
     }
 
     /**
-     * @dev sets the value of the protected threshold configuration param
+     * @dev sets the coverage thresholds configuration params
      * @param protThrld_ coverage protected state threshold [PREC]
-     */
-    function setProtThrld(uint256 protThrld_) external onlyAuthorizedChanger {
-        protThrld = protThrld_;
-    }
-
-    /**
-     * @dev sets the value of the liq threshold configuration param
      * @param liqThrld_ liquidation threshold
      */
-    function setLiqThrld(uint256 liqThrld_) external onlyAuthorizedChanger {
+    function setCoverageThresholds(uint256 protThrld_, uint256 liqThrld_) external onlyAuthorizedChanger {
+        protThrld = protThrld_;
         liqThrld = liqThrld_;
     }
 
@@ -936,106 +810,94 @@ abstract contract MocBaseBucket is MocUpgradable {
      * @dev enables and disables the liquidation mechanism.
      * @param liqEnabled_ is liquidation enabled
      */
-    function setLiqEnabled(bool liqEnabled_) external onlyAuthorizedChanger {
+    function setLiqEnabled(bool liqEnabled_) external onlyAuthorizedChangerOrPauser {
         liqEnabled = liqEnabled_;
     }
 
     /**
-     * @dev sets success Fee value.
+     * @notice sets success Fee and appreciation Factor values.
+     * @dev if P&L tracking was disabled (both values in zero) and it's being activited, pACtpLstop values
+     * get reseted for each TP.
      * @param successFee_ pct of the gain because Pegged Tokens devaluation that is
      * transferred in Collateral Asset to Moc Fee Flow during the settlement [PREC]
-     */
-    function setSuccessFee(uint256 successFee_) external onlyAuthorizedChanger {
-        successFee = successFee_;
-    }
-
-    /**
-     * @dev sets appreciation Factor value.
      * @param appreciationFactor_ pct of the gain because Pegged Tokens devaluation that is returned
      * in Pegged Tokens to appreciation beneficiary during the settlement [PREC]
+     * @param mocAppreciationBeneficiaryAddress_ moc Appreciation Beneficiary new address
      */
-    function setAppreciationFactor(uint256 appreciationFactor_) external onlyAuthorizedChanger {
+    function setSuccessFeeParams(
+        uint256 successFee_,
+        uint256 appreciationFactor_,
+        address mocAppreciationBeneficiaryAddress_
+    ) external onlyAuthorizedChanger {
+        // If PnLTracking was disabled, we reset last Oepration pACtp to avoid incorrect pnl calculations
+        if (!_isPnLTrackingEnabled()) {
+            uint256 pegAmount = pegContainer.length;
+            for (uint256 i = 0; i < pegAmount; i = unchecked_inc(i)) {
+                pACtpLstop[i] = _getPACtp(i);
+            }
+        }
+        successFee = successFee_;
         appreciationFactor = appreciationFactor_;
+        // slither-disable-next-line missing-zero-check
+        mocAppreciationBeneficiaryAddress = mocAppreciationBeneficiaryAddress_;
     }
 
     /**
-     * @dev sets TC interest collector address
+     * @dev sets TC interest params
      * @param tcInterestCollectorAddress_ TC interest collector address
+     * @param tcInterestRate_ pct interest charged to TC holders on the total collateral in the protocol [PREC]
+     * @param tcInterestPaymentTimeSpan_ amount of seconds to wait for next TC interest payment
+     * @dev nextTCInterestPayment is not automatically updated, you have to wait until next
+     *  interest payment to be made : nextTCInterestPayment = block.timestamp + tcInterestPaymentTimeSpan
      */
-    function setTCInterestCollectorAddress(address tcInterestCollectorAddress_) external onlyAuthorizedChanger {
+    function setTCInterestParams(
+        address tcInterestCollectorAddress_,
+        uint256 tcInterestRate_,
+        uint256 tcInterestPaymentTimeSpan_
+    ) external onlyAuthorizedChanger {
         // slither-disable-next-line missing-zero-check
         tcInterestCollectorAddress = tcInterestCollectorAddress_;
-    }
-
-    /**
-     * @dev sets TC interest rate
-     * @param tcInterestRate_ pct interest charged to TC holders on the total collateral in the protocol [PREC]
-     */
-    function setTCInterestRate(uint256 tcInterestRate_) external onlyAuthorizedChanger {
+        // max interest rate allowed == 1%
+        if (tcInterestRate_ > PRECISION / 100) revert InvalidValue();
         tcInterestRate = tcInterestRate_;
+        tcInterestPaymentTimeSpan = tcInterestPaymentTimeSpan_;
     }
 
     /**
-     * @dev sets TC interest payment block span
-     * @param tcInterestPaymentBlockSpan_ amount of blocks to wait for next TC interest payment
-     * @dev nextTCInterestPayment is not automatically updated, you have to wait until next
-     *  interest payment to be made : nextTCInterestPayment = block.number + tcInterestPaymentBlockSpan
-     */
-    function setTCInterestPaymentBlockSpan(uint256 tcInterestPaymentBlockSpan_) external onlyAuthorizedChanger {
-        tcInterestPaymentBlockSpan = tcInterestPaymentBlockSpan_;
-    }
-
-    /**
-     * @param bes_ number of blocks between settlements
-     * @dev bns is not automatically updated, you have to wait until next
-     * settlement to be made : bns = block.number + bes
+     * @param settlementTimeSpan_ time between settlements
+     * @dev settlementTimeSpan is not automatically updated, you have to wait until next
+     * settlement to be made : nextSettlementTime = block.timestamp + settlementTimeSpan
      **/
-    function setBes(uint256 bes_) external onlyAuthorizedChanger {
-        bes = bes_;
+    function setSettlementTimeSpan(uint256 settlementTimeSpan_) external onlyAuthorizedChanger {
+        settlementTimeSpan = settlementTimeSpan_;
     }
 
     /**
-     * @dev sets max absolute operation provider address
+     * @dev sets flux capacitor providers addresses
      * @param maxAbsoluteOpProviderAddress_ max absolute operation provider address
+     * @param maxOpDiffProviderAddress_ max operation difference provider address
+     * @param decayTimeSpan_ flux capacitor decay time span
      */
-    function setMaxAbsoluteOpProviderAddress(address maxAbsoluteOpProviderAddress_) external onlyAuthorizedChanger {
+    function setFluxCapacitorParams(
+        address maxAbsoluteOpProviderAddress_,
+        address maxOpDiffProviderAddress_,
+        uint256 decayTimeSpan_
+    ) external onlyAuthorizedChanger {
         // slither-disable-next-line missing-zero-check
         maxAbsoluteOpProvider = IDataProvider(maxAbsoluteOpProviderAddress_);
-    }
-
-    /**
-     * @dev sets max operation difference provider address
-     * @param maxOpDiffProviderAddress_ max operation difference provider address
-     */
-    function setMaxOpDiffProviderAddress(address maxOpDiffProviderAddress_) external onlyAuthorizedChanger {
         // slither-disable-next-line missing-zero-check
         maxOpDiffProvider = IDataProvider(maxOpDiffProviderAddress_);
-    }
-
-    /**
-     * @dev sets flux capacitor decay block span
-     * @param decayBlockSpan_ flux capacitor decay block span
-     */
-    function setDecayBlockSpan(uint256 decayBlockSpan_) external onlyAuthorizedChanger {
         // slither-disable-next-line missing-zero-check
-        decayBlockSpan = decayBlockSpan_;
+        decayTimeSpan = decayTimeSpan_;
     }
 
     /**
      * @dev sets Moc Queue contract address
-     * @param mocQueueAddress_ moc queue new contract address
+     * @param mocQueueAddress_ Moc queue new contract address
      */
     function setMocQueue(address payable mocQueueAddress_) external onlyAuthorizedChanger {
         // slither-disable-next-line missing-zero-check
         mocQueue = mocQueueAddress_;
-    }
-
-    /**
-     * @dev sets allowDifferentRecipient param
-     * @param allowDifferentRecipient_ allows users operate using another address as the recipient of the tokens
-     */
-    function setAllowDifferentRecipient(bool allowDifferentRecipient_) external onlyAuthorizedChanger {
-        allowDifferentRecipient = allowDifferentRecipient_;
     }
 
     /**

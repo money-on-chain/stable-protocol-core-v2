@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: UNLICENSED
-pragma solidity 0.8.20;
+pragma solidity 0.8.24;
 
-import { IMocRC20 } from "../interfaces/IMocRC20.sol";
 import { MocBaseBucket } from "./MocBaseBucket.sol";
 
 /**
@@ -25,10 +24,10 @@ abstract contract MocEma is MocBaseBucket {
     // ------- Storage -------
     // TP EMA items, indexes are in sync with PeggedTokens across Moc solution
     EmaItem[] public tpEma;
-    // next Ema Calculation Block number
+    // next ema calculation time
     uint256 public nextEmaCalculation;
-    // amount of blocks to wait for next ema calculation
-    uint256 public emaCalculationBlockSpan;
+    // amount of seconds to wait for next ema calculation
+    uint256 public emaCalculationTimeSpan;
 
     /**
      * @notice calculates exponential moving average of the value of a Pegged Token
@@ -36,7 +35,7 @@ abstract contract MocEma is MocBaseBucket {
      * @param currentTPema_ current Ema value
      * @param pACtp_ current tp AC price
      */
-    function __calcNewEma(EmaItem memory currentTPema_, uint256 pACtp_) private pure returns (uint256) {
+    function _calcNewEma(EmaItem memory currentTPema_, uint256 pACtp_) private pure returns (uint256) {
         // [PREC²] = [PREC] * ([PREC] - [PREC])
         uint256 term1 = currentTPema_.ema * (ONE - currentTPema_.sf);
         // [PREC²] = [PREC] * [PREC]
@@ -48,23 +47,22 @@ abstract contract MocEma is MocBaseBucket {
     // ------- Initializer -------
     /**
      * @notice contract initializer
-     * @param emaCalculationBlockSpan_ amount of blocks to wait between Pegged ema calculation
+     * @param emaCalculationTimeSpan_ amount of seconds to wait between Pegged ema calculation
      */
-    function __MocEma_init_unchained(uint256 emaCalculationBlockSpan_) internal onlyInitializing {
-        if (emaCalculationBlockSpan_ == 0) revert InvalidValue();
-        emaCalculationBlockSpan = emaCalculationBlockSpan_;
-        _updateNextEmaCalculation(emaCalculationBlockSpan_);
+    function __MocEma_init_unchained(uint256 emaCalculationTimeSpan_) internal onlyInitializing {
+        emaCalculationTimeSpan = emaCalculationTimeSpan_;
+        _updateNextEmaCalculation(emaCalculationTimeSpan_);
     }
 
     // ------- Internal Functions -------
 
     /**
-     * @notice updates next EMA block calculation
-     * @param emaCalculationBlockSpan_ amount of blocks to wait between Pegged ema calculation
+     * @notice updates next EMA calculation
+     * @param emaCalculationTimeSpan_ amount of seconds to wait between Pegged ema calculation
      */
-    function _updateNextEmaCalculation(uint256 emaCalculationBlockSpan_) internal {
+    function _updateNextEmaCalculation(uint256 emaCalculationTimeSpan_) internal {
         unchecked {
-            nextEmaCalculation = block.number + emaCalculationBlockSpan_;
+            nextEmaCalculation = block.timestamp + emaCalculationTimeSpan_;
         }
     }
 
@@ -77,7 +75,7 @@ abstract contract MocEma is MocBaseBucket {
     function _getCtargemaTP(uint256 i_, uint256 pACtp_) internal view returns (uint256 ctargemaTP) {
         uint256 auxTPctarg = tpCtarg[i_];
         uint256 auxTpEma = tpEma[i_].ema;
-        if (shouldCalculateEma()) auxTpEma = __calcNewEma(tpEma[i_], pACtp_);
+        if (shouldCalculateEma()) auxTpEma = _calcNewEma(tpEma[i_], pACtp_);
         if (auxTpEma >= pACtp_) return auxTPctarg;
         // [PREC] = [PREC] * [PREC] / [PREC]
         return (auxTPctarg * pACtp_) / auxTpEma;
@@ -86,11 +84,11 @@ abstract contract MocEma is MocBaseBucket {
     /**
      * @notice update exponential moving average of the value of a Pegged Token
      * @param i_ Pegged Token index
+     * @param pACtp_ tp price [PREC]
      */
-    function updateTPema(uint256 i_) internal {
+    function _updateTPema(uint256 i_, uint256 pACtp_) internal {
         EmaItem memory currentTPema = tpEma[i_];
-        uint256 pACtp = _getPACtp(i_);
-        uint256 newEma = __calcNewEma(currentTPema, pACtp);
+        uint256 newEma = _calcNewEma(currentTPema, pACtp_);
         // save new ema value to storage
         tpEma[i_].ema = newEma;
         emit TPemaUpdated(i_, currentTPema.ema, newEma);
@@ -102,17 +100,15 @@ abstract contract MocEma is MocBaseBucket {
      * @dev WARN: if EMA are not up to date, the resulting coverage might not reflect real spot value
      *      qAC = (nTP + tpGain) / pACtp
      *      ctargemaCA = ∑(ctargemaTP * qAC) / ∑(qAC)
+     * @param pACtps_ All tps prices [PREC]
      * @return ctargemaCA [PREC]
-     * @return pACtps array of all AC prices for each TP, with [PREC]
      */
-    function _calcCtargemaCA() internal view returns (uint256 ctargemaCA, uint256[] memory pACtps) {
+    function _calcCtargemaCA(uint256[] memory pACtps_) internal view returns (uint256 ctargemaCA) {
         uint256 num;
         uint256 den;
         uint256 pegAmount = pegContainer.length;
-        pACtps = new uint256[](pegAmount);
         for (uint256 i = 0; i < pegAmount; i = unchecked_inc(i)) {
-            uint256 pACtp = _getPACtp(i);
-            pACtps[i] = pACtp;
+            uint256 pACtp = pACtps_[i];
             (uint256 tpGain, ) = _getPnLTP(i, pACtp);
             // [PREC] = [N] * [PREC] * [PREC]  / [PREC]
             uint256 qAC = _divPrec((pegContainer[i].nTP + tpGain) * PRECISION, pACtp);
@@ -125,7 +121,7 @@ abstract contract MocEma is MocBaseBucket {
         // slither-disable-next-line incorrect-equality
         if (den == 0) {
             unchecked {
-                return (protThrld * 2, pACtps);
+                return (protThrld * 2);
             }
         }
         // [PREC] = ([PREC]^2) / [PREC]
@@ -133,17 +129,18 @@ abstract contract MocEma is MocBaseBucket {
     }
 
     /**
-     * @notice make sure Ema is up to date, and calculates target coverage adjusted by all Pegged Token's
-     * to Collateral Asset rate moving average
-     * @dev qAC = nTP / pACtp
-     *      ctargemaCA = ∑(ctargemaTP * qAC) / ∑(qAC)
-     * @return ctargemaCA [PREC]
-     * @return pACtps array of all AC prices for each TP, with [PREC]
+     * @notice If time, calculates the EMA for all the Pegged Token prices.
+     * @dev All price provider prices must be available, fails if not
+     * @param pACtps_ All tps prices [PREC]
      */
-    function _updateEmasAndCalcCtargemaCA() internal returns (uint256 ctargemaCA, uint256[] memory pACtps) {
-        // Make sure EMAs are up to date for all the pegs, in the, unlikely, scenario they hadn't been updated already
-        updateEmas();
-        return _calcCtargemaCA();
+    function _updateEmas(uint256[] memory pACtps_) internal {
+        if (shouldCalculateEma()) {
+            uint256 pegAmount = pegContainer.length;
+            for (uint256 i = 0; i < pegAmount; i = unchecked_inc(i)) {
+                _updateTPema(i, pACtps_[i]);
+            }
+            _updateNextEmaCalculation(emaCalculationTimeSpan);
+        }
     }
 
     // ------- Public Functions -------
@@ -154,8 +151,39 @@ abstract contract MocEma is MocBaseBucket {
      *      ctargemaCA = ∑(ctargemaTP * qAC) / ∑(qAC)
      * @return ctargemaCA [PREC]
      */
-    function calcCtargemaCA() external view returns (uint256 ctargemaCA) {
-        (ctargemaCA, ) = _calcCtargemaCA();
+    function getCtargemaCA() external view returns (uint256 ctargemaCA) {
+        return _calcCtargemaCA(_getPACtps());
+    }
+
+    /**
+     * @notice calculates target coverage adjusted by all Pegged Token's to Collateral Asset rate moving average
+     * @dev qAC = nTP / pACtp
+     *      ctargemaCA = ∑(ctargemaTP * qAC) / ∑(qAC)
+     * @param pACtps_ All tps prices [PREC]
+     * @return ctargemaCA [PREC]
+     */
+    function calcCtargemaCA(uint256[] memory pACtps_) external view returns (uint256 ctargemaCA) {
+        return _calcCtargemaCA(pACtps_);
+    }
+
+    /**
+     * @notice calculates target coverage adjusted by the moving average of the value of a Pegged Token
+     * @param tp_ Pegged Token address
+     * @return ctargemaTP [PREC]
+     */
+    function getCtargemaTP(address tp_) external view returns (uint256 ctargemaTP) {
+        uint256 i = _tpi(tp_);
+        return _getCtargemaTP(i, _getPACtp(i));
+    }
+
+    /**
+     * @notice calculates target coverage adjusted by the moving average of the value of a Pegged Token
+     * @param tp_ Pegged Token address
+     * @param pACtp_ tp price [PREC]
+     * @return ctargemaTP [PREC]
+     */
+    function calcCtargemaTP(address tp_, uint256 pACtp_) external view returns (uint256 ctargemaTP) {
+        return _getCtargemaTP(_tpi(tp_), pACtp_);
     }
 
     /**
@@ -163,7 +191,7 @@ abstract contract MocEma is MocBaseBucket {
      */
     function shouldCalculateEma() public view returns (bool) {
         unchecked {
-            return block.number >= nextEmaCalculation;
+            return block.timestamp >= nextEmaCalculation;
         }
     }
 
@@ -172,22 +200,16 @@ abstract contract MocEma is MocBaseBucket {
      * @dev All price provider prices must be available, fails if not
      */
     function updateEmas() public {
-        if (shouldCalculateEma()) {
-            uint256 pegAmount = pegContainer.length;
-            for (uint256 i = 0; i < pegAmount; i = unchecked_inc(i)) {
-                updateTPema(i);
-            }
-            _updateNextEmaCalculation(emaCalculationBlockSpan);
-        }
+        _updateEmas(_getPACtps());
     }
 
     /**
-     * @param blockSpan_ Defines how many blocks should pass between EMA calculations
+     * @param timeSpan_ Defines how many seconds should pass between EMA calculations
      * @dev nextEmaCalculation is not automatically updated, you have to wait until next
-     *  EMA calculation to be made : nextEmaCalculation = block.number + emaCalculationBlockSpan
+     *  EMA calculation to be made : nextEmaCalculation = block.timestamp + emaCalculationTimeSpan
      **/
-    function setEmaCalculationBlockSpan(uint256 blockSpan_) external onlyAuthorizedChanger {
-        emaCalculationBlockSpan = blockSpan_;
+    function setEmaCalculationTimeSpan(uint256 timeSpan_) external onlyAuthorizedChanger {
+        emaCalculationTimeSpan = timeSpan_;
     }
 
     /**

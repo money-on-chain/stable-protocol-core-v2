@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: UNLICENSED
-pragma solidity 0.8.20;
+pragma solidity 0.8.24;
 
+// solhint-disable-next-line no-unused-import
 import { MocCore } from "../../core/MocCore.sol";
 import { MocOperations } from "../../core/MocOperations.sol";
-import { MocBaseBucket } from "../../core/MocBaseBucket.sol";
 import { MocQueueExecFees } from "../../queue/MocQueueExecFees.sol";
 import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
@@ -11,6 +11,8 @@ import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 /**
  * @title MocCARC20: Moc Collateral Asset RC20
  * @notice Moc protocol implementation using a RC20 as Collateral Asset.
+ * @dev WARNING: Fee-on-transfer tokens are NOT supported as collateral.
+ *  Using them may result in incorrect accounting or loss of funds, ensure that AC token has standard ERC20 behaviors.
  */
 contract MocCARC20 is MocOperations {
     // ------- Structs -------
@@ -22,7 +24,7 @@ contract MocCARC20 is MocOperations {
 
     // ------- Storage -------
     // Collateral Asset token
-    IERC20 public acToken;
+    IERC20 private _acToken;
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -36,6 +38,10 @@ contract MocCARC20 is MocOperations {
      * @dev governorAddress The address that will define when a change contract is authorized
      *      pauserAddress The address that is authorized to pause this contract
      *      acTokenAddress Collateral Asset Token contract address
+     *      mocCoreExpansion Moc Core Expansion contract address
+     *      mocQueueAddress address for MocQueue contract
+     *      feeTokenAddress Fee Token contract address
+     *      feeTokenPriceProviderAddress Fee Token price provider contract address
      *      tcTokenAddress Collateral Token contract address
      *      mocFeeFlowAddress Moc Fee Flow contract address
      *      mocAppreciationBeneficiaryAddress Moc appreciation beneficiary address
@@ -48,20 +54,20 @@ contract MocCARC20 is MocOperations {
      *        in Collateral Asset to Moc Fee Flow during the settlement [PREC]
      *      appreciationFactor pct of the gain because Pegged Tokens devaluation that is returned
      *        in Pegged Tokens to appreciation beneficiary during the settlement [PREC]
-     *      bes number of blocks between settlements
+     *      settlementTimeSpan time between settlements
      *      tcInterestCollectorAddress TC interest collector address
      *      tcInterestRate pct interest charged to TC holders on the total collateral in the protocol [PREC]
-     *      tcInterestPaymentBlockSpan amount of blocks to wait for next TC interest payment
+     *      tcInterestPaymentTimeSpan amount of seconds to wait for next TC interest payment
      *      maxAbsoluteOpProviderAddress max absolute operation provider address
      *      maxOpDiffProviderAddress max operation difference provider address
-     *      decayBlockSpan number of blocks that have to elapse for the linear decay factor to be 0
-     *      emaCalculationBlockSpan amount of blocks to wait between Pegged ema calculation
+     *      decayTimeSpan number of seconds that have to elapse for the linear decay factor to be 0
+     *      emaCalculationTimeSpan amount of seconds to wait between Pegged ema calculation
      *      mocVendors address for MocVendors contract
      *      mocQueueAddress address for MocQueue contract
      */
     function initialize(InitializeParams calldata initializeParams_) external initializer {
         __MocCore_init(initializeParams_.initializeCoreParams);
-        acToken = IERC20(initializeParams_.acTokenAddress);
+        _acToken = IERC20(initializeParams_.acTokenAddress);
     }
 
     // ------- Internal Functions -------
@@ -73,25 +79,31 @@ contract MocCARC20 is MocOperations {
      */
     function acTransfer(address to_, uint256 amount_) internal override {
         if (amount_ > 0) {
-            SafeERC20.safeTransfer(acToken, to_, amount_);
+            SafeERC20.safeTransfer(_acToken, to_, amount_);
         }
-    }
-
-    /**
-     * @inheritdoc MocOperations
-     */
-    function unlockACInPending(address owner_, uint256 qACToUnlock_) external override onlyMocQueue {
-        unchecked {
-            qACLockedInPending -= qACToUnlock_;
-        }
-        acTransfer(owner_, qACToUnlock_);
     }
 
     /**
      * @inheritdoc MocCore
      */
     function acBalanceOf(address account) internal view override returns (uint256 balance) {
-        return acToken.balanceOf(account);
+        return _acToken.balanceOf(account);
+    }
+
+    /**
+     * @inheritdoc MocCore
+     */
+    function acToken() external view override returns (address) {
+        return address(_acToken);
+    }
+
+    /**
+     * @inheritdoc MocCore
+     */
+    function refreshACBalance() external override {
+        uint256 unaccountedAcBalance = acBalanceOf(address(this)) - nACcb - qACLockedInPending;
+        // On this implementation, AC token balance is nACcb plus AC locked on pending operations
+        if (unaccountedAcBalance > 0) _depositAC(unaccountedAcBalance);
     }
 
     /**
@@ -99,7 +111,7 @@ contract MocCARC20 is MocOperations {
      */
     function _lockACInPending(uint256 qACToLock_) internal override {
         super._lockACInPending(qACToLock_);
-        SafeERC20.safeTransferFrom(acToken, msg.sender, address(this), qACToLock_);
+        SafeERC20.safeTransferFrom(_acToken, msg.sender, address(this), qACToLock_);
     }
 
     /**
@@ -107,9 +119,11 @@ contract MocCARC20 is MocOperations {
      */
     function _getExecFeeSent(
         uint256 qACmax_,
-        MocQueueExecFees.OperType /*operType_*/
+        MocQueueExecFees.OperType operType_
     ) internal override returns (uint256 qACmax, uint256 execFee) {
-        // For RC20 solutions, msg.value should match exactly the execution Fee of the OperType
+        // For RC20 solutions, msg.value should be the execution Fee
+        // the user is willing to pay for this OperType
+        MocQueueExecFees(mocQueue).verifyExecFeeRC20(operType_, msg.value);
         return (qACmax_, msg.value);
     }
 
@@ -246,25 +260,6 @@ contract MocCARC20 is MocOperations {
         address vendor_
     ) external payable returns (uint256 operId) {
         return _swapTCforTPtoViaVendor(tp_, qTC_, qTPmin_, qACmax_, recipient_, vendor_);
-    }
-
-    /**
-     * @notice Refreshes the AC holdings for the Bucket
-     * @dev Intended to be use as notification after an RC20 AC transfer to this contract
-     */
-    function refreshACBalance() public {
-        uint256 unaccountedAcBalance = acBalanceOf(address(this)) - nACcb - qACLockedInPending;
-        // On this implementation, AC token balance is nACcb plus AC locked on pending operations
-        if (unaccountedAcBalance > 0) _depositAC(unaccountedAcBalance);
-    }
-
-    /**
-     * @inheritdoc MocBaseBucket
-     */
-    function evalLiquidation() public virtual override {
-        // Before evaluating Liquidation, we need to make sure injected collateral is accounted
-        refreshACBalance();
-        super.evalLiquidation();
     }
 
     /**

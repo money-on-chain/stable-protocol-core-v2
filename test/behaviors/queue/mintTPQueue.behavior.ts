@@ -1,5 +1,5 @@
 import hre, { getNamedAccounts } from "hardhat";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
 import { assertPrec } from "../../helpers/assertHelper";
@@ -24,23 +24,26 @@ const mintTPQueueBehavior = function () {
   let deployer: Address;
   let alice: Address;
   let assertACResult: any;
-  let execTx: ContractTransaction;
+  let execTx: ContractTransactionResponse;
   let prevACBalance: Balance;
   const TP_0 = 0;
   const {
-    execFeeParams: { tpMintExecFee },
-  } = getNetworkDeployParams(hre).queueParams;
+    queueParams: {
+      execCostParams: { tpMintExecCost },
+    },
+    multiCollateralParams: { coinbaseExecFeeRecipient },
+  } = getNetworkDeployParams(hre);
   describe("Feature: mint Pegged Token", function () {
     beforeEach(async function () {
       mocFunctions = this.mocFunctions;
       ({ mocImpl, mocQueue, mocPeggedTokens: tps } = this.mocContracts);
       ({ deployer, alice } = await getNamedAccounts());
-      assertACResult = mocFunctions.assertACResult(-tpMintExecFee);
+      assertACResult = mocFunctions.assertACResult(-tpMintExecCost);
     });
     describe("WHEN an user tries to execute a mint TP operation without the queue", function () {
       it("THEN tx reverts only MocQueue can execute operations", async function () {
         const mintTPParams = {
-          tp: tps[0].address,
+          tp: tps[0].target.toString(),
           qTP: 1,
           qACmax: 1,
           sender: deployer,
@@ -67,7 +70,7 @@ const mintTPQueueBehavior = function () {
       });
     });
     describe("WHEN an user sends 100 AC to put a mint 10 TP operation in the queue", function () {
-      let queueTx: ContractTransaction;
+      let queueTx: ContractTransactionResponse;
       beforeEach(async function () {
         // add collateral to be able to mint TP
         await mocFunctions.mintTC({ from: deployer, qTC: 100 });
@@ -81,22 +84,24 @@ const mintTPQueueBehavior = function () {
         assertPrec(await mocImpl.qACLockedInPending(), 100);
       });
       it("THEN an operation queued event is emitted", async function () {
-        await expect(queueTx).to.emit(mocQueue, "OperationQueued").withArgs(mocImpl.address, operId, OperType.mintTP);
+        await expect(queueTx)
+          .to.emit(mocQueue, "OperationQueued")
+          .withArgs(mocImpl.target.toString(), operId, OperType.mintTP);
       });
       describe("AND operation is executed", function () {
-        let executorBalanceBefore: Balance;
+        let execFeeRecipientBalanceBefore: Balance;
         beforeEach(async function () {
-          executorBalanceBefore = await ethersGetBalance(deployer);
+          execFeeRecipientBalanceBefore = await ethersGetBalance(coinbaseExecFeeRecipient);
           await mocFunctions.executeQueue();
         });
         it("THEN AC balance locked is 0 AC", async function () {
           assertPrec(await mocImpl.qACLockedInPending(), 0);
         });
-        it("THEN queue executor receives the corresponding execution fees", async function () {
-          const mocQueueBalance = await ethersGetBalance(mocQueue.address);
+        it("THEN the execFeeRecipient receives the corresponding execution fees", async function () {
+          const mocQueueBalance = await ethersGetBalance(mocQueue.target.toString());
           expect(mocQueueBalance).to.be.equal(0);
-          const executorBalanceAfter = await ethersGetBalance(deployer);
-          expect(executorBalanceAfter).to.be.equal(tpMintExecFee.add(executorBalanceBefore));
+          const execFeeRecipientBalanceAfter = await ethersGetBalance(coinbaseExecFeeRecipient);
+          expect(execFeeRecipientBalanceAfter).to.be.equal(tpMintExecCost + execFeeRecipientBalanceBefore);
         });
       });
       describe("AND Collateral Asset relation with Pegged Token price falls leaving the system below coverage", function () {

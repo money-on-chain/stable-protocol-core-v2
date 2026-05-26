@@ -1,48 +1,50 @@
-import { BigNumber } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 export type TPParams = {
-    name: string;
-    symbol: string;
-    priceProvider: Address;
-    ctarg: BigNumber;
-    mintFee: BigNumber;
-    redeemFee: BigNumber;
-    initialEma: BigNumber;
-    smoothingFactor: BigNumber;
+    artifact?: string;
+    name?: string;
+    symbol?: string;
+    decimals?: bigint;
+    priceProviderAddress?: Address;
+    tpCtarg: bigint;
+    tpMintFee: bigint;
+    tpRedeemFee: bigint;
+    tpEma: bigint;
+    tpEmaSf: bigint;
 };
 export type DeployParameters = {
     coreParams: {
-        protThrld: BigNumber;
-        liqThrld: BigNumber;
-        emaCalculationBlockSpan: number;
-        successFee: BigNumber;
-        appreciationFactor: BigNumber;
-        tcInterestRate: BigNumber;
-        tcInterestPaymentBlockSpan: number;
-        decayBlockSpan: number;
-        transferMaxGas?: number;
+        protThrld: bigint;
+        liqThrld: bigint;
+        emaCalculationTimeSpan: bigint;
+        successFee: bigint;
+        appreciationFactor: bigint;
+        tcInterestRate: bigint;
+        tcInterestPaymentTimeSpan: bigint;
+        decayTimeSpan: bigint;
+        transferMaxGas?: bigint;
         allowDifferentRecipient?: boolean;
     };
     settlementParams: {
-        bes: number;
+        settlementTimeSpan: bigint;
     };
     vendorsParams: {
-        maxMarkup: BigNumber;
+        maxMarkup: bigint;
     };
     feeParams: {
-        feeRetainer: BigNumber;
-        mintFee: BigNumber;
-        redeemFee: BigNumber;
-        swapTPforTPFee: BigNumber;
-        swapTPforTCFee: BigNumber;
-        swapTCforTPFee: BigNumber;
-        redeemTCandTPFee: BigNumber;
-        mintTCandTPFee: BigNumber;
-        feeTokenPct: BigNumber;
+        feeRetainer: bigint;
+        tcMintFee: bigint;
+        tcRedeemFee: bigint;
+        swapTPforTPFee: bigint;
+        swapTPforTCFee: bigint;
+        swapTCforTPFee: bigint;
+        redeemTCandTPFee: bigint;
+        mintTCandTPFee: bigint;
+        feeTokenPct: bigint;
     };
     ctParams: {
         name: string;
         symbol: string;
+        decimals?: bigint;
     };
     tpParams?: {
         tpParams: TPParams[];
@@ -59,22 +61,35 @@ export type DeployParameters = {
         tcInterestCollectorAddress: Address;
         maxAbsoluteOpProviderAddress: Address;
         maxOpDiffProviderAddress: Address;
-        coinbaseFailedTransferFallback?: Address;
     };
     queueParams: {
-        minOperWaitingBlk: number;
-        maxOperPerBatch: number;
-        execFeeParams: {
-            tpMintExecFee: BigNumber;
-            tpRedeemExecFee: BigNumber;
-            tcMintExecFee: BigNumber;
-            tcRedeemExecFee: BigNumber;
-            swapTPforTPExecFee: BigNumber;
-            swapTPforTCExecFee: BigNumber;
-            swapTCforTPExecFee: BigNumber;
-            redeemTCandTPExecFee: BigNumber;
-            mintTCandTPExecFee: BigNumber;
+        minOperWaitingBlk: bigint;
+        maxOperWaitingBlk: bigint;
+        execCostParams: {
+            tpMintExecCost: bigint;
+            tpRedeemExecCost: bigint;
+            tcMintExecCost: bigint;
+            tcRedeemExecCost: bigint;
+            swapTPforTPExecCost: bigint;
+            swapTPforTCExecCost: bigint;
+            swapTCforTPExecCost: bigint;
+            redeemTCandTPExecCost: bigint;
+            mintTCandTPExecCost: bigint;
         };
+    };
+    multiCollateralParams: {
+        maxOperPerBatch: bigint;
+        useMaxLastPublicationBlock: boolean;
+        microLiquidationExecCost: bigint;
+        liquidationExecCost: bigint;
+        coinbaseExecFeeRecipient: Address;
+    };
+    liquidationParams: {
+        acCoinbasePriceProviderAddress: Address;
+        rtcThrld: bigint;
+        microLiquidationThrld: bigint;
+        penaltyRate: bigint;
+        mocSwappers: Address[];
     };
     gasLimit: number;
 };

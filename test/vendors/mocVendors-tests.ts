@@ -1,9 +1,8 @@
 import { getNamedAccounts, ethers } from "hardhat";
-import { ContractTransaction, Signer } from "ethers";
+import { ContractRunner, ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { expect } from "chai";
-import { time } from "@nomicfoundation/hardhat-network-helpers";
-import { pEth, tpParams } from "../helpers/utils";
+import { pEth, time, timedDescribe, tpParams } from "../helpers/utils";
 import { GovernorMock, GovernorMock__factory, MocVendors } from "../../typechain";
 import { assertPrec } from "../helpers/assertHelper";
 import { fixtureDeployedMocRC20 } from "../rc20/fixture";
@@ -11,11 +10,11 @@ import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 let mocVendors: MocVendors;
 let vendor: Address;
 let vendorsGuardian: Address;
-let vendorsGuardianSigner: Signer;
+let vendorsGuardianSigner: ContractRunner;
 let governorMock: GovernorMock;
-let tx: ContractTransaction;
+let tx: ContractTransactionResponse;
 
-describe("Feature: MocCARC20 vendors", function () {
+timedDescribe("Feature: MocCARC20 vendors", function () {
   describe("GIVEN a MocCARC20 implementation deployed", function () {
     before(async function () {
       const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams);
@@ -76,7 +75,7 @@ describe("Feature: MocCARC20 vendors", function () {
       it("THEN tx fails because markup is too high", async function () {
         const maxMarkup = await mocVendors.maxMarkup();
         await expect(
-          mocVendors.connect(await ethers.getSigner(vendor)).setMarkup(maxMarkup.add(1)),
+          mocVendors.connect(await ethers.getSigner(vendor)).setMarkup(maxMarkup + 1n),
         ).to.be.revertedWithCustomError(mocVendors, "MarkupTooHigh");
       });
     });

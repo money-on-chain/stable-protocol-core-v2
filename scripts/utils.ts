@@ -1,28 +1,28 @@
-import { ContractReceipt, ContractTransaction } from "ethers";
+import { ContractTransactionReceipt, ContractTransactionResponse } from "ethers";
 import { HardhatRuntimeEnvironment } from "hardhat/types/runtime";
 import { ethers } from "hardhat";
-import { BigNumber } from "@ethersproject/bignumber";
+import { Address } from "hardhat-deploy/types";
+import { DeployParameters, TPParams } from "./types";
 
 export const CONSTANTS = {
-  ZERO_ADDRESS: ethers.constants.AddressZero,
-  MAX_UINT256: ethers.constants.MaxUint256,
-  MAX_BALANCE: ethers.constants.MaxUint256.div((1e17).toString()),
-  PRECISION: BigNumber.from((1e18).toString()),
-  ONE: BigNumber.from((1e18).toString()),
+  ZERO_ADDRESS: ethers.ZeroAddress,
+  MAX_UINT256: ethers.MaxUint256,
+  MAX_BALANCE: ethers.MaxUint256 / BigInt(1e17),
+  PRECISION: BigInt(1e18),
+  ONE: BigInt(1e18),
+  SWAP_FEE: 3000n,
 };
 
-export const DEFAULT_ADMIN_ROLE = "0x0000000000000000000000000000000000000000000000000000000000000000";
-export const MINTER_ROLE = ethers.utils.keccak256(ethers.utils.toUtf8Bytes("MINTER_ROLE"));
-export const BURNER_ROLE = ethers.utils.keccak256(ethers.utils.toUtf8Bytes("BURNER_ROLE"));
-export const PAUSER_ROLE = ethers.utils.keccak256(ethers.utils.toUtf8Bytes("PAUSER_ROLE"));
-export const ENQUEUER_ROLE = ethers.utils.keccak256(ethers.utils.toUtf8Bytes("ENQUEUER_ROLE"));
+export const DEFAULT_ADMIN_ROLE = ethers.ZeroHash;
+export const MINTER_ROLE = ethers.keccak256(ethers.toUtf8Bytes("MINTER_ROLE"));
+export const BURNER_ROLE = ethers.keccak256(ethers.toUtf8Bytes("BURNER_ROLE"));
 
 export const noVendor = CONSTANTS.ZERO_ADDRESS;
 
 export const waitForTxConfirmation = async (
-  tx: Promise<ContractTransaction>,
+  tx: Promise<ContractTransactionResponse>,
   confirmations: number = 1,
-): Promise<ContractReceipt> => {
+): Promise<null | ContractTransactionReceipt> => {
   return (await tx).wait(confirmations);
 };
 
@@ -53,6 +53,7 @@ export const deployUUPSArtifact = async ({
       },
     };
   }
+
   const deployResult = await deploy(`${artifactBaseName}Proxy`, {
     contract,
     from: deployer,
@@ -70,13 +71,13 @@ export const deployUUPSArtifact = async ({
 
 export const deployCollateralToken = (artifactBaseName: string) => async (hre: HardhatRuntimeEnvironment) => {
   const { ctParams } = getNetworkDeployParams(hre);
-  const governorAddress = await getGovernorAddresses(hre);
+  const { governorAddress } = await getGovernorAddresses(hre);
   const { deployer } = await hre.getNamedAccounts();
 
   await deployUUPSArtifact({
     hre,
     artifactBaseName,
-    contract: "MocTC",
+    contract: "MocRC20",
     initializeArgs: [
       ctParams.name,
       ctParams.symbol,
@@ -88,19 +89,52 @@ export const deployCollateralToken = (artifactBaseName: string) => async (hre: H
   return hre.network.live; // prevents re execution on live networks
 };
 
-export const deployQueue = (artifactBaseName: string) => async (hre: HardhatRuntimeEnvironment) => {
+export const deployQueue = async (
+  hre: HardhatRuntimeEnvironment,
+  artifactBaseName: string,
+  mocMultiCollateralGuard: Address,
+) => {
   const { queueParams, mocAddresses } = getNetworkDeployParams(hre);
-  const governorAddress = getGovernorAddresses(hre);
+  // use interimGovernor to add the bucket on the deployment
+  const { interimGovernor } = await getGovernorAddresses(hre);
+  console.log("[WARNING] Using InterimGovernor for MocQueue:", interimGovernor);
+  let mocQueueContract = "MocQueue";
+  if (hre.network.tags.testing) {
+    console.log("[ONLY TESTING] Using MocQueueBasefeeMock for ", artifactBaseName);
+    mocQueueContract = "MocQueueBasefeeMock";
+  }
+  return deployUUPSArtifact({
+    hre,
+    artifactBaseName,
+    contract: mocQueueContract,
+    initializeArgs: [
+      interimGovernor,
+      mocAddresses.pauserAddress,
+      mocMultiCollateralGuard,
+      queueParams.minOperWaitingBlk,
+      queueParams.maxOperWaitingBlk,
+      queueParams.execCostParams,
+    ],
+  });
+};
+
+export const deployMultiCollateralGuard = (artifactBaseName: string) => async (hre: HardhatRuntimeEnvironment) => {
+  const { multiCollateralParams, mocAddresses } = getNetworkDeployParams(hre);
+  // use interimGovernor to add the bucket on the deployment
+  const { interimGovernor } = await getGovernorAddresses(hre);
+  console.log("[WARNING] Using InterimGovernor for MocMultiCollateralGuard:", interimGovernor);
   await deployUUPSArtifact({
     hre,
     artifactBaseName,
-    contract: "MocQueue",
+    contract: "MocMultiCollateralGuard",
     initializeArgs: [
-      governorAddress,
+      interimGovernor,
       mocAddresses.pauserAddress,
-      queueParams.minOperWaitingBlk,
-      queueParams.maxOperPerBatch,
-      queueParams.execFeeParams,
+      multiCollateralParams.microLiquidationExecCost,
+      multiCollateralParams.liquidationExecCost,
+      multiCollateralParams.coinbaseExecFeeRecipient,
+      multiCollateralParams.maxOperPerBatch,
+      multiCollateralParams.useMaxLastPublicationBlock,
     ],
   });
 
@@ -113,23 +147,37 @@ export const getGovernorAddresses = async (hre: HardhatRuntimeEnvironment) => {
     gasLimit,
   } = getNetworkDeployParams(hre);
 
-  // for tests only, we deploy necessary Mocks
-  if (hre.network.tags.testnet || hre.network.tags.local) {
-    const {
-      deployments: { deploy },
-      getNamedAccounts,
-    } = hre;
-    const { deployer } = await getNamedAccounts();
-    // GovernorMock can be re-use by all solutions, so it's deployed using "deploy"
-    const deployResult = await deploy("GovernorMock", {
-      contract: "GovernorMock",
+  const {
+    deployments: { deploy },
+    getNamedAccounts,
+  } = hre;
+  const { deployer } = await getNamedAccounts();
+  if (!governorAddress && !hre.network.tags.testing)
+    throw new Error("Governor address param is required for non testing environments.");
+
+  // We need a governor for intermediate protected actions if a real governor was provided
+  // after all the setups will be changed to it
+  // InterimGovernor can be re-use by all solutions, so it's deployed using "deploy"
+  const interimGovernor = (
+    await deploy("InterimGovernor", {
+      contract: "InterimGovernor",
       from: deployer,
       gasLimit,
-    });
-    console.log("[ONLY TESTING] Using GovernorMock:", deployResult.address);
-    governorAddress = deployResult.address;
+    })
+  ).address;
+  if (!governorAddress) {
+    // GovernorMock can be re-use by all solutions, so it's deployed using "deploy"
+    const governorMock = (
+      await deploy("GovernorMock", {
+        contract: "GovernorMock",
+        from: deployer,
+        gasLimit,
+      })
+    ).address;
+    console.log("[ONLY TESTING] Using GovernorMock:", governorMock);
+    governorAddress = governorMock;
   }
-  return governorAddress;
+  return { governorAddress, interimGovernor };
 };
 
 export const deployVendors = (artifactBaseName: string) => async (hre: HardhatRuntimeEnvironment) => {
@@ -137,23 +185,49 @@ export const deployVendors = (artifactBaseName: string) => async (hre: HardhatRu
     mocAddresses: { pauserAddress, vendorsGuardianAddress },
     vendorsParams: { maxMarkup },
   } = getNetworkDeployParams(hre);
-
+  const { governorAddress } = await getGovernorAddresses(hre);
   await deployUUPSArtifact({
     hre,
     artifactBaseName,
     contract: "MocVendors",
-    initializeArgs: [vendorsGuardianAddress, await getGovernorAddresses(hre), pauserAddress, maxMarkup],
+    initializeArgs: [vendorsGuardianAddress, governorAddress, pauserAddress, maxMarkup],
   });
 
   return hre.network.live; // prevents re execution on live networks
 };
 
 export const getNetworkDeployParams = (hre: HardhatRuntimeEnvironment) => {
-  const network = hre.network.name === "localhost" ? "hardhat" : hre.network.name;
-  return hre.config.networks[network].deployParameters;
+  return hre.config.networks[hre.network.name].deployParameters;
 };
 
-export const addPeggedTokensAndChangeGovernor = async (
+export const addMissingPriceProviders = async ({
+  hre,
+  tpParams,
+  gasLimit,
+}: {
+  hre: HardhatRuntimeEnvironment;
+  tpParams: TPParams[];
+  gasLimit: number;
+}) => {
+  const {
+    deployments: { deploy },
+    getNamedAccounts,
+  } = hre;
+  const { deployer } = await getNamedAccounts();
+  for (let tpParam of tpParams) {
+    if (!tpParam.priceProviderAddress) {
+      const tpPriceProvider = await deploy("PriceProviderMock", {
+        from: deployer,
+        args: [ethers.parseEther("1")],
+        gasLimit,
+      });
+      tpParam.priceProviderAddress = tpPriceProvider.address;
+      console.log(`Deploying Fake PriceProvider for ${tpParam.name} at ${tpPriceProvider.address}`);
+    }
+  }
+};
+
+export const addPeggedTokens = async (
   hre: HardhatRuntimeEnvironment,
   governorAddress: string,
   mocCore: any,
@@ -162,12 +236,13 @@ export const addPeggedTokensAndChangeGovernor = async (
   const gasLimit = getNetworkDeployParams(hre).gasLimit;
   if (tpParams) {
     const { deployments } = hre;
+    const [signer] = await ethers.getSigners();
     for (let i = 0; i < tpParams.tpParams.length; i++) {
-      await deployUUPSArtifact({ hre, artifactBaseName: tpParams.tpParams[i].name, contract: "MocRC20" });
+      const tpArtifact = tpParams.tpParams[i].artifact || "MocRC20";
+      await deployUUPSArtifact({ hre, artifactBaseName: tpParams.tpParams[i].name, contract: tpArtifact });
       const mocRC20TP = await deployments.getOrNull(tpParams.tpParams[i].name + "Proxy");
       if (!mocRC20TP) throw new Error(`No ${tpParams.tpParams[i].name} deployed`);
 
-      const signer = ethers.provider.getSigner();
       const mocRC20Proxy = await ethers.getContractAt("MocRC20", mocRC20TP.address, signer);
       console.log(`Initializing ${tpParams.tpParams[i].name} PeggedToken...`);
       await waitForTxConfirmation(
@@ -181,17 +256,13 @@ export const addPeggedTokensAndChangeGovernor = async (
           },
         ),
       );
+      await addMissingPriceProviders({ hre, tpParams: tpParams.tpParams, gasLimit });
       console.log(`Adding ${tpParams.tpParams[i].name} as PeggedToken ${i}...`);
       await waitForTxConfirmation(
         mocCore.addPeggedToken(
           {
-            tpTokenAddress: mocRC20Proxy.address.toLowerCase(),
-            priceProviderAddress: tpParams.tpParams[i].priceProvider,
-            tpCtarg: tpParams.tpParams[i].ctarg,
-            tpMintFee: tpParams.tpParams[i].mintFee,
-            tpRedeemFee: tpParams.tpParams[i].redeemFee,
-            tpEma: tpParams.tpParams[i].initialEma,
-            tpEmaSf: tpParams.tpParams[i].smoothingFactor,
+            tpTokenAddress: mocRC20Proxy.target.toString(),
+            ...tpParams[i],
           },
           {
             gasLimit,
@@ -200,13 +271,6 @@ export const addPeggedTokensAndChangeGovernor = async (
       );
     }
   }
-  console.log("Renouncing temp governance...");
-  await waitForTxConfirmation(
-    mocCore.changeGovernor(governorAddress, {
-      gasLimit,
-    }),
-  );
-  console.log(`mocCore governor is now: ${governorAddress}`);
 };
 
 export const deployCARC20 = async (
@@ -217,21 +281,117 @@ export const deployCARC20 = async (
 ) => {
   const { deployments, getNamedAccounts } = hre;
   const { deployer } = await getNamedAccounts();
-  const { coreParams, settlementParams, feeParams, tpParams, mocAddresses, gasLimit } = getNetworkDeployParams(hre);
-  const signer = ethers.provider.getSigner();
+  const signer = await ethers.getSigner(deployer);
+  const defaultDeployParams = getNetworkDeployParams(hre);
+
+  const { tpParams, liquidationParams, gasLimit } = defaultDeployParams;
+
+  const { governorAddress } = await getGovernorAddresses(hre);
+
+  const deployedTCContract = await deployments.getOrNull(ctVariant + "Proxy");
+  if (!deployedTCContract) throw new Error(`No ${ctVariant} deployed.`);
+  const collateralToken = await ethers.getContractAt("MocRC20", deployedTCContract.address, signer);
+
+  const deployedMocQueue = await deployments.getOrNull("MocQueueCARC20Proxy");
+  if (!deployedMocQueue) throw new Error("No MocQueue deployed.");
+
+  const deployedMocMultiCollateralGuard = await deployments.getOrNull("MocMultiCollateralGuardCARC20Proxy");
+  if (!deployedMocMultiCollateralGuard) throw new Error("No MocMultiCollateralGuard deployed.");
+
+  const mocCARC20 = await deployCARC20With(
+    hre,
+    mocCARC20Variant,
+    extraInitParams,
+    defaultDeployParams,
+    await collateralToken.getAddress(),
+    deployedMocQueue.address,
+  );
+
+  console.log("Delegating CT roles to Moc", mocCARC20.address);
+  // Assign TC Roles, and renounce deployer ADMIN
+  await waitForTxConfirmation(collateralToken.transferAllRoles(mocCARC20.address));
+
+  console.log("initialization completed!");
+
+  // Governor is mocked, and we can:
+  // - add pegged tokens
+  // - register the bucket on the queue
+  // - register the bucket on the multicollateralGuard
+  const mocCore = await ethers.getContractAt("MocCARC20", mocCARC20.address, signer);
+  if (tpParams) {
+    await addMissingPriceProviders({ hre, tpParams: tpParams.tpParams, gasLimit });
+    await addPeggedTokens(hre, governorAddress, mocCore, tpParams);
+    console.log(`[ATTENTION] Changing governor for MocCore. Governor address: ${governorAddress}`);
+    await waitForTxConfirmation(mocCore.changeGovernor(governorAddress));
+  }
+
+  const mocQueue = await ethers.getContractAt("MocQueue", deployedMocQueue.address, signer);
+  console.log(`Registering MocRC20 bucket as enqueuer: ${mocCARC20.address}`);
+  await waitForTxConfirmation(mocQueue.registerBucket(mocCARC20.address));
+
+  const mocMultiCollateralGuard = await ethers.getContractAt(
+    "MocMultiCollateralGuard",
+    deployedMocMultiCollateralGuard.address,
+    signer,
+  );
+
+  let acCoinbasePriceProviderAddress = liquidationParams.acCoinbasePriceProviderAddress;
+  // for tests we deploy a AC coinbase and max AC to swap mocked providers
+  if (hre.network.tags.testing) {
+    const deploy = async (artifact: string, contract: string, args?: any[]) => {
+      const deployedArtifact = await deployments.deploy(artifact, {
+        contract,
+        from: deployer,
+        gasLimit,
+        args,
+      });
+      console.log(`[ONLY TESTING] ${artifact} deployed to: ${deployedArtifact.address}`);
+      return deployedArtifact.address;
+    };
+    acCoinbasePriceProviderAddress = await deploy("ACCoinbasePriceProviderMock", "PriceProviderMock", [
+      ethers.parseEther("1"),
+    ]);
+  }
+
+  await waitForTxConfirmation(
+    mocMultiCollateralGuard.addBucket(
+      mocCARC20.address,
+      {
+        acCoinbasePriceProvider: acCoinbasePriceProviderAddress,
+        rebalanceExecFeeRecipient: ethers.Wallet.createRandom(),
+        rtcThrld: liquidationParams.rtcThrld,
+        microLiquidationThrld: liquidationParams.microLiquidationThrld,
+        penaltyRate: liquidationParams.penaltyRate,
+      },
+      [], // mocSwappers array, empty because it's the first bucket
+    ),
+  );
+
+  console.log(
+    `[ATTENTION] Changing governor for MocQueue and MocMultiCollateralGuard. Governor address: ${governorAddress}`,
+  );
+  await waitForTxConfirmation(mocQueue.changeGovernor(governorAddress));
+  await waitForTxConfirmation(mocMultiCollateralGuard.changeGovernor(governorAddress));
+};
+
+export const deployCARC20With = async (
+  hre: HardhatRuntimeEnvironment,
+  mocCARC20Variant: string,
+  extraInitParams = {},
+  deployParameters: DeployParameters,
+  tcTokenAddress: Address,
+  mocQueueAddress: Address,
+): Promise<any> => {
+  const { deployments, getNamedAccounts } = hre;
+  const { deployer, pauser } = await getNamedAccounts();
+
+  const { coreParams, settlementParams, feeParams, mocAddresses, tpParams, gasLimit } = deployParameters;
 
   const deployedMocExpansionContract = await deployments.getOrNull("MocCARC20Expansion");
   if (!deployedMocExpansionContract) throw new Error("No MocCARC20Expansion deployed.");
 
-  const deployedTCContract = await deployments.getOrNull(ctVariant + "Proxy");
-  if (!deployedTCContract) throw new Error(`No ${ctVariant} deployed.`);
-  const CollateralToken = await ethers.getContractAt("MocTC", deployedTCContract.address, signer);
-
   const deployedMocVendors = await deployments.getOrNull("MocVendorsCARC20Proxy");
   if (!deployedMocVendors) throw new Error("No MocVendors deployed.");
-
-  const deployedMocQueue = await deployments.getOrNull("MocQueueCARC20Proxy");
-  if (!deployedMocQueue) throw new Error("No MocQueue deployed.");
 
   let {
     collateralAssetAddress,
@@ -245,93 +405,87 @@ export const deployCARC20 = async (
     maxOpDiffProviderAddress,
   } = mocAddresses;
 
-  // for tests and testnet we deploy a Governor Mock
-  const governorAddress = getGovernorAddresses(hre);
-
   // for tests we deploy a Collateral Asset mock, a FeeToken mock and its price provider
-  if (hre.network.tags.local) {
+  if (hre.network.tags.testing) {
+    const deploy = async (artifact: string, contract: string, args?: any[]) => {
+      const deployedArtifact = await deployments.deploy(artifact, {
+        contract,
+        from: deployer,
+        gasLimit,
+        args,
+      });
+      console.log(`[ONLY TESTING] ${artifact} deployed to: ${deployedArtifact.address}`);
+      return deployedArtifact.address;
+    };
     // use deployments.deploy to get contract in fixture using deployments.getOrNull
-    const deployedERC20MockContract = await deployments.deploy("CollateralAssetCARC20", {
-      contract: "ERC20Mock",
-      from: deployer,
-      gasLimit,
-    });
-    collateralAssetAddress = deployedERC20MockContract.address;
+    collateralAssetAddress = collateralAssetAddress || (await deploy("CollateralAssetCARC20", "ERC20Mock"));
 
-    const rc20MockFactory = await ethers.getContractFactory("ERC20Mock");
-    feeTokenAddress = (await rc20MockFactory.deploy()).address;
-
-    const priceProviderMockFactory = await ethers.getContractFactory("PriceProviderMock");
-    feeTokenPriceProviderAddress = (await priceProviderMockFactory.deploy(ethers.utils.parseEther("1"))).address;
-
-    const DataProviderMockFactory = await ethers.getContractFactory("DataProviderMock");
-    maxAbsoluteOpProviderAddress = (await DataProviderMockFactory.deploy(CONSTANTS.MAX_UINT256)).address;
-    maxOpDiffProviderAddress = (await DataProviderMockFactory.deploy(CONSTANTS.MAX_UINT256)).address;
+    feeTokenAddress = await deploy("FeeTokenMock", "ERC20Mock");
+    feeTokenPriceProviderAddress = await deploy("FeeTokenPriceProviderMock", "PriceProviderMock", [
+      ethers.parseEther("1"),
+    ]);
+    maxAbsoluteOpProviderAddress = await deploy("MaxAbsoluteOpProviderMock", "DataProviderMock", [
+      CONSTANTS.MAX_UINT256,
+    ]);
+    maxOpDiffProviderAddress = await deploy("MaxOpDiffProviderMock", "DataProviderMock", [CONSTANTS.MAX_UINT256]);
+    console.log(`[ONLY TESTING] Using Pauser: ${pauser}`);
+    // While testing, we use deployer as pauser
+    pauserAddress = pauser;
   }
-  const mocCARC20 = await deployUUPSArtifact({
-    hre,
-    artifactBaseName: mocCARC20Variant,
-    contract: mocCARC20Variant,
-    initializeArgs: [
-      {
-        initializeCoreParams: {
-          initializeBaseBucketParams: {
-            mocQueueAddress: deployedMocQueue.address,
-            feeTokenAddress,
-            feeTokenPriceProviderAddress,
-            tcTokenAddress: CollateralToken.address,
-            mocFeeFlowAddress,
-            mocAppreciationBeneficiaryAddress,
-            protThrld: coreParams.protThrld,
-            liqThrld: coreParams.liqThrld,
+
+  const { governorAddress, interimGovernor } = await getGovernorAddresses(hre);
+
+  const initializeArgs = [
+    {
+      initializeCoreParams: {
+        initializeBaseBucketParams: {
+          mocQueueAddress,
+          feeTokenAddress,
+          feeTokenPriceProviderAddress,
+          tcTokenAddress,
+          mocFeeFlowAddress,
+          mocAppreciationBeneficiaryAddress,
+          protThrld: coreParams.protThrld,
+          liqThrld: coreParams.liqThrld,
+          operationsFeeParams: {
             feeRetainer: feeParams.feeRetainer,
-            tcMintFee: feeParams.mintFee,
-            tcRedeemFee: feeParams.redeemFee,
+            tcMintFee: feeParams.tcMintFee,
+            tcRedeemFee: feeParams.tcRedeemFee,
             swapTPforTPFee: feeParams.swapTPforTPFee,
             swapTPforTCFee: feeParams.swapTPforTCFee,
             swapTCforTPFee: feeParams.swapTCforTPFee,
             redeemTCandTPFee: feeParams.redeemTCandTPFee,
             mintTCandTPFee: feeParams.mintTCandTPFee,
             feeTokenPct: feeParams.feeTokenPct,
-            successFee: coreParams.successFee,
-            appreciationFactor: coreParams.appreciationFactor,
-            bes: settlementParams.bes,
-            tcInterestCollectorAddress,
-            tcInterestRate: coreParams.tcInterestRate,
-            tcInterestPaymentBlockSpan: coreParams.tcInterestPaymentBlockSpan,
-            maxAbsoluteOpProviderAddress,
-            maxOpDiffProviderAddress,
-            decayBlockSpan: coreParams.decayBlockSpan,
-            allowDifferentRecipient: coreParams.allowDifferentRecipient,
           },
-          governorAddress,
-          pauserAddress,
-          mocCoreExpansion: deployedMocExpansionContract.address,
-          emaCalculationBlockSpan: coreParams.emaCalculationBlockSpan,
-          mocVendors: deployedMocVendors.address,
+          successFee: coreParams.successFee,
+          appreciationFactor: coreParams.appreciationFactor,
+          settlementTimeSpan: settlementParams.settlementTimeSpan,
+          tcInterestCollectorAddress,
+          tcInterestRate: coreParams.tcInterestRate,
+          tcInterestPaymentTimeSpan: coreParams.tcInterestPaymentTimeSpan,
+          maxAbsoluteOpProviderAddress,
+          maxOpDiffProviderAddress,
+          decayTimeSpan: coreParams.decayTimeSpan,
+          allowDifferentRecipient: coreParams.allowDifferentRecipient,
         },
-        acTokenAddress: collateralAssetAddress,
-        ...extraInitParams,
+        governorAddress: tpParams ? interimGovernor : governorAddress, // use interimGovernor to add TPs
+        pauserAddress,
+        mocCoreExpansion: deployedMocExpansionContract.address,
+        emaCalculationTimeSpan: coreParams.emaCalculationTimeSpan,
+        mocVendors: deployedMocVendors.address,
       },
-    ],
+      acTokenAddress: collateralAssetAddress,
+      ...extraInitParams,
+    },
+  ];
+
+  const mocCARC20 = deployUUPSArtifact({
+    hre,
+    artifactBaseName: mocCARC20Variant,
+    contract: "MocCARC20",
+    initializeArgs,
   });
-
-  console.log("Delegating CT roles to Moc");
-  // Assign TC Roles, and renounce deployer ADMIN
-  await waitForTxConfirmation(CollateralToken.transferAllRoles(mocCARC20.address));
-
-  console.log("initialization completed!");
-  // for testnet we add some Pegged Token and then transfer governance to the real governor
-  if (hre.network.tags.testnet) {
-    await addPeggedTokensAndChangeGovernor(hre, mocAddresses.governorAddress, mocCARC20, tpParams);
-  }
-
-  if (hre.network.tags.local) {
-    // On local environment, Governor is mocked, and we can register the bucket without changer
-    const mocQueue = await ethers.getContractAt("MocQueue", deployedMocQueue.address, signer);
-    console.log(`Registering MocRC20 bucket as enqueuer: ${mocCARC20.address}`);
-    await mocQueue.registerBucket(mocCARC20.address);
-  }
 
   return mocCARC20;
 };

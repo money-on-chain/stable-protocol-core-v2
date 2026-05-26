@@ -9,7 +9,7 @@ module.exports = {
   providerOptions: {
     mnemonic,
   },
-  skipFiles: ["mocks", "test", "echidna"],
+  skipFiles: ["mocks", "test"],
   mocha: {
     grep: /.*gas estimation.*/i,
     invert: true,

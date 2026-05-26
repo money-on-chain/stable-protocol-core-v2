@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // slither-disable-next-line solc-version
-pragma solidity 0.8.20;
+pragma solidity 0.8.24;
 
 import { ERC20, ERC20Burnable } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
 
@@ -35,7 +35,7 @@ contract ERC20Mock is ERC20Burnable {
             return false;
         }
         if (failType == FailType.failWithRevert) {
-            // solhint-disable-next-line reason-string
+            // solhint-disable-next-line
             require(false);
         }
         return super.transfer(to, amount);

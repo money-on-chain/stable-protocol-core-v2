@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: UNLICENSED
-pragma solidity 0.8.20;
+pragma solidity 0.8.24;
 
 /**
  * @title IDataProvider
- * @notice Amphiraos-Oracle Interface for peeking the data from an oracle
+ * @notice Interface for peeking the data from an oracle,
+ *         compatible with Amphiraos and OMoC-Decentralized Oracles
  * @dev https://github.com/money-on-chain/Amphiraos-Oracle
+ * @dev https://github.com/money-on-chain/OMoC-Decentralized-Oracle
  */
 interface IDataProvider {
     /**

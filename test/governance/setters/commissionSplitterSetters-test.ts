@@ -1,12 +1,12 @@
 import { expect } from "chai";
 import { ethers, getNamedAccounts } from "hardhat";
 import { Address } from "hardhat-deploy/types";
-import { GovernorMock, CommissionSplitter } from "../../../typechain";
+import { CommissionSplitterRC20, GovernorMock } from "../../../typechain";
 import { ERRORS, deployCommissionSplitter, pEth } from "../../helpers/utils";
 
 describe("Feature: Verify all CommissionSplitter config settings are protected by governance", () => {
   let governorMock: GovernorMock;
-  let commissionSplitter: CommissionSplitter;
+  let commissionSplitter: CommissionSplitterRC20;
   let alice: Address, bob: Address, deployer: Address;
 
   before(async () => {
@@ -16,17 +16,17 @@ describe("Feature: Verify all CommissionSplitter config settings are protected b
     governorMock = await governorMockFactory.deploy();
 
     const initParams = {
-      governorAddress: governorMock.address,
       acToken: deployer, // Not relevant for this tests
+      governorAddress: governorMock.target.toString(),
       feeToken: deployer, // Not relevant for this tests
       acTokenAddressRecipient1: alice,
       acTokenAddressRecipient2: bob,
-      acTokenPctToRecipient1: pEth(1).div(10),
+      acTokenPctToRecipient1: pEth(1) / 10n,
       feeTokenAddressRecipient1: alice,
       feeTokenAddressRecipient2: bob,
-      feeTokenPctToRecipient1: pEth(2).div(10),
+      feeTokenPctToRecipient1: pEth(2) / 10n,
     };
-    commissionSplitter = await deployCommissionSplitter(initParams);
+    commissionSplitter = (await deployCommissionSplitter(initParams)) as CommissionSplitterRC20;
   });
 
   describe("GIVEN the Governor has authorized the change", () => {

@@ -1,6 +1,7 @@
-
 name: Test
-on: [workflow_dispatch]
+on:
+  - workflow_dispatch
+  - push
 env:
   INFURA_API_KEY: "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
   MNEMONIC: "here is where your twelve words mnemonic should be put my friend"
@@ -12,6 +13,10 @@ jobs:
     strategy:
       matrix:
         node-version: [22.14.0]
+
+    env:
+      ETH_MAINNET_RPC: ${{ secrets.ETH_MAINNET_RPC }}
+      RSK_MAINNET_RPC: ${{ secrets.RSK_MAINNET_RPC }}
 
     steps:
       - uses: actions/checkout@v3

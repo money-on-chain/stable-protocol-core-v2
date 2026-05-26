@@ -1,37 +1,45 @@
 // @ts-nocheck
+import { formatUnits } from "ethers";
 import { getNamedAccounts } from "hardhat";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
-import { mineUpTo, simParams } from "../helpers/utils";
+import { time } from "../helpers/utils";
 
-const gasEstimationBehavior = function () {
+const gasEstimationBehavior = function (network, netParams) {
   let mocContracts: any;
   let mocFunctions: any;
   let deployer: Address;
   let gasSummaries = {};
-  const { gasPrice, blockGasLimit, btcUsdPrice } = simParams();
   const TP_0 = 0;
   const TP_1 = 1;
 
-  const gasData = (estimatedGas: number) => {
-    const usdKey = `~USD fee (BTC/USD: ${(Number(btcUsdPrice) / 1e3).toFixed(1)}k)`;
-    const gasKey = `fee (gasPrice: ${(Number(gasPrice) / 1e6).toFixed(1)}m)`;
+  const gasData = (rawEstimatedGas: number) => {
+    const estimatedGas = Math.round(rawEstimatedGas * netParams.gasAdjustmentMultiplier);
+    const limit = netParams.blockGasLimit;
     const result = {
-      blockGasLimit,
+      blockGasLimit: limit,
       estimatedGas: estimatedGas,
-      gasLeftPct: (((blockGasLimit - estimatedGas) / blockGasLimit) * 100).toFixed(2) + "%",
+      gasLeftPct: (((limit - estimatedGas) / limit) * 100).toFixed(2) + "%",
     };
-    result[gasKey] = estimatedGas * gasPrice;
-    result[usdKey] = ((result[gasKey] * btcUsdPrice) / 1e18).toFixed(2);
+
+    for (const priceField of ["min", "avg", "median", "max"]) {
+      const gasPrice = netParams.gasPricesWei[priceField];
+      const gasUsed = estimatedGas * gasPrice;
+      result[`${priceField} fee @ ${formatUnits(gasPrice, "gwei")}gw`] = gasUsed;
+
+      result[`$ ${priceField}`] = ((gasUsed * netParams.feeTokenPrice) / 1e18).toFixed(4);
+    }
+
     return result;
   };
 
   const setGasUsed = async (op, tx) => {
-    const gasUsed = (await tx.wait()).gasUsed.toNumber();
+    const gasUsed = Number((await tx.wait())?.gasUsed);
     Object.assign(gasSummaries, { [op]: gasData(gasUsed) });
   };
 
-  describe("Feature: queuing gas estimation", function () {
+  const describeConditional = process.env.GAS_ESTIMATION === "true" ? describe : describe.skip;
+  describeConditional("Feature: queuing gas estimation", function () {
     beforeEach(async function () {
       mocContracts = this.mocContracts;
       mocFunctions = this.mocFunctions;
@@ -58,7 +66,7 @@ const gasEstimationBehavior = function () {
           redeemTCandTP: () => mocFunctions.redeemTCandTP({ ...common }),
           mintTCandTP: () => mocFunctions.mintTCandTP({ ...common }),
           execSettlement: async () => {
-            await mineUpTo(await mocContracts.mocImpl.bns());
+            await time.increaseTo(await mocContracts.mocImpl.nextSettlementTime());
             return mocContracts.mocImpl.execSettlement();
           },
         };
@@ -66,8 +74,11 @@ const gasEstimationBehavior = function () {
         for (let op of Object.keys(ops)) {
           await setGasUsed(op, await ops[op]());
           // gas spent should be less than 50% of block gas limit
-          expect(gasSummaries[op].estimatedGas, op).lt(blockGasLimit / 2);
+          expect(gasSummaries[op].estimatedGas, op).lt(netParams.blockGasLimit / 2);
         }
+        console.log(
+          `${network} Queueing; Price: $${netParams.feeTokenPrice}; Gas adjustment: ${netParams.gasAdjustmentMultiplier}`,
+        );
         console.table(gasSummaries);
       }).timeout(10e6);
     });

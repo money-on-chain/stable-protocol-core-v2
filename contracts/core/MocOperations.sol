@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: UNLICENSED
-pragma solidity 0.8.20;
+pragma solidity 0.8.24;
 
 import { MocCore } from "./MocCore.sol";
 import { MocQueue } from "../queue/MocQueue.sol";
@@ -21,6 +21,8 @@ abstract contract MocOperations is MocCore {
         _;
     }
 
+    // ----------------- Abstract Functions ---------------------
+
     /**
      * @notice get the amount of coinbase sent to be used as execution fee
      * @dev this function must be overridden by the AC implementation
@@ -29,13 +31,40 @@ abstract contract MocOperations is MocCore {
      * @return qACmax maximum amount of Collateral Asset that can be spent on the Operation
      * @return execFee amount of coinbase to be payed as execution Fee
      */
-    /* solhint-disable no-empty-blocks */
     function _getExecFeeSent(
         uint256 qACTotal_,
         MocQueueExecFees.OperType operType_
-    ) internal virtual returns (uint256 qACmax, uint256 execFee) {}
+    ) internal virtual returns (uint256 qACmax, uint256 execFee);
 
-    /* solhint-enable no-empty-blocks */
+    /**
+     * @notice while executing a pending Operation, if it fails we need to unlock user's funds
+     * @param owner_ funds owner, address to be returned to
+     * @param qACToUnlock_ AC amount to be unlocked
+     */
+    function unlockACInPending(address owner_, uint256 qACToUnlock_) external onlyMocQueue {
+        unchecked {
+            qACLockedInPending -= qACToUnlock_;
+        }
+        acTransfer(owner_, qACToUnlock_);
+    }
+
+    // ----------------- Internal Functions ---------------------
+
+    /**
+     * @notice sends the fee to MocMultiCollateralGuard for later execution
+     * @param qACTotal_ provided Collateral Asset amount
+     * @param operType_ Operation Type
+     * @return qACmax maximum amount of Collateral Asset that can be spent on the Operation
+     */
+    function _transferExecFee(
+        uint256 qACTotal_,
+        MocQueueExecFees.OperType operType_
+    ) internal returns (uint256 qACmax) {
+        uint256 execFee;
+        (qACmax, execFee) = _getExecFeeSent(qACTotal_, operType_);
+        (bool success, ) = payable(address(_getMocMultiCollateralGuard())).call{ value: execFee }("");
+        if (!success) revert TransferFailed();
+    }
 
     /**
      * @notice while registering a pending Operation, we need to lock user's funds until it's executed
@@ -77,7 +106,7 @@ abstract contract MocOperations is MocCore {
         address recipient_,
         address vendor_
     ) internal notLiquidated notPaused checkRecipient(msg.sender, recipient_) returns (uint256 operId) {
-        (uint256 qACmax, uint256 execFee) = _getExecFeeSent(qACmax_, MocQueueExecFees.OperType.mintTC);
+        uint256 qACmax = _transferExecFee(qACmax_, MocQueueExecFees.OperType.mintTC);
         MintTCParams memory params = MintTCParams({
             qTC: qTC_,
             qACmax: qACmax,
@@ -85,7 +114,7 @@ abstract contract MocOperations is MocCore {
             recipient: recipient_,
             vendor: vendor_
         });
-        operId = MocQueue(mocQueue).queueMintTC{ value: execFee }(params);
+        operId = MocQueue(mocQueue).queueMintTC(params);
         _lockACInPending(qACmax);
     }
 
@@ -104,6 +133,7 @@ abstract contract MocOperations is MocCore {
         address recipient_,
         address vendor_
     ) internal notLiquidated notPaused checkRecipient(msg.sender, recipient_) returns (uint256 operId) {
+        _transferExecFee(msg.value, MocQueueExecFees.OperType.redeemTC);
         RedeemTCParams memory params = RedeemTCParams({
             qTC: qTC_,
             qACmin: qACmin_,
@@ -111,7 +141,7 @@ abstract contract MocOperations is MocCore {
             recipient: recipient_,
             vendor: vendor_
         });
-        operId = MocQueue(mocQueue).queueRedeemTC{ value: msg.value }(params);
+        operId = MocQueue(mocQueue).queueRedeemTC(params);
         _lockTCInPending(qTC_);
     }
 
@@ -133,7 +163,7 @@ abstract contract MocOperations is MocCore {
         address recipient_,
         address vendor_
     ) internal notLiquidated notPaused checkRecipient(msg.sender, recipient_) returns (uint256 operId) {
-        (uint256 qACmax, uint256 execFee) = _getExecFeeSent(qACmax_, MocQueueExecFees.OperType.mintTP);
+        uint256 qACmax = _transferExecFee(qACmax_, MocQueueExecFees.OperType.mintTP);
         MintTPParams memory params = MintTPParams({
             tp: tp_,
             qTP: qTP_,
@@ -142,7 +172,7 @@ abstract contract MocOperations is MocCore {
             recipient: recipient_,
             vendor: vendor_
         });
-        operId = MocQueue(mocQueue).queueMintTP{ value: execFee }(params);
+        operId = MocQueue(mocQueue).queueMintTP(params);
         _lockACInPending(qACmax);
     }
 
@@ -163,6 +193,7 @@ abstract contract MocOperations is MocCore {
         address recipient_,
         address vendor_
     ) internal notLiquidated notPaused checkRecipient(msg.sender, recipient_) returns (uint256 operId) {
+        _transferExecFee(msg.value, MocQueueExecFees.OperType.redeemTP);
         RedeemTPParams memory params = RedeemTPParams({
             tp: tp_,
             qTP: qTP_,
@@ -171,7 +202,7 @@ abstract contract MocOperations is MocCore {
             recipient: recipient_,
             vendor: vendor_
         });
-        operId = MocQueue(mocQueue).queueRedeemTP{ value: msg.value }(params);
+        operId = MocQueue(mocQueue).queueRedeemTP(params);
         _lockTPInPending(IERC20Upgradeable(tp_), qTP_);
     }
 
@@ -197,7 +228,7 @@ abstract contract MocOperations is MocCore {
         address recipient_,
         address vendor_
     ) internal notLiquidated notPaused checkRecipient(msg.sender, recipient_) returns (uint256 operId) {
-        (uint256 qACmax, uint256 execFee) = _getExecFeeSent(qACmax_, MocQueueExecFees.OperType.mintTCandTP);
+        uint256 qACmax = _transferExecFee(qACmax_, MocQueueExecFees.OperType.mintTCandTP);
         MintTCandTPParams memory params = MintTCandTPParams({
             tp: tp_,
             qTP: qTP_,
@@ -206,7 +237,7 @@ abstract contract MocOperations is MocCore {
             recipient: recipient_,
             vendor: vendor_
         });
-        operId = MocQueue(mocQueue).queueMintTCandTP{ value: execFee }(params);
+        operId = MocQueue(mocQueue).queueMintTCandTP(params);
         _lockACInPending(qACmax);
     }
 
@@ -233,6 +264,7 @@ abstract contract MocOperations is MocCore {
         address recipient_,
         address vendor_
     ) internal notLiquidated notPaused checkRecipient(msg.sender, recipient_) returns (uint256 operId) {
+        _transferExecFee(msg.value, MocQueueExecFees.OperType.redeemTCandTP);
         RedeemTCandTPParams memory params = RedeemTCandTPParams({
             tp: tp_,
             qTC: qTC_,
@@ -242,7 +274,7 @@ abstract contract MocOperations is MocCore {
             recipient: recipient_,
             vendor: vendor_
         });
-        operId = MocQueue(mocQueue).queueRedeemTCandTP{ value: msg.value }(params);
+        operId = MocQueue(mocQueue).queueRedeemTCandTP(params);
         _lockTCInPending(qTC_);
         _lockTPInPending(IERC20Upgradeable(tp_), qTP_);
     }
@@ -268,7 +300,7 @@ abstract contract MocOperations is MocCore {
         address recipient_,
         address vendor_
     ) internal notLiquidated notPaused checkRecipient(msg.sender, recipient_) returns (uint256 operId) {
-        (uint256 qACmax, uint256 execFee) = _getExecFeeSent(qACmax_, MocQueueExecFees.OperType.swapTPforTP);
+        uint256 qACmax = _transferExecFee(qACmax_, MocQueueExecFees.OperType.swapTPforTP);
         SwapTPforTPParams memory params = SwapTPforTPParams({
             tpFrom: tpFrom_,
             tpTo: tpTo_,
@@ -279,7 +311,7 @@ abstract contract MocOperations is MocCore {
             recipient: recipient_,
             vendor: vendor_
         });
-        operId = MocQueue(mocQueue).queueSwapTPforTP{ value: execFee }(params);
+        operId = MocQueue(mocQueue).queueSwapTPforTP(params);
         _lockTPInPending(IERC20Upgradeable(tpFrom_), qTP_);
         _lockACInPending(qACmax);
     }
@@ -303,7 +335,7 @@ abstract contract MocOperations is MocCore {
         address recipient_,
         address vendor_
     ) internal notLiquidated notPaused checkRecipient(msg.sender, recipient_) returns (uint256 operId) {
-        (uint256 qACmax, uint256 execFee) = _getExecFeeSent(qACmax_, MocQueueExecFees.OperType.swapTPforTC);
+        uint256 qACmax = _transferExecFee(qACmax_, MocQueueExecFees.OperType.swapTPforTC);
         SwapTPforTCParams memory params = SwapTPforTCParams({
             tp: tp_,
             qTP: qTP_,
@@ -313,7 +345,7 @@ abstract contract MocOperations is MocCore {
             recipient: recipient_,
             vendor: vendor_
         });
-        operId = MocQueue(mocQueue).queueSwapTPforTC{ value: execFee }(params);
+        operId = MocQueue(mocQueue).queueSwapTPforTC(params);
         _lockTPInPending(IERC20Upgradeable(tp_), qTP_);
         _lockACInPending(qACmax);
     }
@@ -337,7 +369,7 @@ abstract contract MocOperations is MocCore {
         address recipient_,
         address vendor_
     ) internal notLiquidated notPaused checkRecipient(msg.sender, recipient_) returns (uint256 operId) {
-        (uint256 qACmax, uint256 execFee) = _getExecFeeSent(qACmax_, MocQueueExecFees.OperType.swapTCforTP);
+        uint256 qACmax = _transferExecFee(qACmax_, MocQueueExecFees.OperType.swapTCforTP);
         SwapTCforTPParams memory params = SwapTCforTPParams({
             tp: tp_,
             qTC: qTC_,
@@ -347,7 +379,7 @@ abstract contract MocOperations is MocCore {
             recipient: recipient_,
             vendor: vendor_
         });
-        operId = MocQueue(mocQueue).queueSwapTCforTP{ value: execFee }(params);
+        operId = MocQueue(mocQueue).queueSwapTCforTP(params);
         _lockTCInPending(qTC_);
         _lockACInPending(qACmax);
     }
@@ -469,7 +501,14 @@ abstract contract MocOperations is MocCore {
     )
         external
         onlyMocQueue
-        returns (uint256 qACtotalNeeded, uint256 qTCMinted, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
+        returns (
+            uint256 qACtoMintTC,
+            uint256 qACtoMintTP,
+            uint256 qACtoSpent,
+            uint256 qTCMinted,
+            uint256 qFeeTokenTotalNeeded,
+            FeeCalcs memory feeCalcs
+        )
     {
         return _mintTCandTPto(params_);
     }
@@ -483,9 +522,18 @@ abstract contract MocOperations is MocCore {
     )
         external
         onlyMocQueue
-        returns (uint256 qACtoRedeem, uint256 qTPRedeemed, uint256 qFeeTokenTotalNeeded, FeeCalcs memory feeCalcs)
+        returns (
+            uint256 qACtoRedeemTC,
+            uint256 qACtoRedeemTP,
+            uint256 qACtoReceive,
+            uint256 qTPRedeemed,
+            uint256 qFeeTokenTotalNeeded,
+            FeeCalcs memory feeCalcs
+        )
     {
-        (qACtoRedeem, qTPRedeemed, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCandTPto(params_);
+        (qACtoRedeemTC, qACtoRedeemTP, qACtoReceive, qTPRedeemed, qFeeTokenTotalNeeded, feeCalcs) = _redeemTCandTPto(
+            params_
+        );
         // return the unused locked TPs
         unchecked {
             uint256 qTPDif = params_.qTP - qTPRedeemed;
@@ -534,14 +582,6 @@ abstract contract MocOperations is MocCore {
     {
         return _swapTPforTPto(params_);
     }
-
-    /**
-     * @notice while executing a pending Operation, if it fails we need to unlock user's funds
-     * @dev this function must be overridden by the AC implementation
-     * @param owner_ funds owner, address to be returned to
-     * @param qACToUnlock_ AC amount to be unlocked
-     */
-    function unlockACInPending(address owner_, uint256 qACToUnlock_) external virtual;
 
     /**
      * @notice while executing a pending Operation, if it fails we need to unlock user's tokens

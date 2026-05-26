@@ -1,26 +1,28 @@
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
 import { redeemTCBehavior } from "../behaviors/redeemTC.behavior";
 import { redeemTCQueueBehavior } from "../behaviors/queue/redeemTCQueue.behavior";
-import { tpParams } from "../helpers/utils";
+import { timedDescribe, tpParams } from "../helpers/utils";
 import { fixtureDeployedMocRC20 } from "./fixture";
 
-describe("Feature: MocCARC20 redeem TC", function () {
+timedDescribe("Feature: MocCARC20 redeem TC", function () {
   describe("GIVEN a MocCARC20 implementation deployed with mocQueueMock", function () {
-    beforeEach(async function () {
-      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, true);
-      this.mocContracts = await fixtureDeploy();
-      this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
-    });
-    redeemTCBehavior();
+    async function setup() {
+      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, "MocQueueMock");
+      const mocContracts = await fixtureDeploy();
+      const mocFunctions = await mocFunctionsRC20(mocContracts);
+      return { mocContracts, mocFunctions };
+    }
+    redeemTCBehavior(setup);
   });
 
   describe("GIVEN a MocCARC20 implementation deployed behind MocQueue", function () {
-    beforeEach(async function () {
-      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, false);
-      this.mocContracts = await fixtureDeploy();
-      this.mocFunctions = await mocFunctionsRC20(this.mocContracts);
-    });
+    async function setup() {
+      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, "MocQueueBasefeeMock");
+      const mocContracts = await fixtureDeploy();
+      const mocFunctions = await mocFunctionsRC20(mocContracts);
+      return { mocContracts, mocFunctions };
+    }
 
-    redeemTCQueueBehavior();
+    redeemTCQueueBehavior(setup);
   });
 });

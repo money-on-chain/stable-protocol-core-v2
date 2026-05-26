@@ -1,16 +1,16 @@
 import hre, { getNamedAccounts } from "hardhat";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
-import { BigNumber, ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { MocCACoinbase, PriceProviderMock } from "../../typechain";
 import { mocFunctionsCoinbase } from "../helpers/mocFunctionsCoinbase";
-import { mineNBlocks, pEth, getNetworkDeployParams } from "../helpers/utils";
+import { time, pEth, getNetworkDeployParams, timedDescribe } from "../helpers/utils";
 import { assertPrec } from "../helpers/assertHelper";
 import { fixtureDeployedMocCoinbase } from "./../coinbase/fixture";
 
 const { coreParams } = getNetworkDeployParams(hre);
 
-describe("Feature: Ema Calculation", function () {
+timedDescribe("Feature: Ema Calculation", function () {
   let mocContracts: any;
   let mocFunctions: any;
   let mocImpl: MocCACoinbase;
@@ -22,40 +22,40 @@ describe("Feature: Ema Calculation", function () {
   const tpParams = [
     {
       price: pEth(235),
-      ctarg: pEth(5),
-      initialEma: pEth(212.04),
-      smoothingFactor: pEth(0.05),
+      tpCtarg: pEth(5),
+      tpEma: pEth(212.04),
+      tpEmaSf: pEth(0.05),
     },
     {
       price: pEth(5.25),
-      ctarg: pEth(4),
-      initialEma: pEth(5.04),
-      smoothingFactor: pEth(0.05),
+      tpCtarg: pEth(4),
+      tpEma: pEth(5.04),
+      tpEmaSf: pEth(0.05),
     },
     {
       price: pEth(934.58),
-      ctarg: pEth(3.5),
-      initialEma: pEth(837.33),
-      smoothingFactor: pEth(0.01),
+      tpCtarg: pEth(3.5),
+      tpEma: pEth(837.33),
+      tpEmaSf: pEth(0.01),
     },
     {
       price: pEth(20.1),
-      ctarg: pEth(3),
-      initialEma: pEth(20.23),
-      smoothingFactor: pEth(0.01),
+      tpCtarg: pEth(3),
+      tpEma: pEth(20.23),
+      tpEmaSf: pEth(0.01),
     },
   ];
 
   beforeEach(async function () {
     ({ deployer, alice, bob } = await getNamedAccounts());
-    const fixtureDeploy = fixtureDeployedMocCoinbase(peggedAmount, tpParams, true);
+    const fixtureDeploy = fixtureDeployedMocCoinbase(peggedAmount, tpParams, "MocQueueMock");
     mocContracts = await fixtureDeploy();
     mocFunctions = await mocFunctionsCoinbase(mocContracts);
     ({ mocImpl, priceProviders } = mocContracts);
   });
   describe("GIVEN a MocCoinbase implementation deployed with two Pegged Tokens", function () {
     describe("WHEN pegged price changes, but update ema is evaluated before time", function () {
-      it("THEN there is no change, since emaCalculationBlockSpan has not yet passed", async function () {
+      it("THEN there is no change, since emaCalculationTimeSpan has not yet passed", async function () {
         const prevValue = (await mocImpl.tpEma(0)).ema;
         await priceProviders[0].poke(pEth(2));
         expect(await mocImpl.shouldCalculateEma()).to.be.false;
@@ -64,14 +64,14 @@ describe("Feature: Ema Calculation", function () {
         expect(prevValue).to.be.equal(posValue);
       });
     });
-    describe("WHEN pegged prices has changed, AND emaCalculationBlockSpan blocks has passed", () => {
+    describe("WHEN pegged prices has changed, AND emaCalculationTimeSpan seconds has passed", () => {
       let prevValues: { ema: any }[];
-      let assertUpdatedEmas: (tx: ContractTransaction) => void;
+      let assertUpdatedEmas: (tx: ContractTransactionResponse) => void;
       beforeEach(async function () {
         await mocFunctions.mintTC({ from: alice, qTC: 10, qACmax: 15 });
         await mocFunctions.mintTP({ from: alice, qTP: 1 });
         await mocFunctions.mintTP({ from: alice, i: 3, qTP: 1 });
-        await mineNBlocks(coreParams.emaCalculationBlockSpan);
+        await time.increase(coreParams.emaCalculationTimeSpan);
         prevValues = await Promise.all(priceProviders.map((_, i) => mocImpl.tpEma(i)));
         await Promise.all(priceProviders.map(pp => pp.poke(pEth(2))));
         assertUpdatedEmas = async tx => {
@@ -89,37 +89,37 @@ describe("Feature: Ema Calculation", function () {
       describe("WHEN updateEma is invoked", function () {
         it("THEN new Ema values are assigned", async function () {
           const tx = await mocImpl.updateEmas();
-          await assertUpdatedEmas(tx);
+          assertUpdatedEmas(tx);
         });
       });
       describe("WHEN redeemTC is invoked", function () {
         it("THEN new Ema values are assigned as it's triggered by calcCtagema operation", async function () {
           const tx = await mocFunctions.redeemTC({ from: alice, qTC: 2 });
-          await assertUpdatedEmas(tx);
+          assertUpdatedEmas(tx);
         });
       });
       describe("WHEN mintTP is invoked", function () {
         it("THEN new Ema values are assigned as it's triggered by calcCtagema operation", async function () {
           const tx = await mocFunctions.mintTP({ from: bob, qTP: 1 });
-          await assertUpdatedEmas(tx);
+          assertUpdatedEmas(tx);
         });
       });
       describe("WHEN redeemTCandTP is invoked", function () {
         it("THEN new Ema values are assigned as it's triggered by calcCtagema operation", async function () {
           const tx = await mocFunctions.redeemTCandTP({ from: alice, qTC: 0.1, qTP: 1 });
-          await assertUpdatedEmas(tx);
+          assertUpdatedEmas(tx);
         });
       });
       describe("WHEN swapTCforTP is invoked", function () {
         it("THEN new Ema values are assigned as it's triggered by calcCtagema operation", async function () {
           const tx = await mocFunctions.swapTCforTP({ from: alice, qTC: 1 });
-          await assertUpdatedEmas(tx);
+          assertUpdatedEmas(tx);
         });
       });
       describe("WHEN swapTPforTP is invoked (ctargemaTP TPto > TPfrom)", function () {
         it("THEN new Ema values are assigned as it's triggered by calcCtagema operation", async function () {
           const tx = await mocFunctions.swapTPforTP({ from: alice, iFrom: 3, iTo: 0, qTP: 0.1 });
-          await assertUpdatedEmas(tx);
+          assertUpdatedEmas(tx);
         });
       });
     });
@@ -131,9 +131,9 @@ describe("Feature: Ema Calculation", function () {
         );
       });
       describe("WHEN get ctargemaCA", async () => {
-        let ctargemaCA: BigNumber;
+        let ctargemaCA: bigint;
         beforeEach(async () => {
-          ctargemaCA = await mocImpl.calcCtargemaCA();
+          ctargemaCA = await mocImpl.getCtargemaCA();
         });
         it("THEN ctargemaCA is equal to 4.61", async () => {
           /*
@@ -154,12 +154,12 @@ describe("Feature: Ema Calculation", function () {
         */
         beforeEach(async () => {
           await Promise.all([250, 5.33, 925.93, 20.26].map((price, i) => priceProviders[i].poke(pEth(price))));
-          await mineNBlocks(coreParams.emaCalculationBlockSpan);
+          await time.increase(coreParams.emaCalculationTimeSpan);
         });
         describe("WHEN get ctargemaCA", async () => {
-          let ctargemaCA: BigNumber;
+          let ctargemaCA: bigint;
           beforeEach(async () => {
-            ctargemaCA = await mocImpl.calcCtargemaCA();
+            ctargemaCA = await mocImpl.getCtargemaCA();
           });
           it("THEN ctargemaCA is equal to 4.73", async () => {
             /*

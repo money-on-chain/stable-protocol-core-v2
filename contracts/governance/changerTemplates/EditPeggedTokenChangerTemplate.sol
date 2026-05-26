@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: UNLICENSED
-pragma solidity 0.8.20;
+pragma solidity 0.8.24;
 
 import { IChangeContract } from "../../interfaces/IChangeContract.sol";
 import { IMocRC20 } from "../../interfaces/IMocRC20.sol";
-import { MocCore, MocCommons, PeggedTokenParams } from "../../core/MocCore.sol";
-import { MocBaseBucket } from "../../core/MocBaseBucket.sol";
+import { MocCore, PeggedTokenParams } from "../../core/MocCore.sol";
 import { MocHelper } from "../../utils/MocHelper.sol";
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 
@@ -59,8 +58,6 @@ contract EditPeggedTokenChangerTemplate is IChangeContract, MocHelper, Ownable {
 
         // Only edits the priceProvider, all the other values are taken from the contracts itself
         peggedTokenParams = PeggedTokenParams(
-            // tpTokenAddress
-            address(tpToEdit),
             // priceProviderAddress
             priceProvider_,
             // Pegged Token target coverage [PREC]
@@ -90,7 +87,7 @@ contract EditPeggedTokenChangerTemplate is IChangeContract, MocHelper, Ownable {
      */
     function execute() external {
         if (paramSet != PARAMS_CHANGED) revert InvalidParamSetCount();
-        mocCore.editPeggedToken(peggedTokenParams);
+        mocCore.editPeggedToken(tpToEdit, peggedTokenParams);
         // Blocks re-execution
         paramSet++;
     }

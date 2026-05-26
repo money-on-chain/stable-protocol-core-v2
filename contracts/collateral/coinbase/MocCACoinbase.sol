@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: UNLICENSED
-pragma solidity 0.8.20;
+pragma solidity 0.8.24;
 
+// solhint-disable-next-line no-unused-import
 import { MocCore } from "../../core/MocCore.sol";
-import { MocQueue } from "../../queue/MocQueue.sol";
 import { MocOperations } from "../../core/MocOperations.sol";
 import { MocQueueExecFees } from "../../queue/MocQueueExecFees.sol";
 
@@ -16,16 +16,12 @@ contract MocCACoinbase is MocOperations {
         InitializeCoreParams initializeCoreParams;
         // max amount of gas forwarded on AC transfer
         uint256 transferMaxGas;
-        // when the coinbase unlock fails funds are sent to this address to don't revert the queue execution
-        address coinbaseFailedTransferFallback;
     }
 
     // ------- Storage -------
     // max amount of gas forwarded on AC transfer to avoid
     // using all the gas on the fallback function
     uint256 public transferMaxGas;
-    // when the coinbase unlock fails funds are sent to this address to don't revert the queue execution
-    address public coinbaseFailedTransferFallback;
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -38,6 +34,10 @@ contract MocCACoinbase is MocOperations {
      * @param initializeParams_ contract initializer params
      * @dev governorAddress The address that will define when a change contract is authorized
      *      pauserAddress The address that is authorized to pause this contract
+     *      mocCoreExpansion Moc Core Expansion contract address
+     *      mocQueueAddress address for MocQueue contract
+     *      feeTokenAddress Fee Token contract address
+     *      feeTokenPriceProviderAddress Fee Token price provider contract address
      *      tcTokenAddress Collateral Token contract address
      *      mocFeeFlowAddress Moc Fee Flow contract address
      *      mocAppreciationBeneficiaryAddress Moc appreciation beneficiary address
@@ -50,23 +50,21 @@ contract MocCACoinbase is MocOperations {
      *        in Collateral Asset to Moc Fee Flow during the settlement [PREC]
      *      appreciationFactor pct of the gain because Pegged Tokens devaluation that is returned
      *        in Pegged Tokens to appreciation beneficiary during the settlement [PREC]
-     *      bes number of blocks between settlements
+     *      settlementTimeSpan time between settlements
      *      tcInterestCollectorAddress TC interest collector address
      *      tcInterestRate pct interest charged to TC holders on the total collateral in the protocol [PREC]
-     *      tcInterestPaymentBlockSpan amount of blocks to wait for next TC interest payment
+     *      tcInterestPaymentTimeSpan amount of seconds to wait for next TC interest payment
      *      maxAbsoluteOpProviderAddress max absolute operation provider address
      *      maxOpDiffProviderAddress max operation difference provider address
-     *      decayBlockSpan number of blocks that have to elapse for the linear decay factor to be 0
-     *      emaCalculationBlockSpan amount of blocks to wait between Pegged ema calculation
+     *      decayTimeSpan number of seconds that have to elapse for the linear decay factor to be 0
+     *      emaCalculationTimeSpan amount of seconds to wait between Pegged ema calculation
      *      mocVendors address for MocVendors contract
      *      mocQueueAddress address for MocQueue contract
      *      transferMaxGas max amount of gas forwarded on AC transfer
-     *      coinbaseFailedTransferFallback address who receives the funds when the coinbase unlock fails
      */
     function initialize(InitializeParams calldata initializeParams_) external initializer {
         __MocCore_init(initializeParams_.initializeCoreParams);
         transferMaxGas = initializeParams_.transferMaxGas;
-        coinbaseFailedTransferFallback = initializeParams_.coinbaseFailedTransferFallback;
     }
 
     // ------- Internal Functions -------
@@ -86,26 +84,23 @@ contract MocCACoinbase is MocOperations {
     }
 
     /**
-     * @inheritdoc MocOperations
-     */
-    function unlockACInPending(address owner_, uint256 qACToUnlock_) external override onlyMocQueue {
-        unchecked {
-            qACLockedInPending -= qACToUnlock_;
-        }
-        // this transfer is gas capped to avoid spent more than the fixed precalculated execution fees
-        // by using the fallback function if `to_` is a contract
-        // solhint-disable-next-line avoid-low-level-calls
-        (bool success, ) = owner_.call{ value: qACToUnlock_, gas: transferMaxGas }("");
-        // if cannot receive the AC, it is transferred to another address to don't revert the queue execution
-        if (!success) acTransfer(coinbaseFailedTransferFallback, qACToUnlock_);
-    }
-
-    /**
      * @inheritdoc MocCore
      */
     function acBalanceOf(address account) internal view override returns (uint256 balance) {
         return account.balance;
     }
+
+    /**
+     * @inheritdoc MocCore
+     */
+    function acToken() external pure override returns (address) {
+        return address(0);
+    }
+
+    /**
+     * @inheritdoc MocCore
+     */
+    function refreshACBalance() external override {}
 
     /**
      * @inheritdoc MocOperations
@@ -114,10 +109,7 @@ contract MocCACoinbase is MocOperations {
         uint256 qACTotal_,
         MocQueueExecFees.OperType operType_
     ) internal view override returns (uint256 qACmax, uint256 execFee) {
-        execFee = MocQueue(mocQueue).getAndVerifyExecFee(operType_, qACTotal_);
-        unchecked {
-            return (qACTotal_ - execFee, execFee);
-        }
+        return MocQueueExecFees(mocQueue).verifyExecFeeCoinbase(operType_, qACTotal_);
     }
 
     // ------- External Functions -------

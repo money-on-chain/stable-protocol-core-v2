@@ -1,12 +1,23 @@
 import hre, { getNamedAccounts, ethers } from "hardhat";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
+import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
 import { assertPrec } from "../helpers/assertHelper";
-import { Balance, CONSTANTS, ERRORS, expectEventFor, pEth, getNetworkDeployParams, noVendor } from "../helpers/utils";
+import {
+  Balance,
+  CONSTANTS,
+  ERRORS,
+  expectEventFor,
+  pEth,
+  getNetworkDeployParams,
+  finalFixturedDescribe,
+  BaseSetupFunction,
+  noVendor,
+} from "../helpers/utils";
 import { MocCACoinbase, MocCARC20, MocRC20 } from "../../typechain";
 
-const swapTPforTCBehavior = function () {
+const swapTPforTCBehavior = function (setup: BaseSetupFunction) {
   let mocContracts: any;
   let mocFunctions: any;
   let mocImpl: MocCACoinbase | MocCARC20;
@@ -22,33 +33,33 @@ const swapTPforTCBehavior = function () {
   const {
     mocAddresses: { mocFeeFlowAddress },
     queueParams: {
-      execFeeParams: { swapTPforTCExecFee },
+      execCostParams: { swapTPforTCExecCost },
     },
   } = getNetworkDeployParams(hre);
 
-  let tx: ContractTransaction;
+  let tx: ContractTransactionResponse;
   let alicePrevTP0Balance: Balance;
   let alicePrevACBalance: Balance;
   let mocPrevACBalance: Balance;
   let mocFeeFlowPrevACBalance: Balance;
 
   describe("Feature: swap Pegged Token for Collateral Token", function () {
-    beforeEach(async function () {
-      mocContracts = this.mocContracts;
-      mocFunctions = this.mocFunctions;
+    async function baseSetup() {
+      ({ mocContracts, mocFunctions } = await loadFixture(setup));
       ({ mocImpl, feeToken } = mocContracts);
       ({ deployer, alice, bob, vendor } = await getNamedAccounts());
       // add collateral
       await mocFunctions.mintTC({ from: deployer, qTC: 3000 });
       expectEvent = expectEventFor(mocContracts, "TPSwappedForTC");
-      assertACResult = mocFunctions.assertACResult(swapTPforTCExecFee);
-      tp0 = mocContracts.mocPeggedTokens[0].address;
-    });
+      assertACResult = mocFunctions.assertACResult(swapTPforTCExecCost);
+      tp0 = mocContracts.mocPeggedTokens[0].target.toString();
+    }
     describe("GIVEN alice has 23500 TP 0", function () {
-      beforeEach(async function () {
+      async function collateralizedProtocolSetup() {
+        await loadFixture(baseSetup);
         await mocFunctions.mintTP({ from: alice, qTP: 23500 });
-      });
-      describe("WHEN alice tries to swap 0 TP 0", function () {
+      }
+      finalFixturedDescribe(collateralizedProtocolSetup, "WHEN alice tries to swap 0 TP 0", function () {
         it("THEN tx reverts because the amount of TP is too low and out of precision", async function () {
           await expect(mocFunctions.swapTPforTC({ from: alice, qTP: 0 })).to.be.revertedWithCustomError(
             mocImpl,
@@ -56,39 +67,51 @@ const swapTPforTCBehavior = function () {
           );
         });
       });
-      describe("WHEN alice tries to swap 1 wei TP 0", function () {
+      finalFixturedDescribe(collateralizedProtocolSetup, "WHEN alice tries to swap 1 wei TP 0", function () {
         it("THEN tx reverts because the amount of TP is too low and out of precision", async function () {
           await expect(
-            mocFunctions.swapTPforTC({ from: alice, qTP: 1, applyPrecision: false }),
+            mocFunctions.swapTPforTC({ from: alice, qTP: 1n, applyPrecision: false }),
           ).to.be.revertedWithCustomError(mocImpl, ERRORS.QTC_BELOW_MINIMUM);
         });
       });
-      describe("WHEN alice swap 23500 TP 0 sending 0.99(less amount) Asset for fees", function () {
-        it("THEN tx reverts because Asset received is below the minimum required", async function () {
-          await expect(
-            mocFunctions.swapTPforTC({ from: alice, qTP: 23500, qACmax: "0.999999999999999999" }),
-          ).to.be.revertedWithCustomError(mocImpl, ERRORS.INSUFFICIENT_QAC_SENT);
-        });
-      });
-      describe("WHEN alice tries to swap using a non-existent TP", function () {
-        it("THEN tx reverts", async function () {
-          const fakeTP = mocContracts.mocCollateralToken;
-          await expect(
-            mocFunctions.swapTPforTC({ tp: fakeTP, from: deployer, qTP: 100 }),
-          ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_ADDRESS);
-        });
-      });
-      describe("WHEN alice swap 23500 TP 0 expecting to receive 101 TC as minimum", function () {
-        /*
+      finalFixturedDescribe(
+        collateralizedProtocolSetup,
+        "WHEN alice swap 23500 TP 0 sending 0.99(less amount) Asset for fees",
+        function () {
+          it("THEN tx reverts because Asset received is below the minimum required", async function () {
+            await expect(
+              mocFunctions.swapTPforTC({ from: alice, qTP: 23500, qACmax: "0.999999999999999999" }),
+            ).to.be.revertedWithCustomError(mocImpl, ERRORS.INSUFFICIENT_QAC_SENT);
+          });
+        },
+      );
+      finalFixturedDescribe(
+        collateralizedProtocolSetup,
+        "WHEN alice tries to swap using a non-existent TP",
+        function () {
+          it("THEN tx reverts", async function () {
+            const fakeTP = mocContracts.mocCollateralToken;
+            await expect(
+              mocFunctions.swapTPforTC({ tp: fakeTP, from: deployer, qTP: 100 }),
+            ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_ADDRESS);
+          });
+        },
+      );
+      finalFixturedDescribe(
+        collateralizedProtocolSetup,
+        "WHEN alice swap 23500 TP 0 expecting to receive 101 TC as minimum",
+        function () {
+          /*
             23500 TP 0 = 100 AC
             100 AC = 100 TC
           */
-        it("THEN tx reverts because TC received is below the minimum required", async function () {
-          await expect(
-            mocFunctions.swapTPforTC({ from: alice, qTP: 23500, qTCmin: 101 }),
-          ).to.be.revertedWithCustomError(mocImpl, ERRORS.QTC_BELOW_MINIMUM);
-        });
-      });
+          it("THEN tx reverts because TC received is below the minimum required", async function () {
+            await expect(
+              mocFunctions.swapTPforTC({ from: alice, qTP: 23500, qTCmin: 101 }),
+            ).to.be.revertedWithCustomError(mocImpl, ERRORS.QTC_BELOW_MINIMUM);
+          });
+        },
+      );
       describe("WHEN alice swaps 23500(all balance) TP 0 for 100 TC", function () {
         /*
             23500 TP 0 = 100 AC
@@ -101,10 +124,11 @@ const swapTPforTCBehavior = function () {
 
             swapTPforTCfee = 1%
           */
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(collateralizedProtocolSetup);
           [alicePrevACBalance, mocPrevACBalance, mocFeeFlowPrevACBalance] = await Promise.all([
             mocFunctions.assetBalanceOf(alice),
-            mocFunctions.acBalanceOf(mocImpl.address),
+            mocFunctions.acBalanceOf(mocImpl.target.toString()),
             mocFunctions.acBalanceOf(mocFeeFlowAddress),
           ]);
           tx = await mocFunctions.swapTPforTC({ from: alice, qTP: 23500, qTCmin: 100 });
@@ -116,7 +140,7 @@ const swapTPforTCBehavior = function () {
           assertPrec(0, await mocFunctions.tpBalanceOf(TP_0, alice));
         });
         it("THEN nACcb, nTCcb and nTP matches with AC balance and total supplies", async function () {
-          assertPrec(await mocImpl.nACcb(), await mocFunctions.acBalanceOf(mocImpl.address));
+          assertPrec(await mocImpl.nACcb(), await mocFunctions.acBalanceOf(mocImpl.target.toString()));
           assertPrec(await mocImpl.nTCcb(), await mocContracts.mocCollateralToken.totalSupply());
           assertPrec((await mocImpl.pegContainer(TP_0))[0], await mocContracts.mocPeggedTokens[TP_0].totalSupply());
         });
@@ -124,16 +148,16 @@ const swapTPforTCBehavior = function () {
           assertPrec(100, await mocFunctions.tcBalanceOf(alice));
         });
         it("THEN Moc balance didn't change", async function () {
-          assertPrec(mocPrevACBalance, await mocFunctions.acBalanceOf(mocImpl.address));
+          assertPrec(mocPrevACBalance, await mocFunctions.acBalanceOf(mocImpl.target.toString()));
         });
         it("THEN Moc Fee Flow balance increase 1% of 100 AC", async function () {
           const mocFeeFlowActualACBalance = await mocFunctions.acBalanceOf(mocFeeFlowAddress);
-          const diff = mocFeeFlowActualACBalance.sub(mocFeeFlowPrevACBalance);
+          const diff = mocFeeFlowActualACBalance - mocFeeFlowPrevACBalance;
           assertPrec(100 * 0.01, diff);
         });
         it("THEN alice balance decrease 1% for Moc Fee Flow of 100 Asset", async function () {
           const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-          const diff = alicePrevACBalance.sub(aliceActualACBalance);
+          const diff = alicePrevACBalance - aliceActualACBalance;
           assertACResult(1, diff);
         });
         it("THEN a TPSwappedForTC event is emitted", async function () {
@@ -155,7 +179,7 @@ const swapTPforTCBehavior = function () {
           // amount: 23500 TP
           await expect(tx)
             .to.emit(mocContracts.mocPeggedTokens[TP_0], "Transfer")
-            .withArgs(mocImpl.address, CONSTANTS.ZERO_ADDRESS, pEth(23500));
+            .withArgs(mocImpl.target.toString(), CONSTANTS.ZERO_ADDRESS, pEth(23500));
         });
         it("THEN a Collateral Token Transfer event is emitted", async function () {
           // from: Zero Address
@@ -178,9 +202,10 @@ const swapTPforTCBehavior = function () {
 
             swapTPforTCfee = 1%
           */
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(collateralizedProtocolSetup);
           alicePrevTP0Balance = await mocFunctions.tpBalanceOf(TP_0, alice);
-          mocPrevACBalance = await mocFunctions.acBalanceOf(mocImpl.address);
+          mocPrevACBalance = await mocFunctions.acBalanceOf(mocImpl.target.toString());
           tx = await mocFunctions.swapTPforTC({
             i: TP_0,
             from: alice,
@@ -194,14 +219,14 @@ const swapTPforTCBehavior = function () {
         });
         it("THEN alice TP 0 balances decrease 2350 TP", async function () {
           const aliceActualTP0Balance = await mocFunctions.tpBalanceOf(TP_0, alice);
-          const diff = alicePrevTP0Balance.sub(aliceActualTP0Balance);
+          const diff = alicePrevTP0Balance - aliceActualTP0Balance;
           assertPrec(2350, diff);
         });
         it("THEN bob TC balances is 10", async function () {
           assertPrec(10, await mocFunctions.tcBalanceOf(bob));
         });
         it("THEN Moc balance didn't change", async function () {
-          assertPrec(mocPrevACBalance, await mocFunctions.acBalanceOf(mocImpl.address));
+          assertPrec(mocPrevACBalance, await mocFunctions.acBalanceOf(mocImpl.target.toString()));
         });
         it("THEN a TPSwappedForTC event is emitted", async function () {
           // iFrom: 0
@@ -217,31 +242,36 @@ const swapTPforTCBehavior = function () {
           await expectEvent(tx, [tp0, alice, bob, pEth(2350), pEth(10), pEth(10 * 0.01), 0, 0, 0, noVendor]);
         });
       });
-      describe("WHEN alice tries to swap 23500 TP 0 for 100 TC via vendor without sending the AC for the markup", function () {
-        it("THEN tx reverts because AC received is below the minimum required", async function () {
-          // qACmax = 1% for qACfee of 100AC
-          await expect(
-            mocFunctions.swapTPforTC({ from: alice, qTP: 23500, qACmax: 1, vendor }),
-          ).to.be.revertedWithCustomError(mocImpl, ERRORS.INSUFFICIENT_QAC_SENT);
-        });
-      });
+      finalFixturedDescribe(
+        collateralizedProtocolSetup,
+        "WHEN alice tries to swap 23500 TP 0 for 100 TC via vendor without sending the AC for the markup",
+        function () {
+          it("THEN tx reverts because AC received is below the minimum required", async function () {
+            // qACmax = 1% for qACfee of 100AC
+            await expect(
+              mocFunctions.swapTPforTC({ from: alice, qTP: 23500, qACmax: 1, vendor }),
+            ).to.be.revertedWithCustomError(mocImpl, ERRORS.INSUFFICIENT_QAC_SENT);
+          });
+        },
+      );
       describe("WHEN alice swaps 23500 TP 0 for 100 TC via vendor", function () {
         let alicePrevACBalance: Balance;
         let vendorPrevACBalance: Balance;
-        let tx: ContractTransaction;
-        beforeEach(async function () {
+        let tx: ContractTransactionResponse;
+        before(async function () {
+          await loadFixture(collateralizedProtocolSetup);
           alicePrevACBalance = await mocFunctions.assetBalanceOf(alice);
           vendorPrevACBalance = await mocFunctions.acBalanceOf(vendor);
           tx = await mocFunctions.swapTPforTC({ from: alice, qTP: 23500, vendor });
         });
         it("THEN alice AC balance decrease 11 Asset (1% qACFee + 10% qACVendorMarkup of 100 qAC)", async function () {
           const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-          const diff = alicePrevACBalance.sub(aliceActualACBalance);
+          const diff = alicePrevACBalance - aliceActualACBalance;
           assertACResult(11, diff);
         });
         it("THEN vendor AC balance increase 10 Asset", async function () {
           const vendorActualACBalance = await mocFunctions.acBalanceOf(vendor);
-          const diff = vendorActualACBalance.sub(vendorPrevACBalance);
+          const diff = vendorActualACBalance - vendorPrevACBalance;
           assertPrec(10, diff);
         });
         it("THEN a TPSwappedForTC event is emitted", async function () {
@@ -259,8 +289,9 @@ const swapTPforTCBehavior = function () {
         });
       });
       describe("WHEN alice swaps 23500 TP 0 for 100 TC to bob via vendor", function () {
-        let tx: ContractTransaction;
-        beforeEach(async function () {
+        let tx: ContractTransactionResponse;
+        before(async function () {
+          await loadFixture(collateralizedProtocolSetup);
           tx = await mocFunctions.swapTPforTC({ from: alice, to: bob, qTP: 23500, vendor });
         });
         it("THEN a TPSwappedForTC event is emitted", async function () {
@@ -284,7 +315,8 @@ const swapTPforTCBehavior = function () {
         lckAC = 1556.29
         => coverage = 1.99 
         */
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(collateralizedProtocolSetup);
           await mocFunctions.pokePrice(TP_0, "15.1");
         });
         describe("WHEN Alice tries to swap 100 TP for TC", function () {
@@ -307,11 +339,13 @@ const swapTPforTCBehavior = function () {
         4700 TP 0 = 10 AC
         10 AC = 9.933 TC
         */
-        beforeEach(async function () {
+        async function TP0DevaluatesSetup() {
+          await loadFixture(collateralizedProtocolSetup);
           await mocFunctions.pokePrice(TP_0, 470);
-        });
+        }
         describe("WHEN alice swaps 4700 TP for 9.933 TC", function () {
-          beforeEach(async function () {
+          before(async function () {
+            await loadFixture(TP0DevaluatesSetup);
             tx = await mocFunctions.swapTPforTC({ from: alice, qTP: 4700 });
           });
           it("THEN a TPSwappedForTC event is emitted", async function () {
@@ -340,11 +374,13 @@ const swapTPforTCBehavior = function () {
         1000 TP 0 = 10 AC
         10 AC = 10.471 TC
         */
-        beforeEach(async function () {
+        async function TP0RevaluesSetup() {
+          await loadFixture(collateralizedProtocolSetup);
           await mocFunctions.pokePrice(TP_0, 100);
-        });
+        }
         describe("WHEN alice swaps 1000 TP for 10.471 TC", function () {
-          beforeEach(async function () {
+          before(async function () {
+            await loadFixture(TP0RevaluesSetup);
             tx = await mocFunctions.swapTPforTC({ from: alice, qTP: 1000 });
           });
           it("THEN a TPSwappedForTC event is emitted", async function () {
@@ -365,7 +401,8 @@ const swapTPforTCBehavior = function () {
       });
       describe("AND Pegged Token has been revaluated making lckAC bigger than total AC in the protocol", function () {
         // this test is to check that tx doesn't fail because underflow doing totalACAvailable - lckAC
-        beforeEach(async function () {
+        before(async function () {
+          await loadFixture(collateralizedProtocolSetup);
           await mocFunctions.pokePrice(TP_0, "0.00000001");
         });
         it("THEN tx reverts because coverage is below the protected threshold", async function () {
@@ -381,30 +418,32 @@ const swapTPforTCBehavior = function () {
         let alicePrevFeeTokenBalance: Balance;
         let mocFeeFlowPrevACBalance: Balance;
         let mocFeeFlowPrevFeeTokenBalance: Balance;
-        let tx: ContractTransaction;
-        beforeEach(async function () {
+        let tx: ContractTransactionResponse;
+        async function aliceHasFeeTokensSetup() {
+          await loadFixture(collateralizedProtocolSetup);
           // mint FeeToken to alice
           await feeToken.mint(alice, pEth(50));
-          await feeToken.connect(await ethers.getSigner(alice)).approve(mocImpl.address, pEth(50));
+          await feeToken.connect(await ethers.getSigner(alice)).approve(mocImpl.target.toString(), pEth(50));
 
           // initialize previous balances
           alicePrevACBalance = await mocFunctions.assetBalanceOf(alice);
           alicePrevFeeTokenBalance = await feeToken.balanceOf(alice);
           mocFeeFlowPrevACBalance = await mocFunctions.acBalanceOf(mocFeeFlowAddress);
           mocFeeFlowPrevFeeTokenBalance = await feeToken.balanceOf(mocFeeFlowAddress);
-        });
+        }
         describe("WHEN alice swaps 23500 TP 0 for 100 TC", function () {
-          beforeEach(async function () {
+          before(async function () {
+            await loadFixture(aliceHasFeeTokensSetup);
             tx = await mocFunctions.swapTPforTC({ from: alice, qTP: 23500, qTCmin: 100 });
           });
           it("THEN alice AC balance doesn't change", async function () {
             const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-            const diff = alicePrevACBalance.sub(aliceActualACBalance);
+            const diff = alicePrevACBalance - aliceActualACBalance;
             assertACResult(0, diff);
           });
           it("THEN alice Fee Token balance decrease 0.5 (100 * 1% * 50%)", async function () {
             const aliceActualFeeTokenBalance = await feeToken.balanceOf(alice);
-            const diff = alicePrevFeeTokenBalance.sub(aliceActualFeeTokenBalance);
+            const diff = alicePrevFeeTokenBalance - aliceActualFeeTokenBalance;
             assertPrec(0.5, diff);
           });
           it("THEN Moc Fee Flow AC balance doesn't change", async function () {
@@ -413,7 +452,7 @@ const swapTPforTCBehavior = function () {
           });
           it("THEN Moc Fee Flow Fee Token balance increase 0.5 (100 * 1% * 50%)", async function () {
             const mocFeeFlowActualFeeTokenBalance = await feeToken.balanceOf(mocFeeFlowAddress);
-            const diff = mocFeeFlowActualFeeTokenBalance.sub(mocFeeFlowPrevFeeTokenBalance);
+            const diff = mocFeeFlowActualFeeTokenBalance - mocFeeFlowPrevFeeTokenBalance;
             assertPrec(0.5, diff);
           });
           it("THEN Fee Token is used as fee payment method", async function () {
@@ -430,17 +469,18 @@ const swapTPforTCBehavior = function () {
           });
         });
         describe("WHEN alice swaps 23500 TP 0 for 100 TC", function () {
-          beforeEach(async function () {
+          before(async function () {
+            await loadFixture(aliceHasFeeTokensSetup);
             tx = await mocFunctions.swapTPforTC({ from: alice, to: bob, qTP: 23500, qTCmin: 100 });
           });
           it("THEN alice AC balance doesn't change", async function () {
             const aliceActualACBalance = await mocFunctions.assetBalanceOf(alice);
-            const diff = alicePrevACBalance.sub(aliceActualACBalance);
+            const diff = alicePrevACBalance - aliceActualACBalance;
             assertACResult(0, diff);
           });
           it("THEN alice Fee Token balance decrease 0.5 (100 * 1% * 50%)", async function () {
             const aliceActualFeeTokenBalance = await feeToken.balanceOf(alice);
-            const diff = alicePrevFeeTokenBalance.sub(aliceActualFeeTokenBalance);
+            const diff = alicePrevFeeTokenBalance - aliceActualFeeTokenBalance;
             assertPrec(0.5, diff);
           });
           it("THEN Moc Fee Flow AC balance doesn't change", async function () {
@@ -449,7 +489,7 @@ const swapTPforTCBehavior = function () {
           });
           it("THEN Moc Fee Flow Fee Token balance increase 0.5 (100 * 1% * 50%)", async function () {
             const mocFeeFlowActualFeeTokenBalance = await feeToken.balanceOf(mocFeeFlowAddress);
-            const diff = mocFeeFlowActualFeeTokenBalance.sub(mocFeeFlowPrevFeeTokenBalance);
+            const diff = mocFeeFlowActualFeeTokenBalance - mocFeeFlowPrevFeeTokenBalance;
             assertPrec(0.5, diff);
           });
           it("THEN Fee Token is used as fee payment method", async function () {

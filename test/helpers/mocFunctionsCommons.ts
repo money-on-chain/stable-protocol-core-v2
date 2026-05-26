@@ -1,6 +1,12 @@
 // @ts-nocheck
 import { ethers, getNamedAccounts } from "hardhat";
-import { noVendor, pEth } from "./utils";
+import { Address } from "hardhat-deploy/types";
+import { MocMultiCollateralGuard } from "../../typechain";
+import { getBlock, mineNBlocks, pEth, noVendor } from "./utils";
+
+export const toACmax = q => {
+  return typeof q === "number" ? BigInt(q * 10) : typeof q === "string" ? q : BigInt(q) * 10n;
+};
 
 const redeemTC =
   (mocImpl, mocCollateralToken) =>
@@ -10,7 +16,7 @@ const redeemTC =
       qTC = pEth(qTC);
       qACmin = pEth(qACmin);
     }
-    await mocCollateralToken.connect(signer).increaseAllowance(mocImpl.address, qTC);
+    await mocCollateralToken.connect(signer).increaseAllowance(mocImpl.target.toString(), qTC);
     return mocImpl.connect(signer).redeemTC(qTC, qACmin, to || from, vendor, netParams);
   };
 
@@ -33,8 +39,8 @@ const redeemTP =
       qACmin = pEth(qACmin);
     }
     tp = tp || mocPeggedTokens[i];
-    await tp.connect(signer).increaseAllowance(mocImpl.address, qTP);
-    return mocImpl.connect(signer).redeemTP(tp.address, qTP, qACmin, to || from, vendor, netParams);
+    await tp.connect(signer).increaseAllowance(mocImpl.target.toString(), qTP);
+    return mocImpl.connect(signer).redeemTP(tp.target.toString(), qTP, qACmin, to || from, vendor, netParams);
   };
 
 const redeemTCandTP =
@@ -58,16 +64,16 @@ const redeemTCandTP =
       qACmin = pEth(qACmin);
     }
     tp = tp || mocPeggedTokens[i];
-    await tp.connect(signer).increaseAllowance(mocImpl.address, qTP);
-    await mocCollateralToken.connect(signer).increaseAllowance(mocImpl.address, qTC);
-    return mocImpl.connect(signer).redeemTCandTP(tp.address, qTC, qTP, qACmin, to || from, vendor, netParams);
+    await tp.connect(signer).increaseAllowance(mocImpl.target.toString(), qTP);
+    await mocCollateralToken.connect(signer).increaseAllowance(mocImpl.target.toString(), qTC);
+    return mocImpl.connect(signer).redeemTCandTP(tp.target.toString(), qTC, qTP, qACmin, to || from, vendor, netParams);
   };
 
 const liqRedeemTP =
   (mocImpl, mocPeggedTokens) =>
   async ({ i = 0, tp, from, to }) => {
     const signer = await ethers.getSigner(from);
-    tp = tp || mocPeggedTokens[i].address;
+    tp = tp || mocPeggedTokens[i].target.toString();
     return mocImpl.connect(signer).liqRedeemTP(tp, to || from, { gasPrice: 0 });
   };
 
@@ -102,45 +108,58 @@ const coinbaseTransfer = async ({ from, to, amount, applyPrecision = true }) => 
   });
 };
 
+/**
+ * startFromBucket params allows to deterministically execute the queue starting from a given bucket
+ */
 const executeQueue =
-  mocQueue =>
-  async ({ from, recipient } = {}) => {
+  (mocMultiCollateralGuard: MocMultiCollateralGuard) =>
+  async ({
+    from,
+    startFromBucket = 0,
+  }: { from?: Address; recipient?: Address; startFromBucket?: number | "any" } = {}) => {
     let signer;
     if (!from) {
       from = (await getNamedAccounts()).deployer;
     }
-    if (!recipient) {
-      recipient = (await getNamedAccounts()).deployer;
-    }
     signer = await ethers.getSigner(from);
-    return mocQueue.connect(signer).execute(recipient);
+    // This helps the tests to be more deterministic, as they'll all start execution on the same bucket
+    if (startFromBucket != "any") {
+      const bucketsAmount = Number(await mocMultiCollateralGuard.getBucketAmount());
+      if (bucketsAmount != 1) {
+        const block = await getBlock("latest");
+        const blocksToMine = (bucketsAmount - ((block.number + 1) % bucketsAmount) + startFromBucket) % bucketsAmount;
+        if (blocksToMine) await mineNBlocks(blocksToMine);
+      }
+    }
+    return mocMultiCollateralGuard.connect(signer).execute();
   };
 
-const execWrap = mocQueue => (execFee, f) => async args => {
+const execWrap = mocMultiCollateralGuard => (execFee, f) => async args => {
   // if not value provided, send enough coinbase to pay execution fee
   if (args.netParams === undefined) args.netParams = { value: execFee };
+  else if (args.netParams.value === undefined) args.netParams.value = execFee;
   if (args.execute === false) {
     return f(args);
   }
   await f(args);
-  return executeQueue(mocQueue)();
+  return executeQueue(mocMultiCollateralGuard)();
 };
 
 /// Functions shared across different CA implementations
 export const mocFunctionsCommons = async ({
   mocImpl,
-  mocQueue,
+  mocMultiCollateralGuard,
   mocCollateralToken,
   mocPeggedTokens,
   priceProviders,
   execFee,
 }) => {
-  const execWrapFnc = execWrap(mocQueue);
+  const execWrapFnc = execWrap(mocMultiCollateralGuard);
   return {
-    redeemTC: execWrapFnc(execFee.tcRedeemExecFee, redeemTC(mocImpl, mocCollateralToken)),
-    redeemTP: execWrapFnc(execFee.tpRedeemExecFee, redeemTP(mocImpl, mocPeggedTokens)),
+    redeemTC: execWrapFnc(execFee.tcRedeemExecCost, redeemTC(mocImpl, mocCollateralToken)),
+    redeemTP: execWrapFnc(execFee.tpRedeemExecCost, redeemTP(mocImpl, mocPeggedTokens)),
     redeemTCandTP: execWrapFnc(
-      execFee.redeemTCandTPExecFee,
+      execFee.redeemTCandTPExecCost,
       redeemTCandTP(mocImpl, mocCollateralToken, mocPeggedTokens),
     ),
     liqRedeemTP: liqRedeemTP(mocImpl, mocPeggedTokens),
@@ -151,7 +170,7 @@ export const mocFunctionsCommons = async ({
     coinbaseTransfer,
     tTransfer,
     pokePrice: pokePrice(priceProviders),
-    executeQueue: executeQueue(mocQueue),
+    executeQueue: executeQueue(mocMultiCollateralGuard),
     execWrap: execWrapFnc,
   };
 };

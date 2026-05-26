@@ -1,6 +1,5 @@
 import { deployments, getNamedAccounts } from "hardhat";
 import memoizee from "memoizee";
-import { time } from "@nomicfoundation/hardhat-network-helpers";
 import {
   ERC20Mock,
   ERC20Mock__factory,
@@ -18,31 +17,36 @@ import {
   DataProviderMock__factory,
   MocCoreExpansion,
   MocCoreExpansion__factory,
+  MocMultiCollateralGuard,
+  MocMultiCollateralGuard__factory,
 } from "../../typechain";
-import { deployAndAddPeggedTokens, pEth, deployMocQueue } from "../helpers/utils";
+import { deployAndAddPeggedTokens, pEth, deployMocQueue, time } from "../helpers/utils";
+
+export type MoCRC20Contracts = {
+  mocImpl: MocCARC20;
+  mocCollateralToken: MocRC20;
+  mocPeggedTokens: MocRC20[];
+  priceProviders: PriceProviderMock[];
+  collateralAsset: ERC20Mock;
+  mocCoreExpansion: MocCoreExpansion;
+  mocVendors: MocVendors;
+  feeToken: ERC20Mock;
+  feeTokenPriceProvider: PriceProviderMock;
+  mocQueue: MocQueue;
+  mocMultiCollateralGuard: MocMultiCollateralGuard;
+  maxAbsoluteOpProvider: DataProviderMock;
+  maxOpDiffProvider: DataProviderMock;
+};
 
 export const fixtureDeployedMocRC20 = memoizee(
   (
     amountPegTokens: number,
     tpParams?: any,
-    useMockQueue?: boolean,
-  ): (() => Promise<{
-    mocImpl: MocCARC20;
-    mocCollateralToken: MocRC20;
-    mocPeggedTokens: MocRC20[];
-    priceProviders: PriceProviderMock[];
-    collateralAsset: ERC20Mock;
-    mocCoreExpansion: MocCoreExpansion;
-    mocVendors: MocVendors;
-    feeToken: ERC20Mock;
-    feeTokenPriceProvider: PriceProviderMock;
-    mocQueue: MocQueue;
-    maxAbsoluteOpProvider: DataProviderMock;
-    maxOpDiffProvider: DataProviderMock;
-  }>) => {
+    queueContract?: "MocQueue" | "MocQueueMock" | "MocQueueBasefeeMock",
+  ): (() => Promise<MoCRC20Contracts>) => {
     return deployments.createFixture(async ({ ethers }) => {
       await deployments.fixture();
-      const signer = ethers.provider.getSigner();
+      const [signer] = await ethers.getSigners();
 
       const deployedMocContract = await deployments.getOrNull("MocCARC20Proxy");
       if (!deployedMocContract) throw new Error("No MocCARC20Proxy deployed.");
@@ -55,6 +59,12 @@ export const fixtureDeployedMocRC20 = memoizee(
         signer,
       );
 
+      const deployedMocMultiCollateralGuard = await deployments.getOrNull("MocMultiCollateralGuardCARC20Proxy");
+      if (!deployedMocMultiCollateralGuard) throw new Error("No MocMultiCollateralGuard deployed.");
+      const mocMultiCollateralGuard: MocMultiCollateralGuard = MocMultiCollateralGuard__factory.connect(
+        deployedMocMultiCollateralGuard.address,
+        signer,
+      );
       const mocVendors: MocVendors = MocVendors__factory.connect(await mocImpl.mocVendors(), signer);
       const mocCollateralToken: MocRC20 = MocRC20__factory.connect(await mocImpl.tcToken(), signer);
       const collateralAsset: ERC20Mock = ERC20Mock__factory.connect(await mocImpl.acToken(), signer);
@@ -62,9 +72,16 @@ export const fixtureDeployedMocRC20 = memoizee(
 
       const { alice, bob, charlie, vendor } = await getNamedAccounts();
 
-      if (useMockQueue) {
-        mocQueue = await deployMocQueue("MocQueueMock");
-        await Promise.all([mocImpl.setMocQueue(mocQueue.address), mocQueue.registerBucket(mocImpl.address)]);
+      // MocQueueBasefeeMock is the default Queue for testing environments
+      if (queueContract && queueContract != "MocQueueBasefeeMock") {
+        mocQueue = await deployMocQueue({
+          contractName: queueContract,
+          mocMultiCollateralGuardAddress: deployedMocMultiCollateralGuard.address,
+        });
+        await Promise.all([
+          mocImpl.setMocQueue(mocQueue.target.toString()),
+          mocQueue.registerBucket(mocImpl.target.toString()),
+        ]);
       } else {
         mocQueue = MocQueue__factory.connect(await mocImpl.mocQueue(), signer);
       }
@@ -94,6 +111,7 @@ export const fixtureDeployedMocRC20 = memoizee(
         feeToken,
         feeTokenPriceProvider,
         mocQueue,
+        mocMultiCollateralGuard,
         maxAbsoluteOpProvider,
         maxOpDiffProvider,
       };

@@ -1,13 +1,13 @@
 import { expect } from "chai";
 import { getNamedAccounts } from "hardhat";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/types";
 import { mocFunctionsRC20 } from "../helpers/mocFunctionsRC20";
-import { OperId, mineUpTo, tpParams } from "../helpers/utils";
+import { OperId, mineUpTo, timedDescribe, tpParams } from "../helpers/utils";
 import { MocQueue } from "../../typechain";
 import { fixtureDeployedMocRC20 } from "../rc20/fixture";
 
-describe("Feature: MocQueue Operation min waiting Blk", function () {
+timedDescribe("Feature: MocQueue Operation min waiting Blk", function () {
   let mocFunctions: any;
   let deployer: Address;
   let executor: Address;
@@ -19,15 +19,16 @@ describe("Feature: MocQueue Operation min waiting Blk", function () {
     let bob: Address;
     beforeEach(async function () {
       ({ deployer, alice, bob } = await getNamedAccounts());
-      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, false);
+      const fixtureDeploy = fixtureDeployedMocRC20(tpParams.length, tpParams, "MocQueueBasefeeMock");
       const mocContracts = await fixtureDeploy();
 
       ({ mocQueue } = mocContracts);
       mocFunctions = await mocFunctionsRC20(mocContracts);
+      await mocQueue.setMaxOperWaitingBlk(11);
       await mocQueue.setMinOperWaitingBlk(10);
     });
     describe("WHEN both Alice and Bob register a valid operation", function () {
-      let execTx: ContractTransaction;
+      let execTx: ContractTransactionResponse;
       let aliceBlock: number;
       let bobBlock: number;
       beforeEach(async function () {
@@ -59,7 +60,9 @@ describe("Feature: MocQueue Operation min waiting Blk", function () {
               execTx = await mocFunctions.executeQueue();
             });
             it("THEN Bob's operation is executed", async function () {
-              await expect(execTx).to.emit(mocQueue, "OperationExecuted").withArgs(executor, operId.add(1));
+              await expect(execTx)
+                .to.emit(mocQueue, "OperationExecuted")
+                .withArgs(executor, operId + 1n);
             });
           });
         });

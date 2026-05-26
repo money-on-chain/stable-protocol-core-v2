@@ -1,5 +1,5 @@
 import hre, { getNamedAccounts } from "hardhat";
-import { ContractTransaction } from "ethers";
+import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
 import { assertPrec } from "../../helpers/assertHelper";
@@ -21,23 +21,25 @@ const redeemTPQueueBehavior = function () {
   let tps: MocRC20[];
   let mocQueue: MocQueue;
   let operId: OperId;
-  let executor: Address;
   let alice: Address;
   let bob: Address;
-  let execTx: ContractTransaction;
+  let execTx: ContractTransactionResponse;
   let prevTPBalance: Balance;
   const TP_0 = 0;
   const {
-    execFeeParams: { tpRedeemExecFee },
-  } = getNetworkDeployParams(hre).queueParams;
+    queueParams: {
+      execCostParams: { tpRedeemExecCost },
+    },
+    multiCollateralParams: { coinbaseExecFeeRecipient },
+  } = getNetworkDeployParams(hre);
   describe("Feature: redeem Pegged Token", function () {
     beforeEach(async function () {
       mocFunctions = this.mocFunctions;
       ({ mocImpl, mocQueue, mocPeggedTokens: tps } = this.mocContracts);
-      ({ alice, bob, deployer: executor } = await getNamedAccounts());
+      ({ alice, bob } = await getNamedAccounts());
     });
     describe("GIVEN there are 100 TC and Alice has 20 TP", function () {
-      let queueTx: ContractTransaction;
+      let queueTx: ContractTransactionResponse;
       beforeEach(async function () {
         await mocFunctions.mintTC({ from: bob, qTC: 100 });
         await mocFunctions.mintTP({ from: alice, qTP: 20 });
@@ -45,7 +47,7 @@ const redeemTPQueueBehavior = function () {
       describe("WHEN an user tries to execute a redeem TP operation without the queue", function () {
         it("THEN tx reverts only MocQueue can execute operations", async function () {
           const redeemTPParams = {
-            tp: tps[0].address,
+            tp: tps[0].target.toString(),
             qTP: 1,
             qACmin: 1,
             sender: alice,
@@ -101,7 +103,7 @@ const redeemTPQueueBehavior = function () {
               assertPrec(prevTPBalance, await mocFunctions.tpBalanceOf(TP_0, alice));
             });
             it("THEN alice spent the execution fees", async function () {
-              assertPrec(await ethersGetBalance(alice), alicePrevBalance.sub(tpRedeemExecFee));
+              assertPrec(await ethersGetBalance(alice), alicePrevBalance - tpRedeemExecCost);
             });
           });
         });
@@ -115,31 +117,31 @@ const redeemTPQueueBehavior = function () {
         it("THEN an operation queued event is emitted", async function () {
           await expect(queueTx)
             .to.emit(mocQueue, "OperationQueued")
-            .withArgs(mocImpl.address, operId, OperType.redeemTP);
+            .withArgs(mocImpl.target.toString(), operId, OperType.redeemTP);
         });
         it("THEN Alice TP balance decreases by 12, as her funds are locked", async function () {
           assertPrec(await mocFunctions.tpBalanceOf(TP_0, alice), 8);
         });
         it("THEN Bucket balance increases by 12, as the funds are now locked there", async function () {
-          assertPrec(await mocFunctions.tpBalanceOf(TP_0, mocImpl.address), 12);
+          assertPrec(await mocFunctions.tpBalanceOf(TP_0, mocImpl.target.toString()), 12);
         });
         describe("WHEN the operation is executed", function () {
-          let executorBalanceBefore: Balance;
+          let execFeeRecipientBalanceBefore: Balance;
           beforeEach(async function () {
-            executorBalanceBefore = await ethersGetBalance(executor);
+            execFeeRecipientBalanceBefore = await ethersGetBalance(coinbaseExecFeeRecipient);
             await mocFunctions.executeQueue();
           });
           it("THEN Alice TP balance doesn't change", async function () {
             assertPrec(await mocFunctions.tpBalanceOf(TP_0, alice), 8);
           });
           it("THEN Bucket TP balance is back to zero as tokes were burned", async function () {
-            assertPrec(await mocFunctions.tpBalanceOf(TP_0, mocImpl.address), 0);
+            assertPrec(await mocFunctions.tpBalanceOf(TP_0, mocImpl.target.toString()), 0);
           });
-          it("THEN queue executor receives the corresponding execution fees", async function () {
-            const mocQueueBalance = await ethersGetBalance(mocQueue.address);
+          it("THEN the execFeeRecipient receives the corresponding execution fees", async function () {
+            const mocQueueBalance = await ethersGetBalance(mocQueue.target.toString());
             expect(mocQueueBalance).to.be.equal(0);
-            const executorBalanceAfter = await ethersGetBalance(executor);
-            expect(executorBalanceAfter).to.be.equal(tpRedeemExecFee.add(executorBalanceBefore));
+            const execFeeRecipientBalanceAfter = await ethersGetBalance(coinbaseExecFeeRecipient);
+            expect(execFeeRecipientBalanceAfter).to.be.equal(tpRedeemExecCost + execFeeRecipientBalanceBefore);
           });
         });
       });
