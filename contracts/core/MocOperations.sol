@@ -84,9 +84,14 @@ abstract contract MocOperations is MocCore {
 
     /**
      * @notice while registering a pending Operation, we need to lock user's tokens until it's executed
+     * @dev Validates that the TP token is a registered Pegged Token before locking to prevent
+     *  attacker-controlled tokens from entering the queue.
+     * @param tpToken TP token to lock
      * @param qTPToLock_ TP amount to be locked
      */
     function _lockTPInPending(IERC20Upgradeable tpToken, uint256 qTPToLock_) internal {
+        // Reverts with InvalidAddress if `tpToken` is not a registered Pegged Token
+        _tpi(address(tpToken));
         SafeERC20Upgradeable.safeTransferFrom(tpToken, msg.sender, address(this), qTPToLock_);
     }
 

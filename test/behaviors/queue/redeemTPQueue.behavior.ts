@@ -8,7 +8,6 @@ import {
   getNetworkDeployParams,
   ERROR_SELECTOR,
   ethersGetBalance,
-  FailType,
   OperId,
   OperType,
   noVendor,
@@ -111,53 +110,25 @@ const redeemTPQueueBehavior = function () {
         });
       });
 
-      describe("Feature: TP unlock failure does not block the queue (CVE fix)", function () {
+      describe("Feature: TP validation prevents attacker-controlled tokens (CVE fix)", function () {
         let fakeTp: ERC20Mock;
-        let bobPrevTCBalance: Balance;
 
-        describe("GIVEN alice has a fake (attacker-controlled) ERC20 token not registered as TP", function () {
+        describe("GIVEN an attacker deploys a fake ERC20 token NOT registered as TP", function () {
           beforeEach(async function () {
-            // Record bob's TC balance before the CVE test operations
-            bobPrevTCBalance = await mocFunctions.tcBalanceOf(bob);
-
-            // Deploy an attacker-controlled ERC20Mock token (NOT registered as a valid TP in the system)
             const ERC20MockFactory = await ethers.getContractFactory("ERC20Mock");
             fakeTp = (await ERC20MockFactory.deploy()) as unknown as ERC20Mock;
 
-            // Mint fake TP tokens to alice and approve mocImpl to transferFrom them
             const qFakeTP = pEth(100);
             await fakeTp.mint(alice, qFakeTP);
             await fakeTp.connect(await ethers.getSigner(alice)).approve(mocImpl.target.toString(), qFakeTP);
-
-            // Queue redeemTP with the fake (unregistered) TP address —
-            // transferFrom succeeds at queue time, but the operation will fail during execution
-            // because the token is not a registered TP (InvalidAddress).
-            operId = await mocQueue.operIdCount();
-            await mocFunctions.redeemTP({ tp: fakeTp, from: alice, qTP: 100, execute: false });
-
-            // Queue a second independent operation (mintTC for bob) that must NOT be blocked
-            await mocFunctions.mintTC({ from: bob, qTC: 1, execute: false });
-
-            // Make the fake TP revert on transfer() — simulates an attacker who purposely
-            // makes the unlock step fail to try to lock the queue.
-            await fakeTp.forceTransferToFail(FailType.failWithRevert);
-
-            execTx = await mocFunctions.executeQueue();
           });
 
-          it("THEN a TPUnlockFailed event is emitted because the TP transfer() reverts", async function () {
-            await expect(execTx)
-              .to.emit(mocQueue, "TPUnlockFailed")
-              .withArgs(operId, alice, fakeTp.target.toString(), pEth(100));
-          });
-
-          it("THEN the queue is NOT blocked: queue is empty and bob received TC", async function () {
-            // Queue drained completely — firstOperId advanced past all enqueued ops
-            const firstOperId = await mocQueue.firstOperId();
-            const operIdCount = await mocQueue.operIdCount();
-            expect(firstOperId).to.equal(operIdCount);
-            // Bob's mintTC was executed successfully despite the bad operation ahead of it
-            assertPrec(await mocFunctions.tcBalanceOf(bob), bobPrevTCBalance + pEth(1));
+          it("THEN queueing a redeemTP with the unregistered token reverts with InvalidAddress", async function () {
+            // _lockTPInPending calls _tpi() which reverts for unregistered tokens,
+            // preventing attacker-controlled tokens from ever entering the queue.
+            await expect(
+              mocFunctions.redeemTP({ tp: fakeTp, from: alice, qTP: 100, execute: false }),
+            ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_ADDRESS);
           });
         });
       });

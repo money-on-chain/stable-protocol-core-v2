@@ -34,8 +34,6 @@ contract MocQueue is MocQueueExecFees {
     event OperationError(uint256 operId_, bytes4 errorCode_, string msg_);
     event UnhandledError(uint256 operId_, bytes reason_);
     event ACUnlockFailed(uint256 operId_, address indexed sender_, uint256 qAC_);
-    event TCUnlockFailed(uint256 operId_, address indexed sender_, uint256 qTC_);
-    event TPUnlockFailed(uint256 operId_, address indexed sender_, address indexed tp_, uint256 qTP_);
 
     event OperationQueued(address indexed bucket_, uint256 operId_, OperType operType_);
     event OperationExecuted(address indexed executor, uint256 indexed operId_);
@@ -532,48 +530,6 @@ contract MocQueue is MocQueueExecFees {
     }
 
     /**
-     * @notice unlocks TC in pending, handling any error
-     * @dev TC transfers may fail in rare edge cases (e.g. if the token is paused or the sender is blacklisted).
-     *  To avoid blocking the execution of the queue, these errors are caught and handled.
-     *  In such cases, the TC remains locked in the bucket and can later be addressed
-     *  by governance depending on the specific situation.
-     * @param bucket_ bucket that is intended to operate
-     * @param operId_ operation id
-     * @param sender_ sender that is intended to unlock
-     * @param qTC_ amount of TC to unlock
-     */
-    function _unlockTCInPending(MocOperations bucket_, uint256 operId_, address sender_, uint256 qTC_) internal {
-        try bucket_.unlockTCInPending(sender_, qTC_) {} catch {
-            emit TCUnlockFailed(operId_, sender_, qTC_);
-        }
-    }
-
-    /**
-     * @notice unlocks TP in pending, handling any error
-     * @dev TP transfers may fail in rare edge cases (e.g. if the token is paused, the sender is blacklisted,
-     *  or an attacker-controlled token reverts on transfer).
-     *  To avoid blocking the execution of the queue, these errors are caught and handled.
-     *  In such cases, the TP remains locked in the bucket and can later be addressed
-     *  by governance depending on the specific situation.
-     * @param bucket_ bucket that is intended to operate
-     * @param operId_ operation id
-     * @param sender_ sender that is intended to unlock
-     * @param tp_ TP token address
-     * @param qTP_ amount of TP to unlock
-     */
-    function _unlockTPInPending(
-        MocOperations bucket_,
-        uint256 operId_,
-        address sender_,
-        IERC20Upgradeable tp_,
-        uint256 qTP_
-    ) internal {
-        try bucket_.unlockTPInPending(sender_, tp_, qTP_) {} catch {
-            emit TPUnlockFailed(operId_, sender_, address(tp_), qTP_);
-        }
-    }
-
-    /**
      * @notice Executes mint TC handling any error
      * @param bucket_ bucket that is intended to operate
      * @param operId_ operation id
@@ -621,7 +577,7 @@ contract MocQueue is MocQueueExecFees {
             } else emit UnhandledError(operId_, returnData);
 
             // On a failed Operation, we unlock user funds
-            _unlockTCInPending(bucket_, operId_, params.sender, params.qTC);
+            bucket_.unlockTCInPending(params.sender, params.qTC);
         }
     }
 
@@ -677,7 +633,7 @@ contract MocQueue is MocQueueExecFees {
             } else emit UnhandledError(operId_, returnData);
 
             // On a failed Operation, we unlock user funds
-            _unlockTPInPending(bucket_, operId_, params.sender, IERC20Upgradeable(params.tp), params.qTP);
+            bucket_.unlockTPInPending(params.sender, IERC20Upgradeable(params.tp), params.qTP);
         }
     }
 
@@ -755,8 +711,8 @@ contract MocQueue is MocQueueExecFees {
             } else emit UnhandledError(operId_, returnData);
 
             // On a failed Operation, we unlock user funds
-            _unlockTPInPending(bucket_, operId_, params.sender, IERC20Upgradeable(params.tp), params.qTP);
-            _unlockTCInPending(bucket_, operId_, params.sender, params.qTC);
+            bucket_.unlockTPInPending(params.sender, IERC20Upgradeable(params.tp), params.qTP);
+            bucket_.unlockTCInPending(params.sender, params.qTC);
         }
     }
 
@@ -794,7 +750,7 @@ contract MocQueue is MocQueueExecFees {
             } else emit UnhandledError(operId_, returnData);
 
             // On a failed Operation, we unlock user funds
-            _unlockTCInPending(bucket_, operId_, params.sender, params.qTC);
+            bucket_.unlockTCInPending(params.sender, params.qTC);
             _unlockACInPending(bucket_, operId_, params.sender, params.qACmax);
         }
     }
@@ -829,7 +785,7 @@ contract MocQueue is MocQueueExecFees {
             } else emit UnhandledError(operId_, returnData);
 
             // On a failed Operation, we unlock user funds
-            _unlockTPInPending(bucket_, operId_, params.sender, IERC20Upgradeable(params.tp), params.qTP);
+            bucket_.unlockTPInPending(params.sender, IERC20Upgradeable(params.tp), params.qTP);
             _unlockACInPending(bucket_, operId_, params.sender, params.qACmax);
         }
     }
@@ -864,7 +820,7 @@ contract MocQueue is MocQueueExecFees {
             } else emit UnhandledError(operId_, returnData);
 
             // On a failed Operation, we unlock user funds
-            _unlockTPInPending(bucket_, operId_, params.sender, IERC20Upgradeable(params.tpFrom), params.qTP);
+            bucket_.unlockTPInPending(params.sender, IERC20Upgradeable(params.tpFrom), params.qTP);
             _unlockACInPending(bucket_, operId_, params.sender, params.qACmax);
         }
     }
