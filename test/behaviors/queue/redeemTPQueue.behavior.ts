@@ -1,4 +1,4 @@
-import hre, { getNamedAccounts } from "hardhat";
+import hre, { getNamedAccounts, ethers } from "hardhat";
 import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
@@ -12,8 +12,9 @@ import {
   OperType,
   noVendor,
   ERRORS,
+  pEth,
 } from "../../helpers/utils";
-import { MocCACoinbase, MocCARC20, MocQueue, MocRC20 } from "../../../typechain";
+import { ERC20Mock, MocCACoinbase, MocCARC20, MocQueue, MocRC20 } from "../../../typechain";
 
 const redeemTPQueueBehavior = function () {
   let mocFunctions: any;
@@ -105,6 +106,29 @@ const redeemTPQueueBehavior = function () {
             it("THEN alice spent the execution fees", async function () {
               assertPrec(await ethersGetBalance(alice), alicePrevBalance - tpRedeemExecCost);
             });
+          });
+        });
+      });
+
+      describe("Feature: TP validation prevents attacker-controlled tokens (CVE fix)", function () {
+        let fakeTp: ERC20Mock;
+
+        describe("GIVEN an attacker deploys a fake ERC20 token NOT registered as TP", function () {
+          beforeEach(async function () {
+            const ERC20MockFactory = await ethers.getContractFactory("ERC20Mock");
+            fakeTp = (await ERC20MockFactory.deploy()) as unknown as ERC20Mock;
+
+            const qFakeTP = pEth(100);
+            await fakeTp.mint(alice, qFakeTP);
+            await fakeTp.connect(await ethers.getSigner(alice)).approve(mocImpl.target.toString(), qFakeTP);
+          });
+
+          it("THEN queueing a redeemTP with the unregistered token reverts with InvalidAddress", async function () {
+            // _lockTPInPending calls _tpi() which reverts for unregistered tokens,
+            // preventing attacker-controlled tokens from ever entering the queue.
+            await expect(
+              mocFunctions.redeemTP({ tp: fakeTp, from: alice, qTP: 100, execute: false }),
+            ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_ADDRESS);
           });
         });
       });
