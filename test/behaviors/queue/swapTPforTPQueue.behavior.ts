@@ -1,4 +1,4 @@
-import hre, { getNamedAccounts } from "hardhat";
+import hre, { ethers, getNamedAccounts } from "hardhat";
 import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
@@ -14,8 +14,9 @@ import {
   BaseSetupFunction,
   noVendor,
   ERRORS,
+  pEth,
 } from "../../helpers/utils";
-import { MocCACoinbase, MocCARC20, MocQueue, MocRC20 } from "../../../typechain";
+import { ERC20Mock, MocCACoinbase, MocCARC20, MocQueue, MocRC20 } from "../../../typechain";
 
 const swapTPforTPQueueBehavior = function (setup: BaseSetupFunction) {
   let mocFunctions: any;
@@ -69,6 +70,28 @@ const swapTPforTPQueueBehavior = function (setup: BaseSetupFunction) {
             mocImpl,
             ERRORS.ONLY_QUEUE,
           );
+        });
+      });
+      describe("Feature: TP validation prevents attacker-controlled tokens (CVE fix)", function () {
+        let fakeTp: ERC20Mock;
+
+        beforeEach(async function () {
+          const ERC20MockFactory = await ethers.getContractFactory("ERC20Mock");
+          fakeTp = (await ERC20MockFactory.deploy()) as unknown as ERC20Mock;
+          await fakeTp.mint(alice, pEth(100));
+        });
+
+        it("THEN queueing a swapTPforTP with an unregistered input TP reverts before persisting it", async function () {
+          const prevOperIdCount = await mocQueue.operIdCount();
+          const prevFirstOperId = await mocQueue.firstOperId();
+
+          // _swapTPforTPtoViaVendor calls _lockTPInPending for tpFrom, which rejects unregistered TP tokens.
+          await expect(
+            mocFunctions.swapTPforTP({ tpFrom: fakeTp, iTo: TP_0, from: alice, qTP: 1, execute: false }),
+          ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_ADDRESS);
+
+          expect(await mocQueue.operIdCount()).to.be.equal(prevOperIdCount);
+          expect(await mocQueue.firstOperId()).to.be.equal(prevFirstOperId);
         });
       });
       describe("WHEN she registers an Operation to swap 12 TP0 for TP1", function () {

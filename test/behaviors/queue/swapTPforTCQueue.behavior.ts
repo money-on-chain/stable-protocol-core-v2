@@ -1,4 +1,4 @@
-import hre, { getNamedAccounts } from "hardhat";
+import hre, { ethers, getNamedAccounts } from "hardhat";
 import { ContractTransactionResponse } from "ethers";
 import { Address } from "hardhat-deploy/dist/types";
 import { expect } from "chai";
@@ -15,8 +15,9 @@ import {
   BaseSetupFunction,
   ERRORS,
   noVendor,
+  pEth,
 } from "../../helpers/utils";
-import { MocCACoinbase, MocCARC20, MocQueue, MocRC20 } from "../../../typechain";
+import { ERC20Mock, MocCACoinbase, MocCARC20, MocQueue, MocRC20 } from "../../../typechain";
 
 const swapTPforTCQueueBehavior = function (setup: BaseSetupFunction) {
   let mocFunctions: any;
@@ -67,6 +68,30 @@ const swapTPforTCQueueBehavior = function (setup: BaseSetupFunction) {
             mocImpl,
             ERRORS.ONLY_QUEUE,
           );
+        });
+      });
+      describe("Feature: TP validation prevents attacker-controlled tokens (CVE fix)", function () {
+        let fakeTp: ERC20Mock;
+
+        async function fakeTPSetup() {
+          await loadFixture(aliceHasTPSetup);
+          const ERC20MockFactory = await ethers.getContractFactory("ERC20Mock");
+          fakeTp = (await ERC20MockFactory.deploy()) as unknown as ERC20Mock;
+          await fakeTp.mint(alice, pEth(100));
+        }
+
+        it("THEN queueing a swapTPforTC with an unregistered TP reverts before persisting it", async function () {
+          await loadFixture(fakeTPSetup);
+          const prevOperIdCount = await mocQueue.operIdCount();
+          const prevFirstOperId = await mocQueue.firstOperId();
+
+          // _swapTPforTCtoViaVendor calls _lockTPInPending, which rejects unregistered TP tokens.
+          await expect(
+            mocFunctions.swapTPforTC({ tp: fakeTp, from: alice, qTP: 1, execute: false }),
+          ).to.be.revertedWithCustomError(mocImpl, ERRORS.INVALID_ADDRESS);
+
+          expect(await mocQueue.operIdCount()).to.be.equal(prevOperIdCount);
+          expect(await mocQueue.firstOperId()).to.be.equal(prevFirstOperId);
         });
       });
       describe("WHEN she registers an Operation to swap 12 TP for TC paying max 10 AC", function () {
